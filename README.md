@@ -2,17 +2,17 @@
 
 An offline DuckStation patch manager and touch-friendly Arts guide for **SCUS-94254, USA**. Designed for the AYN Thor. Your existing CHD stays in DuckStation. Mistfall never needs a copy.
 
-Mistfall takes the optional settings and mod management idea from [Memoria](https://github.com/Albeoris/Memoria). It generates GameShark codes that DuckStation applies at runtime. You choose when to import and enable the codes.
+Mistfall takes the optional settings and mod management idea from [Memoria](https://github.com/Albeoris/Memoria). It generates GameShark codes that DuckStation applies at runtime. The Android app can write the active profile straight to a linked DuckStation Beta Cheats folder. Manual export remains available.
 
 ## Downloads
 
 | Edition | Open the standalone app |
 | --- | --- |
-| **Thor app** | [Download Mistfall.apk](https://github.com/whostolemymfname/legaia-patcher/blob/main/dist/Mistfall.apk?raw=true) · Install once, launch from the app drawer |
+| **Thor app** | [Download Mistfall.apk](https://github.com/whostolemymfname/legaia-patcher/blob/main/dist/Mistfall.apk?raw=true) · Link DuckStation Beta and use Apply & Launch |
 | **Thor browser** | [Download Mistfall-Thor.html](https://github.com/whostolemymfname/legaia-patcher/blob/main/dist/Mistfall-Thor.html?raw=true) · Quick lower-screen Arts view |
 | **Solo** | [Download the single-screen edition](https://github.com/whostolemymfname/legaia-patcher/blob/main/dist/Mistfall-Solo.html?raw=true) · Compact controls, quick return to settings and a favorites filter |
 
-All three export the same codes for identical choices. The APK includes the complete Thor editor, runs offline and requests no Android permissions. Links open in an external browser. The two HTML files also work independently in a modern browser.
+All three export the same codes for identical choices. The APK includes the complete Thor editor, runs offline and only asks for access to the folder or files you select. Links open in an external browser. The two HTML files work independently in a modern browser.
 
 ## Install the Thor app
 
@@ -21,13 +21,29 @@ All three export the same codes for identical choices. The APK includes the comp
 3. Already using v0.1? Your existing DuckStation codes keep working. To bring over your editor settings, tap **Updates → Back up** in the old browser file. Open the app, tap **Updates → Restore**, and choose that JSON file. Review the prompt before replacing your settings.
 4. To use both screens, place Mistfall on the lower screen using the Thor's app controls, then tap **Lower screen**. DuckStation stays separate on the top screen.
 
-**App updates** are manual. In Mistfall use **Updates → Get latest Android app**, open the new APK and tap **Update**. Leave the existing installation in place to keep your presets and favorites. The button always opens the latest build on GitHub. Check **Version history** to see what's changed. Mistfall never stores a GitHub password or accesses your emulator files.
+**App updates** are manual. In Mistfall use **Updates → Get latest Android app**, open the new APK and tap **Update**. Leave the existing installation in place to keep your presets and favorites. The button always opens the latest build on GitHub. Check **Version history** to see what's changed. Mistfall never stores a GitHub password.
 
-## First run on the Thor
+## Link DuckStation Beta on the Thor
+
+This is the first device-test release of folder linking. Use the [official Android beta](https://downloads.duckstation.org/android-testing/) with configurable folder locations. If your build lacks **Folders → Cheats**, use the manual steps below.
+
+1. Check **SCUS-94254** in DuckStation. Save at a regular save point, close the game and back up DuckStation with **Transfer Data**. Folder changes in the beta are experimental.
+2. In DuckStation’s main **Settings → Folders → Cheats → Choose New Location**, create a local folder like **Documents / Legaia Cheats**. Use **Copy Files** if prompted to preserve the originals. This folder serves all your games. Leave Patches, saves and game folders alone.
+3. In the Mistfall app, open **Patches → Link DuckStation Beta → Choose Cheats folder**. Grant access to the same folder. Linking by itself writes nothing. Mistfall cannot tell whether DuckStation is looking in the folder you picked.
+4. Choose **Restored → Apply & launch**. Mistfall writes one file, reads it back and opens DuckStation. Select Legaia yourself. For a dual-screen setup, use **Manage → Apply only** if you prefer to open DuckStation on the other screen.
+5. In Legaia’s **Cheats**, disable old Mistfall imports and overlapping entries. Enable cheats and select **Mistfall → Active profile** once. Fully shut down the game and boot from your CHD. Load a normal memory-card save. Avoid resume states.
+
+For later changes, close the game, change your choices and tap **Apply & launch**. The entry keeps the same name across profiles. Check that it remains ticked on your build. If the entry is missing, verify both folder choices, the serial, and that the running game was fully closed. Try manual export only with the linked entry disabled.
+
+**To turn it off**, tap **Manage → Turn off Mistfall** and cold boot. This clears the codes in `SCUS-94254-Mistfall.cht`, leaving only a comment. Original or Reset changes the editor until you confirm Turn off. Disable any older imports separately. Switching folders or tapping **Unlink** leaves existing codes in place. Saved progress and balances already written to a memory card remain unchanged.
+
+**File protection** is limited to the linked file. Mistfall leaves the standard `SCUS-94254.cht` alone. It refuses to overwrite an unfamiliar or externally edited file. If you get that warning, preserve a private backup of the named file outside the Cheats folder before moving it out of the way. Avoid editing that file in another app while applying changes.
+
+## Manual export on the Thor or in a browser
 
 1. Verify the serial in DuckStation. Back up your memory card. Use a separate save slot for testing.
 2. Launch Mistfall. Try **Restored** first. This leaves encounter pacing, AP and balances alone.
-3. Tap **Save .cht**, pick Downloads and tap Save. Use **Review** to preview codes or select individual entries. Combinations with extra options, custom codes or experimental Spirit settings always go through review. In the browser editions use **Review & export → Download .cht**. You can also use [the ready-made Restored file](dist/Mistfall-Restored.cht).
+3. Tap **Save .cht**, pick Downloads and tap Save. Use **Review** or **Export** if linked to preview codes or select individual entries. Combinations with extra options, custom codes or experimental Spirit settings always go through review. In the browser editions use **Review & export → Download .cht**. You can also use [the ready-made Restored file](dist/Mistfall-Restored.cht).
 4. In DuckStation, open the game’s **Cheats** or **Patch Codes** menu. Look for **Import** under the menu or **Add**. Import the file, then enable cheats and tick the two Mistfall entries. Names and available imports vary across Android builds.
 5. If your version takes text, choose **Text** in the export window or open [the fallback text](dist/Mistfall-Restored.txt). Paste the entire block, including each # heading, into **Import Codes**. You can also export a single entry. If neither format imports, record your app version and the exact error.
 6. Shut the game down fully and boot the CHD. Load a regular in-game save. Avoid automatic resume and old save states when testing or switching profiles.
@@ -52,7 +68,7 @@ Only import one format for a given set. Disable older versions and any overlappi
 | Save anywhere | Select + Cross. Use only in ordinary walkable areas. Saving inside an event can trap a save. |
 | Gold, casino coins and fishing points | Set a fixed amount while enabled. Turn off after it takes effect. Fixed gold conflicts with changing battle gold. |
 
-**Original** clears the choices in the editor. It cannot disable anything already in DuckStation. To undo a patch, disable it there and cold boot. EXP, balances and progress already saved on a memory card persist. Restore the backup if needed.
+**Original** clears the choices in the editor. Confirm **Turn off Mistfall** to clear the managed file. To undo a manual import, disable it in DuckStation and cold boot. EXP, balances and progress already saved on a memory card persist. Restore the backup if needed.
 
 The example battle uses 1,200 base EXP, three eligible characters and 400 gold before the last US cut. It illustrates the settings, without reading your save.
 

@@ -1,5 +1,14 @@
 # Mistfall releases
 
+## 0.3.0 · Link DuckStation Beta
+
+- [Update the Thor app](https://github.com/whostolemymfname/legaia-patcher/blob/main/dist/Mistfall.apk?raw=true) over v0.2.0. Back up DuckStation and [link the same Cheats folder](README.md#link-duckstation-beta-on-the-thor) in both apps.
+- **Apply & launch** writes the selected codes as one **Mistfall → Active profile** entry, verifies the file and opens DuckStation. Enable that entry on first use. **Apply only** leaves the emulator where it is.
+- **Turn off Mistfall** clears the linked codes. **Unlink** releases folder access and leaves the file alone.
+- The app checks for file ownership and external edits, blocks conflicting code sets, and attempts to restore the previous contents if writing fails.
+- The manual .cht and text exports, existing profiles, browser editions and lower-screen Arts guide remain available. The app opens the emulator’s launcher. It cannot select a CHD, force a restart or read enabled cheats.
+- Simulated file, launcher and UI tests passed. Physical Thor testing and beta behavior are still unverified.
+
 ## 0.2.0 · Android for the AYN Thor
 
 - [Install Mistfall.apk](https://github.com/whostolemymfname/legaia-patcher/blob/main/dist/Mistfall.apk?raw=true) and open it from the launcher, including offline. Tap Lower screen to use the Arts guide.

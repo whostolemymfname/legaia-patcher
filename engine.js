@@ -144,11 +144,22 @@ globalThis.Mist = (() => {
       return [...head,...e.lines].join('\n');
     }).join('\n\n')+'\n';
   }
+  // One stable identifier lets DuckStation keep the same checkbox across profiles.
+  // plan() rejects dangling conditions so tests cannot spill into the next entry.
+  function linkedOutput(s,mods=[]){
+    const {entries,errors}=plan(s,mods);
+    requireOK(!errors.length,errors[0]);
+    const marker='; Mistfall managed SCUS-94254 v1\n';
+    if(!entries.length)return marker;
+    return marker+['[Mistfall\\Active profile]','Type = Gameshark','Activation = EndFrame',
+      'Description = USA SCUS-94254. Managed by Mistfall. Disable older Mistfall codes.',
+      ...entries.flatMap(e=>e.lines)].join('\n')+'\n';
+  }
   // Illustrative spoils for one regular battle with three eligible heroes.
   function sample(s){
     const pool=1200, g=400;
     return {exp:Math.ceil(({stock:pool-(pool>>2),restore:pool,plus:pool+(pool>>2),hard:pool-(pool>>1)})[s.exp]/3),
             gold:s.gold==='restore'?g:g-(g>>1)};
   }
-  return {serial,groups,base,presets,validateLines,parseMods,validateMods,readProfile,profile,plan,output,sample};
+  return {serial,groups,base,presets,validateLines,parseMods,validateMods,readProfile,profile,plan,output,linkedOutput,sample};
 })();

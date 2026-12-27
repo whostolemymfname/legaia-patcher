@@ -161,7 +161,7 @@ body.focus{padding:10px 0 0}
  .hero{height:155px}
  nav{margin:6px 0 16px}
  h1{font-size:40px}
- #review,#saveNow,.fine{display:none}
+ #review,#saveNow,#apply,.fine{display:none}
  .choice button{min-height:40px}
 }
 @media(max-width:735px){
@@ -287,4 +287,40 @@ body.focus .arttools,body.focus #heroChoice{margin-block:6px}
  .quick button{font-size:12px;padding-inline:5px}
  .brand{font-size:17px}
  #patches .plain{font-size:12px}
+}
+.betaBar{width:100%;display:grid;grid-template-columns:auto minmax(0,1fr) auto;text-align:left;gap:12px;padding:12px 15px;margin-bottom:18px;border:1px solid #386862;background:linear-gradient(115deg,#133438,#10232e);border-radius:13px}
+.betaBar strong,.betaBar small{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.betaBar small{color:#b8ccc9;font-weight:400;font-size:13px;margin-top:4px}
+.betaIcon{display:grid;place-items:center;background:#1b4647;color:var(--mint);border-radius:50%;width:35px;height:35px}
+.betaControl{color:var(--mint);font-size:13px}
+.betaActions{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+.betaActions button{flex:1;min-width:132px}
+.betaFile{font-size:14px;color:var(--mint);overflow-wrap:anywhere}
+.betaNotice{padding:12px 14px;background:#0d1922;border-left:3px solid #518b84;border-radius:6px;line-height:1.45}
+.betaNotice b{color:var(--text)}
+@media(max-width:550px){
+ .betaBar{gap:8px;padding:11px;margin-bottom:12px}
+ .betaBar small,.betaControl{font-size:12px}
+ .betaIcon{width:28px;height:28px}
+}
+@media(max-width:370px){
+ [data-linked=true] #dock>div{display:none}
+ [data-linked=true] #mobileApply{flex:1}
+ .betaBar{grid-template-columns:minmax(0,1fr) auto}
+ .betaIcon{display:none}
+}
+@media(max-height:550px){
+ [data-platform=android] .betaBar{padding-block:7px;margin-bottom:8px}
+ [data-platform=android] .hero{height:76px}
+ [data-platform=android] .kicker{display:none}
+ [data-platform=android] h1{font-size:28px;margin:0 0 3px}
+ [data-platform=android] .modalhead{padding-block:6px}
+ [data-platform=android] #modalbody{padding:12px 16px}
+ [data-platform=android] .betaActions{margin-top:8px}
+}
+@media(max-width:549px) and (max-height:550px){
+ [data-platform=android] .hero{display:none}
+ [data-platform=android] nav{margin:0 0 8px}
+ [data-platform=android] nav button{min-height:44px}
+ [data-platform=android] .presets button{min-height:57px}
 }

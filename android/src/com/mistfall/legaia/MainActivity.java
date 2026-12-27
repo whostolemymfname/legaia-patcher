@@ -19,16 +19,22 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.concurrent.Executor;
+import java.util.concurrent.Executors;
 
 /** Single offline screen. Only the bundled editor gets access to the Android bridge. */
 public final class MainActivity extends Activity {
-    private static final int OPEN = 10, SAVE = 11;
+    private static final int OPEN = 10, SAVE = 11, TREE = 12;
+    private static final Executor FOLDER_WORKER = Executors.newSingleThreadExecutor();
+    private CheatFolder folder;
+    private boolean folderBusy;
     private WebView editor;
     private ValueCallback<Uri[]> selection;
     private String pending;
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
+        folder = new CheatFolder(this);
         editor = new WebView(this);
         editor.setBackgroundColor(0xff09131d);
         setContentView(editor);
@@ -82,8 +88,95 @@ public final class MainActivity extends Activity {
         Toast.makeText(this, message, Toast.LENGTH_LONG).show();
     }
 
+    private interface FolderWork { String run() throws IOException; }
+
+    // Serialize across Activity recreation. Queries, writes and verification stay off the UI thread.
+    private void submit(final FolderWork work) {
+        folderBusy = true;
+        FOLDER_WORKER.execute(new Runnable() {
+            @Override public void run() {
+                String status;
+                try {
+                    status = work.run();
+                } catch (SecurityException ex) {
+                    status = "denied";
+                } catch (IOException | RuntimeException ex) {
+                    status = "failed";
+                }
+                final String result = status;
+                runOnUiThread(new Runnable() {
+                    @Override public void run() { syncResult(result); }
+                });
+            }
+        });
+    }
+
+    private void syncResult(String status) {
+        folderBusy = false;
+        // Only fixed internal status tokens enter JavaScript. Names come through linkedFolder().
+        if (editor != null) editor.evaluateJavascript("window.mistfallSync('" + status + "')", null);
+    }
+
     // Bridge calls originate on the WebView worker. All UI state belongs to the main thread.
     public final class Documents {
+        @JavascriptInterface public String linkedFolder() { return folder.label(); }
+
+        @JavascriptInterface public void linkBeta() {
+            runOnUiThread(new Runnable() {
+                @Override public void run() {
+                    if (editor == null || folderBusy) return;
+                    folderBusy = true;
+                    try {
+                        startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)
+                                .addFlags(CheatFolder.ACCESS | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION
+                                        | Intent.FLAG_GRANT_PREFIX_URI_PERMISSION), TREE);
+                    } catch (RuntimeException ex) {
+                        syncResult("denied");
+                    }
+                }
+            });
+        }
+
+        @JavascriptInterface public void applyBeta(final String text) {
+            runOnUiThread(new Runnable() {
+                @Override public void run() {
+                    if (editor == null || folderBusy) return;
+                    submit(new FolderWork() {
+                        @Override public String run() throws IOException { return folder.apply(text); }
+                    });
+                }
+            });
+        }
+
+        @JavascriptInterface public void unlinkBeta() {
+            runOnUiThread(new Runnable() {
+                @Override public void run() {
+                    if (editor == null || folderBusy) return;
+                    submit(new FolderWork() {
+                        @Override public String run() throws IOException { return folder.unlink(); }
+                    });
+                }
+            });
+        }
+
+        @JavascriptInterface public void launchDuckStation() {
+            runOnUiThread(new Runnable() {
+                @Override public void run() {
+                    if (editor == null || folderBusy) return;
+                    try {
+                        Intent launch = getPackageManager().getLaunchIntentForPackage("com.github.stenzek.duckstation");
+                        if (launch == null) {
+                            notice("Couldn't find DuckStation. Open it from your apps.");
+                            return;
+                        }
+                        startActivity(launch);
+                    } catch (RuntimeException ex) {
+                        notice("Couldn't launch DuckStation. Open it from your apps.");
+                    }
+                }
+            });
+        }
+
         @JavascriptInterface public void openLink(String link) {
             if (link == null || link.length() > 1024) return;
             final Uri url = Uri.parse(link);
@@ -151,7 +244,16 @@ public final class MainActivity extends Activity {
         super.onActivityResult(request, result, data);
         final Uri url = result == RESULT_OK && data != null ? data.getData() : null;
         boolean valid = url != null && "content".equals(url.getScheme());
-        if (request == OPEN && selection != null) {
+        if (request == TREE) {
+            if (!valid) {
+                syncResult(result == RESULT_OK ? "denied" : "cancelled");
+                return;
+            }
+            final int flags = data.getFlags();
+            submit(new FolderWork() {
+                @Override public String run() throws IOException { return folder.link(url, flags); }
+            });
+        } else if (request == OPEN && selection != null) {
             ValueCallback<Uri[]> callback = selection;
             selection = null;
             callback.onReceiveValue(valid ? new Uri[]{url} : null);

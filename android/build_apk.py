@@ -91,6 +91,11 @@ def main():
     out.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=out.parent) as tmp:
         stage = Path(tmp)
+        tests = stage/'unit-tests'
+        tests.mkdir()
+        run('javac', '-encoding', 'UTF-8', '-d', tests,
+            HERE/'src/com/mistfall/legaia/ManagedProfile.java', HERE/'tests/ManagedProfileTest.java')
+        run('java', '-cp', tests, 'com.mistfall.legaia.ManagedProfileTest')
         assets, classes = stage/'assets', stage/'classes'
         assets.mkdir()
         classes.mkdir()

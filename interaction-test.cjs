@@ -31,7 +31,14 @@ const doc={body,getElementById:get,createElement:el,querySelector:q=>q==='#mist'
  querySelectorAll:q=>q==='[data-tab]'?tabs:[],addEventListener:(name,handler)=>{events[name]=handler}};
 const platform={console,document:doc,confirm:()=>true,window:{scrollTo:dummy},setTimeout:dummy,clearTimeout:dummy,
  localStorage:{getItem:k=>data.get(k),setItem:(k,v)=>data.set(k,v)},URL:{createObjectURL:b=>{platform.saved=b;return 'blob:local'},revokeObjectURL:dummy},Blob,Path2D:class{constructor(d){paths++;assert(d&&!d.includes('NaN'))}}};
+let folder='',launches=0,links=0,unlinks=0;
+const writes=[];
 const bridge={
+ linkedFolder(){return folder},
+ linkBeta(){links++},
+ unlinkBeta(){unlinks++},
+ applyBeta(text){writes.push(text)},
+ launchDuckStation(){launches++},
  save(name,text){downloads.push(name);platform.saved=new Blob([text])},
  copy(text){platform.copied=text;platform.window.mistfallCopied(true)},
  openLink(href){platform.href=href}
@@ -42,12 +49,49 @@ function boot(){
  for(const script of html.matchAll(/<script>([\s\S]*?)<\/script>/g))vm.runInContext(script[1],platform);
 }
 boot();
-const click=dataset=>events.click({detail:1,target:{closest:()=>({dataset})}});
+const click=dataset=>events.click({detail:1,preventDefault:dummy,target:{closest:()=>({dataset})}});
 const action=action=>click({action});
 assert(paths>500);
 assert.equal(body.dataset.tab,'patches');
 assert.equal(get('total').textContent,'2 selected');
 if(native){
+ const synced=s=>platform.window.mistfallSync(s);
+ assert.equal(get('betaBar').hidden,false);
+ assert.equal(get('mobileApply').hidden,true);
+ action('betaSetup');assert.match(get('modalbody').innerHTML,/Folders → Cheats/);
+ action('chooseFolder');action('chooseFolder');assert.equal(links,1);
+ synced('cancelled');assert(get('mobileApply').hidden);
+ action('chooseFolder');synced('denied');assert.match(get('modalbody').innerHTML,/access/);
+ action('chooseFolder');folder='<Cheats>';synced('linked');
+ assert.match(get('modalbody').innerHTML,/&lt;Cheats&gt;/);
+ assert(get('mobileSave').hidden&&!get('mobileApply').hidden);
+ assert.equal(writes.length,0);
+ action('applyOnly');assert.equal(writes[0],platform.Mist.linkedOutput(platform.Mist.presets.Restored));
+ assert(get('apply').disabled);synced('applied');assert.equal(launches,0);
+ assert.match(get('modaltitle').textContent,/verified/);
+ action('close');click({preset:'Explorer'});assert.match(get('betaStatus').textContent,/pending/);
+ action('apply');action('apply');assert.equal(writes.length,2);assert.equal(launches,0);
+ synced('applied');assert.equal(launches,1);assert.match(get('betaStatus').textContent,/verified/);
+ boot();assert.equal(get('mobileApply').hidden,false);assert.equal(writes.length,2);
+ click({preset:'Challenge'});action('apply');assert.equal(writes.length,2);
+ assert.match(get('modalbody').innerHTML,/Experimental Spirit/);
+ action('confirmLaunch');assert.equal(writes.length,3);
+ synced('failed');assert.equal(launches,1);assert.match(get('modalbody').innerHTML,/could not complete/);
+ action('close');click({preset:'Restored'});
+ for(const status of ['occupied','edited','denied','recovery']){
+   action('apply');synced(status);
+   assert.match(get('modaltitle').textContent,/Check/);assert.equal(launches,1);action('close');
+ }
+ const before=writes.length;
+ get('modtext').value='[Overlapping]\n8004F0C0 0000';action('importMods');click({toggle:'0'});
+ assert(get('mobileApply').hidden);action('apply');assert.equal(writes.length,before);
+ assert.match(get('modaltitle').textContent,/conflict/);action('close');click({rmmod:'0'});
+ click({preset:'Original'});assert.match(get('apply').textContent,/Turn off/);action('apply');
+ assert.equal(writes.at(-1),'; Mistfall managed SCUS-94254 v1\n');synced('cleared');
+ assert.equal(launches,1);assert.match(get('modaltitle').textContent,/turned off/);
+ action('close');action('betaSetup');action('unlinkBeta');assert.equal(unlinks,1);
+ folder='';synced('unlinked');assert(get('mobileApply').hidden);
+ click({preset:'Restored'});
  assert.equal(get('mobileSave').hidden,false);
  action('saveNow');action('saveNow');
  assert.deepEqual(downloads,['Mistfall-SCUS-94254.cht']);
@@ -67,7 +111,7 @@ if(native){
  click({preset:'Explorer'});boot();
  assert.equal(get('total').textContent,'3 selected');
  click({preset:'Restored'});downloads.length=0;
-}
+}else assert.equal(typeof platform.window.mistfallSync,'undefined');
 action('review');assert(get('modal').open);assert.equal(get('out').value,platform.Mist.output(platform.Mist.presets.Restored));
 click({format:'txt'});assert.match(get('out').value,/^#Mistfall/);
 get('scope').value='gold';get('scope').onchange();assert(!get('out').value.includes('EXP'));

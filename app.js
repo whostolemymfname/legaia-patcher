@@ -3,6 +3,7 @@
 const $=id=>document.getElementById(id);
 const esc=x=>String(x).replace(/[<>&"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const shapes={
+  link:'M10 13a5 5 0 0 0 7 .5l3-3a5 5 0 1 0-7-7l-2 2M14 11a5 5 0 0 0-7-.5l-3 3a5 5 0 0 0 7 7l2-2',
   tune:'M4 6h4m4 0h8M4 12h10m4 0h2M4 18h2m4 0h10 M8 4h4v4H8zM14 10h4v4h-4zM6 16h4v4H6z',
   download:'M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5',upload:'M12 16V3M7 8l5-5 5 5M4 15v5h16v-5',
   book:'M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14',
@@ -90,7 +91,7 @@ const notes={
  Restored:'Keep the original battles and restore the higher EXP and gold payouts.',
  Explorer:'Earn more per battle and encounter fewer enemies. You may still need to train.',
  Challenge:'Reduce battle EXP and gain only 16 AP from Spirit. Includes experimental codes.',
- Original:'All built-in patches are off. Disable previous entries in DuckStation and restart to play unmodified.',
+ Original:'All built-in patches are off in the editor. Clear any linked codes, disable older entries and restart the game.',
  Custom:'Your custom combination. Save it in Profiles or export it for DuckStation.'
 };
 const hints={
@@ -112,6 +113,7 @@ function report(message){
 if(android){
  document.body.dataset.platform='android';
  window.mistfallBack=()=>{
+   if(job)return true;
    if($('modal').open)$('modal').close();
    else if(document.body.classList.contains('focus'))focusMode(false);
    else if(page!=='patches'){switchTab('patches');window.scrollTo(0,0)}
@@ -132,6 +134,149 @@ if(android){
  };
  window.mistfallCopied=ok=>report(ok?'Copied. Paste into DuckStation’s import box.':'Could not copy. Select the preview and choose Copy.');
 }
+// The native bridge owns the folder grant. Backups and HTML exports never carry it.
+const supportsBeta=android&&typeof android.linkedFolder==='function';
+let linked=supportsBeta?android.linkedFolder():'',job=null,verified='';
+const syncFile='SCUS-94254-Mistfall.cht';
+const advanced=()=>s.ap!=='stock'||mods.some(m=>m.enabled)||Mist.groups.some(g=>g.caution&&s[g.id]!=='stock');
+const syncWarning=`<p class="quiet betaNotice">Close the game before applying. Start from the CHD and load a normal memory-card save. Resume states can keep old codes active.</p>`;
+const enableTip=`<p>In Legaia’s <b>Cheats</b>, disable old Mistfall entries, enable cheats and select <b>Mistfall → Active profile</b> once. Check it again if you switch back from Original.</p>`;
+function betaSetup(){
+ if(!supportsBeta||job)return;
+ if(!linked){
+   modal('Link DuckStation Beta',`<div class="pill">One-time setup · SCUS-94254</div>
+    <ol>
+     <li>Back up DuckStation with <b>Transfer Data</b> and close the game.</li>
+     <li>In DuckStation’s main <b>Settings → Folders → Cheats</b>, tap <b>Choose New Location</b>. Create a local folder such as <b>Documents / Legaia Cheats</b>. Choose <b>Copy Files</b> to keep your originals.</li>
+     <li>Return here, tap <b>Choose Cheats folder</b> and select that same folder. Use the Cheats folder, not Patches or your games folder.</li>
+    </ol>
+    <button class="gold wide" data-action="chooseFolder">${icon('folder')} Choose Cheats folder</button>
+    <div class="betaActions"><button class="outline" data-action="launch">Open DuckStation</button><button class="ghost" data-action="close">Keep manual export</button></div>
+    <p class="quiet">Folder changes are experimental in DuckStation Beta. Mistfall can’t check which folder the emulator uses. If Folders is missing, keep using Save .cht.</p>`);
+   return;
+ }
+ const {entries,errors}=Mist.plan(s,mods);
+ const ready=entries.length&&!errors.length;
+ modal('DuckStation Beta',`<span class="pill">Linked Cheats folder</span>
+   <h3 class="betaFile">${icon('folder')} ${esc(linked)}</h3>
+   <p>Apply writes <b>${esc(syncFile)}</b> with your current choices. No import needed.</p>
+   ${enableTip}${syncWarning}
+   ${ready?`<div class="betaActions"><button class="gold" data-action="apply">Apply &amp; launch</button><button class="outline" data-action="applyOnly">Apply only</button></div>`
+    :errors.length?'<p class="warn">Resolve conflicts before applying.</p>':'<p>Original selected. Turn off Mistfall to clear the linked codes.</p>'}
+   <div class="betaActions"><button class="ghost" data-action="clearBeta">Turn off Mistfall</button><button class="ghost" data-action="launch">Open DuckStation</button></div>
+   <div class="betaActions"><button class="plain" data-action="chooseFolder">Change folder</button><button class="plain" data-action="unlinkBeta">Unlink</button></div>
+   <p class="quiet">Changing or unlinking folders leaves files in place. Turn off Mistfall first to clear the old codes. Use Export for a manual copy.</p>`);
+}
+function beginSync(kind,text='',launch=false){
+ if(job||!supportsBeta||saving)return;
+ job={kind,text,launch};
+ renderSummary();
+ try{
+   if(kind==='link')android.linkBeta();
+   else if(kind==='unlink')android.unlinkBeta();
+   else android.applyBeta(text);
+ }catch(e){window.mistfallSync('failed')}
+}
+function chooseFolder(){
+ if(linked&&!confirm('Leave existing codes in the current folder and choose another folder?'))return;
+ beginSync('link');
+}
+function unlinkBeta(){
+ if(linked&&confirm('Release folder access? Existing codes stay in place. To clear them first, cancel and tap Turn off Mistfall.'))beginSync('unlink');
+}
+function clearBeta(){
+ if(!linked||job)return;
+ if(confirm('Clear the linked Mistfall codes and select Original? Your other cheat files and saved profiles will stay in place.')){
+   beginSync('clear',Mist.linkedOutput(Mist.base));
+ }
+}
+function applyBeta(launch,reviewed=false){
+ if(!linked||job)return;
+ const {entries,errors}=Mist.plan(s,mods);
+ if(errors.length){review();return}
+ if(!entries.length){clearBeta();return}
+ if(!reviewed&&advanced()){
+   modal('Review before applying',`<div class="pill">All selected changes</div>
+    ${$('selection').innerHTML}
+    ${s.ap!=='stock'?'<p class="warn">Experimental Spirit AP requires A0 comparisons.</p>':''}
+    ${mods.some(m=>m.enabled)?'<p class="warn">Includes custom codes. Use only trusted codes for SCUS-94254.</p>':''}
+    ${Mist.groups.some(g=>g.caution&&s[g.id]!=='stock')?'<p class="warn">Saving and currency changes can persist on your card. Use a spare save.</p>':''}
+    ${syncWarning}
+    <div class="betaActions"><button class="gold" data-action="${launch?'confirmLaunch':'confirmOnly'}">${launch?'Apply &amp; launch':'Apply only'}</button>
+    <button class="ghost" data-action="close">Cancel</button></div>`);
+   return;
+ }
+ beginSync('apply',Mist.linkedOutput(s,mods),launch);
+}
+function renderBeta(n,conflict){
+ if(!supportsBeta)return;
+ const active=Boolean(linked);
+ document.body.dataset.linked=String(active);
+ $('betaBar').hidden=false;
+ $('betaBar').disabled=!!job;
+ $('betaTitle').textContent=active?'DuckStation Beta linked':'Link DuckStation Beta';
+ $('betaControl').textContent=active?'Manage':'Set up';
+ const matches=verified&&!conflict&&verified===Mist.linkedOutput(s,mods);
+ $('betaStatus').textContent=job?'Working…':active?(matches?(n?'File verified':'File cleared'):verified?'Changes pending':'Cheats folder')+' · '+linked:'Apply directly with a shared Cheats folder';
+ for(const id of ['apply','mobileApply']){
+   $(id).hidden=!active||conflict;
+   $(id).disabled=!!job;
+   $(id).textContent=job?'Working…':n?'Apply & launch':'Turn off Mistfall';
+ }
+ if(active){
+   $('mobileSub').textContent=conflict?'Review your set':matches?(n?'File verified':'File cleared'):'DuckStation Beta';
+   $('saveNow').hidden=$('mobileSave').hidden=true;
+   for(const id of ['review','mobileReview']){
+     const b=$(id);
+     b.hidden=!n&&!conflict;
+     b.disabled=!!job;
+     b.textContent=conflict?'View conflicts':'Export';
+     b.classList.toggle('gold',conflict);
+     b.classList.toggle('outline',!conflict);
+   }
+ }else $('review').hidden=$('mobileReview').hidden=false;
+}
+if(supportsBeta)window.mistfallSync=result=>{
+ const done=job;
+ job=null;
+ linked=android.linkedFolder();
+ if(result==='linked'||result==='unlinked')verified='';
+ if(result==='cleared')preset('Original');
+ if(result==='applied'||result==='cleared')verified=done?.text||'';
+ renderSummary();
+ if(result==='cancelled')return;
+ if(result==='linked'){betaSetup();return}
+ if(result==='unlinked'){
+   $('modal').close();toast('Folder unlinked. Manual export is available.');return;
+ }
+ if(result==='cleared'){
+   modal('Mistfall turned off',`<p>There are no active codes in Mistfall’s linked file. Disable any older imports separately. Saved progress stays on your card.</p>${syncWarning}
+    <div class="betaActions"><button class="gold" data-action="close">Done</button><button class="outline" data-action="launch">Open DuckStation</button></div>`);
+   return;
+ }
+ if(result==='applied'){
+   $('modal').close();
+   if(done?.launch){toast('File verified. Check Active profile in DuckStation.');android.launchDuckStation()}
+   else modal('Cheat file verified',`${enableTip}${syncWarning}
+     <div class="betaActions"><button class="gold" data-action="launch">Open DuckStation</button><button class="outline" data-action="savedArts">Lower screen Arts</button></div>`);
+   return;
+ }
+ verified='';renderSummary();
+ const messages={
+   occupied:'A different file already uses this name. Mistfall left it untouched. Back it up outside the Cheats folder before trying again.',
+   edited:'The linked file differs from the last verified copy. Mistfall left it untouched. Back it up outside the folder, or reapply the exact previous profile.',
+   recovery:'The write failed and the previous file could not be verified. Disable Active profile in DuckStation. Check the file and restore your backup before playing.',
+   invalid:'Mistfall could not validate this profile. Review your changes and try again.',
+   denied:'Read and write access is missing. Choose the same local Cheats folder again and allow access.',
+   failed:'Mistfall could not complete the operation. Check your folder and available space. Try linking a local folder or use manual export.'
+ };
+ modal('Check the Cheats folder',`<h3 class="betaFile">${syncFile}</h3><p role="alert">${messages[result]||messages.failed}</p>
+   <div class="betaActions"><button class="outline" data-action="betaSetup">Folder settings</button><button class="ghost" data-action="close">Close</button></div>`);
+};
+Object.assign(actions,{betaSetup,chooseFolder,unlinkBeta,clearBeta,
+ launch:()=>android.launchDuckStation(),apply:()=>applyBeta(true),applyOnly:()=>applyBeta(false),
+ confirmLaunch:()=>applyBeta(true,true),confirmOnly:()=>applyBeta(false,true)});
+
 function download(text,name,type='text/plain'){
  if(android){
    if(saving)return report('A save is already in progress.');
@@ -185,7 +330,7 @@ function renderSummary(){
  $('mobileSub').textContent=errors.length?'Review your set':'SCUS-94254 · USA';
  $('review').disabled=$('mobileReview').disabled=!n;
  if(android){
-   const quick=!!n&&!errors.length&&s.ap==='stock'&&!mods.some(m=>m.enabled)&&!Mist.groups.some(g=>g.caution&&s[g.id]!=='stock');
+   const quick=!!n&&!errors.length&&!advanced();
    $('saveNow').hidden=$('mobileSave').hidden=!quick;
    for(const id of ['review','mobileReview']){
      const b=$(id);
@@ -194,6 +339,7 @@ function renderSummary(){
      b.textContent=quick?'Review':errors.length?'View conflicts':'Review & save';
    }
  }
+ renderBeta(n,errors.length>0);
  $('modcount').textContent=mods.length?'('+mods.length+')':'';
 }
 function renderMods(){
@@ -233,14 +379,16 @@ const steps=`<ol>
 <li>Enable cheats and tick only the Mistfall entries you want. Turn off older versions and overlapping codes first. Fully restart the game, then load a normal memory-card save.</li>
 </ol>`;
 function guide(){
- modal(edition==='Thor'?'DuckStation on the Thor':'DuckStation setup',steps+`<h3>Check your first battle</h3><p>Try Restored alone first. Compare the same fight and party from the same save before and after enabling it. Expect about 33% more EXP and twice the battle gold, with small rounding differences.</p>
+ const beta=supportsBeta?`<button class="outline wide" data-action="betaSetup">${icon('link')} ${linked?'Manage linked folder':'Link DuckStation Beta'}</button>
+ <p>Link the same Cheats folder in both apps to use Apply &amp; launch. Open Legaia and enable Mistfall → Active profile after the first apply.</p><h3>Manual export</h3>`:'';
+ modal(edition==='Thor'?'DuckStation on the Thor':'DuckStation setup',beta+steps+`<h3>Check your first battle</h3><p>Try Restored alone first. Compare the same fight and party from the same save before and after enabling it. Expect about 33% more EXP and twice the battle gold, with small rounding differences.</p>
  <h3>Switch profiles or undo</h3><p>Disable all previous Mistfall entries, shut down the game and boot from the CHD. Avoid auto-resume and old save states. Changes already recorded on your memory card stay there. Restore your backup to undo those.</p>
  <div class="thorOnly"><h3>Using both screens</h3><p>Open the Arts guide on the lower screen and tap Focus. Put DuckStation on the upper screen using the Thor’s app controls. Mistfall works independently, with no live link to the game.</p></div><div class="soloOnly"><h3>Single-screen shortcuts</h3><p>Use Arts to look up a move, then Back to settings to return to your previous tab. Star your go-to moves and tap Starred only for a short list.</p></div>
  <p class="warn">Menu names vary by build. Hardcore achievements may block codes. The app cannot see which codes DuckStation has enabled.</p>
  <button class="gold wide" data-action="close">Got it</button>`);
 }
 function sources(){
- modal('Sources & limits',`<p>Mistfall @EDITION@ @VERSION@ is an independent offline editor for the US PlayStation release. It builds runtime codes. It does not open CHDs, install mods into DuckStation, edit saves, change graphics or replace the game engine.</p><p>Test the codes with a spare save. Device and in-game behavior still need verification. Spirit AP requires the A0 comparison instruction. If your version rejects a code, remove that entry and export again.</p>
+ modal('Sources & limits',`<p>Mistfall @EDITION@ @VERSION@ is an independent offline editor for the US PlayStation release. It builds runtime codes. Android can write a single file in the Cheats folder you link. Mistfall never opens CHDs or edits emulator settings or memory cards.</p><p>Test the codes with a spare save. Device and in-game behavior still need verification. Spirit AP requires the A0 comparison instruction. If your version rejects a code, remove that entry and export again.</p>
  <h3>References</h3>
  <ul>
  <li><a href="https://github.com/Albeoris/Memoria" target="_blank" rel="noreferrer">Memoria</a> inspired the individual settings and mod profiles.</li>
@@ -318,6 +466,7 @@ for(const [id,limit,fn] of [['backupFile',10000000,restoreLibrary],['modFile',65
  try{if(file.size>limit)throw new Error('That file is too large. Choose a small code file or profile.');fn(await file.text())}catch(e){error(e)}
 };
 document.addEventListener('click',e=>{
+ if(job){e.preventDefault();return}
  if(android&&e.isTrusted){
    const a=e.target.closest('a[href]');
    if(a){e.preventDefault();android.openLink(a.href);return}

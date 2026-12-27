@@ -1,6 +1,20 @@
-# Mistfall 0.2 test checklist
+# Mistfall 0.3 test checklist
 
-## Android smoke test
+## First Thor test with DuckStation Beta
+
+Start with a memory-card backup and a second save slot. Record the DuckStation build, confirm SCUS-94254, and avoid auto-resume. Close the game before every apply. A successful file verification only confirms what Mistfall wrote.
+
+1. **Update in place.** Install over v0.2.0. Check a saved profile and favorite. Open Setup and check the folder instructions. No storage prompt should appear until you ask to link.
+2. **Link.** In DuckStation set **Settings → Folders → Cheats** to a new local folder. Choose **Copy Files**. In Mistfall tap **Link DuckStation Beta**, cancel once and confirm manual exports still work. Link the same folder again. No new file should appear yet.
+3. **First write.** Select Restored, then **Manage → Apply only**. Confirm a single new `SCUS-94254-Mistfall.cht` in the linked folder. Any previous `SCUS-94254.cht` must be unchanged. Check that **Apply & launch** opens DuckStation without creating a duplicate.
+4. **Enable once.** Open Legend of Legaia, disable old imports and overlapping cheats, enable cheats and tick **Mistfall → Active profile**. Cold boot and compare a repeatable battle with the baseline below. If the entry is absent, check the serial and both folder locations. Record the filename and beta version.
+5. **Switch.** Close the game. Reopen Mistfall after a full app restart and confirm the link persists. Select Explorer and **Apply & launch**. Confirm the same single entry is still enabled. Expect higher EXP than Restored and fewer random encounters over several routes. There should be no import step. Check lower-screen Arts using **Apply only**.
+6. **Clear.** Close the game. Select **Original → Turn off Mistfall** and confirm. The file should contain only a comment. Cold boot and expect the baseline. Reapply Restored and check whether the entry needs ticking again.
+7. **Disconnect.** Clear first, then **Manage → Unlink**. The comment-only file should stay in place. Verify manual export returns. On an expendable test folder, check that replacing the managed file with unrelated text blocks Apply and launch without changing the foreign text.
+
+If an apply fails, keep the error message and the folder name. Avoid sharing game files, memory cards or personal folders. Report whether the file was written, whether the entry appeared, and whether it stayed enabled.
+
+## Android smoke test without a linked folder
 
 1. Install the APK on the Thor. Open Mistfall from the launcher with Wi-Fi off. Check the Thor editor and the two selected Restored entries. No CHD selection, login or permissions should be required inside the app.
 2. Tap **Save .cht**, cancel, then save to Downloads. Check for the success prompt only after saving and confirm the .cht extension. Compare the file with the supplied Restored export. If the same codes are already enabled, skip importing duplicates.
@@ -11,7 +25,13 @@
 
 ## Automated checks
 
-The Node tests cover the generated code text, profile validation, the Arts data shape, write ranges and overlap checks. They simulate the guarded Spirit instructions and the save hotkey on synthetic memory. The interaction test runs the bundled JavaScript with DOM and drawing test doubles.
+The Node tests cover the generated code text, profile validation, the Arts data shape, write ranges and overlap checks. They simulate the guarded Spirit instructions and the save hotkey on synthetic memory. The interaction test runs the bundled JavaScript with DOM, Android bridge and drawing test doubles. The Android builder runs the standalone JVM tests below for failed writes, rollback, repeat writes, file ownership and clearing.
+
+```sh
+mkdir -p android/build/tests
+javac -d android/build/tests android/src/com/mistfall/legaia/ManagedProfile.java android/tests/ManagedProfileTest.java
+java -cp android/build/tests com.mistfall.legaia.ManagedProfileTest
+```
 
 All 20,480 setting combinations are enumerated. There are 7,680 combinations where a fixed gold balance would obscure battle gold, 12,799 exportable combinations and one unchanged configuration. The unchanged configuration produces no codes.
 

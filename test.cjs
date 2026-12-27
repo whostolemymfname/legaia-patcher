@@ -56,6 +56,16 @@ assert.equal(plan(base,mods).entries.length,1);
 const mixed=parseMods('[One]\n9008459C 00000100\n[Two]\n3008459F 0001');
 mixed.forEach(m=>m.enabled=true);
 assert.throws(()=>output(base,mixed),/overlap/);
+const marker='; Mistfall managed SCUS-94254 v1\n';
+assert.throws(()=>Mist.linkedOutput(base,mixed),/overlap/);
+assert.throws(()=>Mist.linkedOutput(presets.Restored,mods),/overlap/);
+assert.equal(Mist.linkedOutput(base,mods),Mist.linkedOutput({...base,gold:'restore'}));
+assert.equal(Mist.linkedOutput(base,mods.map(m=>({...m,enabled:false}))),marker);
+assert.throws(()=>Mist.linkedOutput(base,[{name:'Test',lines:['D0000000 0001'],enabled:true}]),/following write/);
+const guarded=[{name:'A',lines:['D0000000 0001','80000100 0001'],enabled:true},
+               {name:'B',lines:['80000200 0002'],enabled:true}];
+assert.deepEqual(parseMods(Mist.linkedOutput(presets.Challenge,guarded))[0].lines,
+  plan(presets.Challenge,guarded).entries.flatMap(e=>e.lines));
 const json=profile(presets.Explorer,mods);
 assert.deepEqual(readProfile(json),{settings:presets.Explorer,mods});
 for(const bad of [json.replace('94254','99999'),json.replace('plus','invalid'),json.replace('8004F0E0','FFFFFFFF'),'{','{}'])assert.throws(()=>readProfile(bad));
@@ -65,8 +75,13 @@ function walk(s={},i=0){
  count++;const {entries,errors}=plan(s);
  const expected=s.gold!=='stock'&&s.wallet!=='stock';
  assert.equal(errors.length>0,expected);
- if(expected){conflicts++;assert.throws(()=>output(s));return}
- if(!entries.length){assert.deepEqual(s,base);return}
+ if(expected){conflicts++;assert.throws(()=>output(s));assert.throws(()=>Mist.linkedOutput(s));return}
+ const linked=Mist.linkedOutput(s);
+ if(!entries.length){assert.deepEqual(s,base);assert.equal(linked,marker);return}
+ assert(linked.startsWith(marker+'[Mistfall\\Active profile]\nType = Gameshark\nActivation = EndFrame\n'));
+ const combined=parseMods(linked);
+ assert.equal(combined.length,1);
+ assert.deepEqual(combined[0].lines,entries.flatMap(e=>e.lines));
  for(const format of ['cht','txt']){
   const raw=output(s,[],format);
   const back=parseMods(raw);
