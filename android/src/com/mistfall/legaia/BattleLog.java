@@ -9,6 +9,7 @@ import java.util.LinkedHashMap;
 import java.util.TreeMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.zip.CRC32;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
@@ -241,9 +242,17 @@ final class BattleLog {
                 }
                 text(zip,"\n]}\n");
                 zip.closeEntry();
-                zip.setLevel(0); // JPEGs are already compressed.
                 for (Picture picture:pictures.values()) {
-                    zip.putNextEntry(new ZipEntry(picture.name));
+                    // Switching deflate levels after the JSON can corrupt the first
+                    // picture on Android. Store the compressed JPEG bytes as-is.
+                    CRC32 crc=new CRC32();
+                    crc.update(picture.jpeg);
+                    ZipEntry entry=new ZipEntry(picture.name);
+                    entry.setMethod(ZipEntry.STORED);
+                    entry.setSize(picture.jpeg.length);
+                    entry.setCompressedSize(picture.jpeg.length);
+                    entry.setCrc(crc.getValue());
+                    zip.putNextEntry(entry);
                     zip.write(picture.jpeg);
                     zip.closeEntry();
                 }

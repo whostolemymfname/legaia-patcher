@@ -13,6 +13,9 @@ typedef struct MistfallScanStats {
 } MistfallScanStats;
 
 void mistfall_textures_reset(void);
+enum { MIST_FACE_SIZE = 128 };
+void mistfall_portrait_watch(unsigned slots);
+int mistfall_portrait(unsigned slot, uint32_t *argb, size_t count);
 void mistfall_indexed_watch(int capture, int installed);
 unsigned mistfall_indexed_hits(void);
 /* Indexed draw commands matched and GL batches bound, per ID since launch.

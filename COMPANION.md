@@ -1,14 +1,14 @@
 # Party and Arts
 
-**Try it now.** On Play, open **Settings → Preview battle**. Tap **Damage** twice and **Heal** once. Switch to **Field** to check level progress. The reset arrow restores the sample and the sliders open **Companion layout**. Tap **Play** to return. The preview uses fictional enemies and test numbers. It runs offline without opening your game or card.
+**Try it now.** On Play, open **Settings → Preview battle**. Tap **Damage** twice and **Heal** once. Switch to **Field** to check level progress. The reset arrow restores the sample and the sliders open **Companion layout**. Tap **Play** to return. The preview uses sample enemies and test numbers. It runs offline without opening your game or card.
 
-![Battle dashboard in the lower-screen layout using simulated readings](docs/companion-alpha12.jpg)
+![Battle dashboard in the lower-screen layout using simulated readings](docs/companion-alpha13.jpg)
 
 *The live layout at 960 × 720 with simulated combat, battery and texture readings.*
 
 ## During a fight
 
-Leave **Party** open on the Thor's lower screen. **Auto** shows enemy HP above your heroes during battle. After the fight, the Genesis Tree and EXP progress return. **Party first** keeps the tree and puts your heroes above the enemy row. Neither setting interrupts **Arts**.
+Leave **Party** open on the Thor's lower screen. **Live Arts** puts enemy HP above the party and the current fighter’s directions. **Enemy HP** restores the previous enemy-first layout. **Party first** keeps the Genesis Tree and puts heroes above the enemy row. Existing Party first preferences are preserved. None of these changes interrupt the full **Arts** guide.
 
 | What you see | What it means |
 | --- | --- |
@@ -20,6 +20,18 @@ Leave **Party** open on the Thor's lower screen. **Auto** shows enemy HP above y
 | Arts and AP | Tap the hero's Arts button to jump to their move list. Custom display names keep the original portrait and Arts. |
 
 Choose **Settings → Companion layout** at home or in play. Adjust card size and text independently, hide HP changes, or pick Auto, Full, Compact or Hide for texture statistics. The chevron on the texture row saves a fixed size. Choose Auto to restore automatic folding in battle. On small screens, scroll vertically for additional cards or tap a combatant to see omitted values.
+
+## Which Arts fit?
+
+The list follows command selection and recognized party actions. Between commands, it keeps the last available fighter or falls back to the first eligible party member. An extended bar gets a **Spirit** label. **Up to** assumes the cheapest available direction. An expensive weapon hand may leave less room. The list checks each direction separately, current AP, the Mettle Gem discount and directions blocked by Rot. A regular Art can appear before you have discovered it. Hyper Arts require their books and a bonded Ra-Seru. Miracle Arts also require the bond. Favorites move to the top.
+
+Enter a direction in the game to highlight matching starts. Mistfall uses the typed sequence only while the count and remaining bar agree. This is a guide to individual inputs, not a prediction of the entire action queue. It cannot promise that an Art will land, predict automatic actions or account for every modified rule. Missing bar data leaves HP available. Try choosing Attack or opening **All Arts**.
+
+## Enemy pictures
+
+Tap a foe to enlarge the picture and check the source. **In-game model** means the emulator rendered a still of the enemy’s projected polygons, using the battle pose and the original texture palette. It can show a side or rear view. Identical enemies can share a texture slot and appear together. Complicated bosses, brief scenes, incomplete textures or very large models may have no usable pose. Gimard falls back to an **Illustration**. Other monsters fall back to the beast icon. HP and labels work independently of the picture.
+
+Mistfall listens for a short time when the enemy lineup changes. It keeps a successful 128 × 128 thumbnail in memory for that lineup. No portrait files or model archives are written. The battle report records the source label. The separate **Data + game images** option still captures the game screen.
 
 ## Reading your game
 
@@ -46,6 +58,7 @@ Choose **Settings → Companion layout** at home or in play. Adjust card size an
 
 - `evidence` captures selected numeric inputs and validation results for the field roster, battle seats, actors and turn state. It includes values that may be rejected, including inactive heroes.
 - `readings` holds the decoded snapshot sent to the companion model. A null value indicates loading or an unreadable state. A field reading or more than three seconds of unreadable data separates inferred battles.
+- In Alpha 13, `readings.party` can include the attack bar (`gauge`, `baseGauge`), L/R/U/D costs, discounts, blocked inputs and committed arrows. `readings.enemies` may include a validated `modelSlot`. On Party, `view.arts` records the selected hero, boosted state, prefix, capacity and move sequences. `view.enemies[].portrait` is `model`, `gimard` or `icon`. No thumbnail bytes enter this stream.
 - `view` holds the rendered labels and numbers returned for that ID. A hidden single-screen companion has no view. On Arts, expect the selected hero and budget instead of Party cards.
 - `picture` and `lagMs` link an optional game image to its sample. Check the image for what the game actually showed. The counter and decoder share the same underlying memory, so agreement between them alone cannot confirm an address.
 
@@ -63,6 +76,11 @@ The [character record](https://github.com/AndrewAltimit/legend-of-legaia-re/blob
 
 The [monster record and actor table](https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/battle.md) provide names and battle stats. Only short printable labels with a letter and a valid pointer are accepted for enemies. The [round loop](https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/battle-round-loop.md) describes the status bits. The active slot only counts during selected [command states](https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/battle-command-flow.md) and [action states](https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/battle-action/state-table.md). Very short actions can fall between samples. Names, effects, active slots and EXP still need comparison with the retail game on the Thor.
 
+### Battle inputs and models
+
+- [US command gauge](https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/arts-command-gauge.md) and [action queue](https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/battle-action-queue.md) document the live AGL pair, command pointers, input widths, status bits and special Art gates. [Learned IDs](https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/crates/art/src/tables.rs) follow the character record. The [planner](combat.js) is independent of the emulator and Android.
+- The [actor loader](https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/battle-actor-rendering.md) and [model format](https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/formats/tmd.md) describe element glyphs, relocation and monster VRAM assignments. [MonsterModel](android/src/com/mistfall/legaia/MonsterModel.java) checks the mesh’s palette and page before [the portrait renderer](android/native/mistfall_portrait.inc) listens for matching GPU commands. It uses the existing VRAM mirror. No extra framebuffer readback or disc extraction is required.
+
 ## Portable companion
 
 [companion.js](companion.js) has no Android, browser or emulator dependency. A host creates a tracker with `Companion.create()` and calls `update(snapshot, monotonicMilliseconds)`. Pass `null` while loading and call `reset()` when the game closes or a session changes. The output adds `pct` and a signed `delta` to each combatant. The tracker drops history across pauses, transitions, time jumps, changed slots and invalid samples.
@@ -71,4 +89,4 @@ The [monster record and actor table](https://github.com/AndrewAltimit/legend-of-
 - Enemy rows carry `hp` and `maxHp`. A host should give each enemy a stable `actorId` for that encounter. This distinguishes enemies sharing the same name and HP. Both rows can supply `name`, `status` and `turn` (command or action).
 - [dashboard.js](dashboard.js) renders the result in a browser view. [The integration test](android/tests/companion-integration.cjs) exercises the Java reader and the shared model together without a disc. Run `node companion-test.cjs` and `node android/tests/companion-integration.cjs` with Node and a JDK.
 
-A Windows or macOS companion window and a swipeable iOS view could use the same tracker and fixtures. Those hosts would still need emulator, display, input, file and lifecycle integration. Alpha 12.1 ships on ARM64 Android.
+A Windows or macOS companion window and a swipeable iOS view could use the same tracker and fixtures. Those hosts would still need emulator, display, input, file and lifecycle integration. Alpha 13 ships on ARM64 Android.

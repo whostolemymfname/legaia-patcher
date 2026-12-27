@@ -438,12 +438,12 @@ final class PlayerScreen implements SurfaceHolder.Callback, Swan.Listener, Battl
         if (running()) core.bind(null);
     }
 
-    @Override public void status(final String value,final int speed,final String video,final int sampleId) {
+    @Override public void status(final String value,final int speed,final String video,final int sampleId,final String images) {
         final int source=session;
         main.runOnUiThread(new Runnable() {
             @Override public void run() {
                 if (running() && !closing && session==source)
-                    call("mistfallStats("+JSONObject.quote(value)+","+speed+","+video+","+sampleId+")");
+                    call("mistfallStats("+JSONObject.quote(value)+","+speed+","+video+","+sampleId+","+images+")");
             }
         });
     }

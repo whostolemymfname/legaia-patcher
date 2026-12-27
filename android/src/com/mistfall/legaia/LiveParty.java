@@ -12,9 +12,15 @@ final class LiveParty {
     private LiveParty(ByteBuffer ram) { this.ram = ram; }
     private static class BadData extends Exception {}
 
-    static String read(ByteBuffer memory, boolean paused) {
-        if (memory == null || memory.capacity() != 2097152) return "loading";
-        try { return new LiveParty(memory.duplicate()).snapshot(paused); }
+    static boolean inBattle(ByteBuffer ram) {
+        return ram!=null && ram.limit()==2097152 && ram.get(MODE)==BATTLE && ram.get(MODE+1)==0;
+    }
+
+    static String read(ByteBuffer memory, boolean paused) { return read(memory,paused,null); }
+
+    static String read(ByteBuffer memory, boolean paused, int[] models) {
+        if (memory == null || memory.capacity() != 2097152 || memory.limit()!=memory.capacity()) return "loading";
+        try { return new LiveParty(memory.duplicate()).snapshot(paused,models); }
         catch (BadData ex) { return "loading"; }
     }
 
@@ -137,12 +143,17 @@ final class LiveParty {
 
     private String label(int address,int limit) throws BadData {
         byte[] bytes=read(address,limit+1);
+        // A leading ^A .. ^H is the monster element glyph in the US font.
+        // Do not interpret markup in player names or permit it within a label.
+        int start=limit==24 && bytes[0]=='^' && bytes[1]>='A' && bytes[1]<='H' ? 2 : 0;
         boolean letter=false;
-        for (int i=0;i<=limit;i++) {
+        for (int i=start;i<=limit;i++) {
             int c=bytes[i]&255;
             if (c==0 || (i==limit && limit==9))
-                return letter?new String(bytes,0,i,StandardCharsets.US_ASCII).trim():null;
+                return letter?new String(bytes,start,i-start,StandardCharsets.US_ASCII).trim():null;
             if ((c>='A' && c<='Z') || (c>='a' && c<='z')) letter=true;
+            else if (limit==24 && c=='$' && i+2<=limit && (bytes[i+1]=='2'||bytes[i+1]=='3') && bytes[i+2]==0)
+                return letter?new String(bytes,start,i-start,StandardCharsets.US_ASCII).trim()+" Lv "+(char)bytes[i+1]:null;
             else if ((c<'0' || c>'9') && " .'-!?:()/".indexOf(c)<0) return null;
         }
         return null;
@@ -259,7 +270,81 @@ final class LiveParty {
         } catch (BadData bad) { json.append(",\"error\":\"actor\""); }
     }
 
-    private String snapshot(boolean paused) throws BadData {
+    private int commandCost(int table,int code) throws BadData {
+        return ram.get(heap(read(table+4*code,4),0)+0x74)&255;
+    }
+
+    private static boolean validCosts(int l,int r,int u,int d,int id) {
+        int arm=id==1?r:l;
+        return u==30 && d==30 && (id==1?l:r)==30 && (arm==30 || arm==42 || arm==54);
+    }
+
+    // AGL is the full bar for this actor, including Spirit. Each direction
+    // consumes a separate amount of that bar. It is distinct from Art AP.
+    private void attack(StringBuilder json,byte[] stats,byte[] ctx,int context,
+                        int actor,int seat,int id) throws BadData {
+        int gauge=u16(stats,8), base=u16(stats,10), status=u16(stats,34);
+        if (gauge<1 || gauge>288) return;
+        json.append(",\"gauge\":").append(gauge);
+        if (base>0 && base<=288) json.append(",\"baseGauge\":").append(base);
+        if ((status&0x38)!=0) {
+            json.append(",\"blocked\":\"");
+            if ((status&8)!=0) json.append('L');
+            if ((status&16)!=0) json.append('R');
+            if ((status&32)!=0) json.append("UD");
+            json.append('"');
+        }
+        int character=RECORD+STRIDE*id;
+        if ((u16(read(character+0xf8,2),0)&0x800)!=0) json.append(",\"halfAP\":true");
+        // The special-attack marker follows the combat seat. The learned IDs
+        // follow the character, even after a party reorder. Noa's Hurricane
+        // Kick spans three animation records, leaving holes at IDs 2 and 3.
+        if (ram.get(context+0x25f+seat)!=0) {
+            json.append(",\"miracle\":true");
+            int count=ram.get(character+0x185)&255, hyper=0;
+            if (count<=15) for (int k=0; k<count; k++) {
+                int skill=ram.get(character+0x186+k)&255;
+                if (skill==(id==1?5:3)) hyper|=1;
+                if (skill==(id==1?4:2)) hyper|=2;
+                if (skill==1) hyper|=4;
+            }
+            json.append(",\"hyper\":").append(hyper);
+        }
+        int l=0,r=0,u=0,d=0;
+        boolean entering=(ctx[6]&255)==0x50 && seat==(ctx[0x13]&255);
+        if (entering) {
+            // The live pennants are in L U D R order. Only trust the current
+            // seat in the actual input state, never the previous command.
+            byte[] widths=read(context+0x14,4);
+            l=widths[0]&255; u=widths[1]&255; d=widths[2]&255; r=widths[3]&255;
+        }
+        if (!validCosts(l,r,u,d,id)) {
+            try {
+                int table=heap(read(0x1c9360+4*seat,4),0);
+                l=commandCost(table,0x0c); r=commandCost(table,0x0d);
+                d=commandCost(table,0x0e); u=commandCost(table,0x0f);
+            } catch (BadData bad) { return; }
+            if (!validCosts(l,r,u,d,id)) return;
+        }
+        json.append(",\"costs\":{\"L\":").append(l).append(",\"R\":").append(r)
+            .append(",\"U\":").append(u).append(",\"D\":").append(d).append('}');
+        if (!entering) return;
+        int n=ram.get(context+0x19)&255;
+        if (n==0 || n>9) return;
+        StringBuilder input=new StringBuilder();
+        int spent=0;
+        for (int i=0; i<n; i++) {
+            int code=(ram.get(actor+0x1df+i)&255)-12;
+            if (code<0 || code>3) return;
+            input.append("LRDU".charAt(code));
+            spent+=code==0?l:code==1?r:code==2?d:u;
+        }
+        int remaining=u16(read(context+0x6dc,2),0);
+        if (spent+remaining==gauge)
+            json.append(",\"entry\":\"").append(input).append("\",\"remaining\":").append(remaining);
+    }
+
+    private String snapshot(boolean paused, int[] models) throws BadData {
         int mode = u16(read(MODE,2),0);
         boolean battle = mode == BATTLE;
         if (mode != FIELD && !battle) return "loading";
@@ -314,6 +399,7 @@ final class LiveParty {
             String name=label(RECORD+STRIDE*id+0x2a7,9);
             details(json,HERO[id].equals(name)?null:name,stats,groups,seat);
             if (!battle) progress(json,id,level);
+            else attack(json,stats,groups,context,heap(pointers,seat*4),seat,id);
             json.append("}");
         }
         if (added == 0) return "loading";
@@ -326,6 +412,14 @@ final class LiveParty {
             json.append('{').append(health(u16(stats,0),u16(stats,2)))
                     .append(",\"actorId\":").append(actor/4);
             details(json,monsterName(i),stats,groups,i+3);
+            int block=-1;
+            try { block=heap(read(MONSTERS+4*i,4),0); }
+            catch (BadData bad) { /* The actor may already have the relocated mesh. */ }
+            int slot=MonsterModel.slot(ram,actor,block);
+            if (slot>=0) {
+                json.append(",\"modelSlot\":").append(slot);
+                if (models!=null && slot<models.length && models[slot]==0) models[slot]=actor/4;
+            }
             json.append('}');
         }
         return json.append("]}").toString();

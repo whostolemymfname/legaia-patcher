@@ -395,6 +395,37 @@ let cardMessage='',temporary=false,waitingRecords=null;
 let shownTime='',shownGold;
 const tracker=Companion.create(),dashboard=MistDashboard.create($('partyGrid'),$('opponents'),icon,esc);
 let demoFrame=null,deltaTimer,inspected=null;
+let turnHero='',turnKey='',turnInfo=null;
+function drawTurn(data){
+ const m=MistCombat.fighter(data,turnHero);
+ turnHero=m?.hero||'';
+ const show=!!m&&board.combat===0;
+ document.body.dataset.tactics=String(show);
+ $('turnArts').hidden=!show;
+ if(!show){turnKey='';turnInfo=null;return}
+ const plan=MistCombat.plan(m,Arts,stars);
+ const owner=m.name||m.hero;
+ const key=JSON.stringify([m.hero,owner,m.ap,plan]);
+ if(turnKey===key)return;
+ const reset=turnInfo?.hero!==m.hero||turnInfo?.prefix!==plan.prefix;
+ turnKey=key;
+ const {moves,boosted,slots,prefix,note}=plan;
+ turnInfo={hero:m.hero,boosted,slots,prefix,moves:moves.map(x=>x.combo)};
+ $('turnArts').dataset.charged=String(boosted);
+ $('artOwner').textContent=owner+' · '+moves.length+(moves.length===1?' Art':' Arts');
+ $('artSpace').textContent=[m.ap==null?'':m.ap+' AP',boosted?'Spirit':'',
+   slots==null?'':'Up to '+slots+(slots===1?' input':' inputs')].filter(Boolean).join(' · ');
+ $('allMoves').dataset.artsFor=m.hero;
+ $('turnNote').textContent=note;
+ $('turnNote').hidden=!note;
+ const list=$('turnList');
+ list.hidden=!moves.length;
+ list.innerHTML=moves.map(x=>`<div class="turnMove" data-kind="${x.kind}">
+   <div><b>${x.favorite?'<span class="favMark">★</span> ':''}${esc(x.name)}</b><strong>${x.price} AP</strong></div>
+   <div class="path" aria-label="${x.combo}">${digits(x.combo,prefix.length)}</div>
+ </div>`).join('');
+ if(reset)list.scrollTop=0;
+}
 function inspectUnit(key){
  const data=activeParty();
  if(!data)return;
@@ -415,8 +446,10 @@ function updateUnit(data){
  const title=unit.name&&enemy?name+' · Foe '+(+key+1):name;
  const state=unit.hp===0?'KO':unit.turn==='command'?'Choosing a command':unit.turn==='action'?'Acting':'';
  const row=(k,v)=>`<div class="between"><span>${k}</span><b>${esc(v)}</b></div>`;
- const markup=`<h3>${esc(title)}${unit.hero?' · Lv '+unit.level:''}</h3>
+ const portrait=enemy?MistDashboard.portrait(unit):'';
+ const markup=`${portrait?MistDashboard.portraitHTML(unit):''}<h3>${esc(title)}${unit.hero?' · Lv '+unit.level:''}</h3>
  ${row('HP',fmt(unit.hp)+' / '+fmt(unit.maxHp)+(unit.pct==null?'':' · '+unit.pct+'%'))}
+ ${portrait?row('Portrait',portrait==='model'?'In-game model':'Illustration'):''}
  ${!enemy?row('MP',fmt(unit.mp)+' / '+fmt(unit.maxMp)):''}
  ${unit.ap!=null?row('AP',unit.ap):''}
  ${unit.exp!=null?row('Total EXP',fmt(unit.exp)):''}
@@ -427,7 +460,7 @@ function updateUnit(data){
  if(target.innerHTML!==markup)target.innerHTML=markup;
 }
 const boardChoices={
- combat:['Battle view','Auto','Party first'],
+ combat:['Battle view','Live Arts','Party first','Enemy HP'],
  layout:['Party cards','Detailed','Compact'],
  text:['Text size','Normal','Large'],
  changes:['HP changes','Show','Hide'],
@@ -449,7 +482,7 @@ function boardSettings(){
  const rows=Object.entries(boardChoices).map(([key,[label,...list]])=>
   `<div class="liveRow"><strong>${label}</strong><div class="choice" role="group" aria-label="${label}">${list.map((name,i)=>`<button data-board="${key}" data-choice="${i}" aria-pressed="${board[key]===i}">${name}</button>`).join('')}</div></div>`).join('');
  modal('Companion layout',`<div class="sessionPanel boardOptions">${rows}
- <p class="quiet">Auto puts enemies first during battle. Party first keeps your heroes above the enemies. Arts stays open until you leave it.</p>
+ <p class="quiet">Live Arts follows the fighter choosing a command. It checks AP and the full attack bar, including Spirit. Enemy HP keeps the classic layout. Party first puts your heroes on top. The full Arts guide stays open until you leave it.</p>
  <p class="quiet">Automatic texture stats show the full row in the field and a short row during battle. Tap the arrow on the row to change it.</p>
  <div class="between flow">${live||example?'':'<button class="outline" data-action="tryParty">Preview battle</button>'}
  <button class="gold" data-action="close">Done</button></div></div>`);
@@ -460,7 +493,7 @@ function updateBoard(key,n){
  if(page==='party')drawParty();
 }
 function boardState(data){
- const battle=!!data?.battle,focus=battle&&!board.combat;
+ const battle=!!data?.battle,focus=battle&&board.combat!==1;
  const state=document.body.dataset;
  state.board=focus?'battle':battle?'party':data?'field':'waiting';
  state.density=board.layout?'compact':'detailed';
@@ -491,12 +524,13 @@ function expireChanges(){
    if(page==='party')drawParty();
  },1600);
 }
+const sampleGauge={costs:{L:30,U:30,D:30,R:30},baseGauge:108,gauge:108,hyper:0};
 const partyDemo={
  location:'Rim Elm',frames:2602800,gold:16470,party:[
- {hero:'Vahn',level:24,hp:1180,maxHp:1325,mp:58,maxMp:84,ap:64,turn:"command"},
- {hero:'Noa',level:23,hp:436,maxHp:1092,mp:92,maxMp:115,ap:38,status:1},
- {hero:'Gala',level:22,hp:1250,maxHp:1460,mp:68,maxMp:90,ap:80}],
- enemies:[{name:"Ash Ram",hp:622,maxHp:1350},{name:"Mist Wisp",hp:148,maxHp:940}],battle:true};
+ {...sampleGauge,gauge:159,hyper:1,hero:'Vahn',level:24,hp:1180,maxHp:1325,mp:58,maxMp:84,ap:64,turn:"command"},
+ {...sampleGauge,gauge:128,baseGauge:128,hero:'Noa',level:23,hp:436,maxHp:1092,mp:92,maxMp:115,ap:38,status:1},
+ {...sampleGauge,hero:'Gala',level:22,hp:1250,maxHp:1460,mp:68,maxMp:90,ap:80}],
+ enemies:[{name:"Gimard",hp:622,maxHp:1350},{name:"Mist Wisp",hp:148,maxHp:940}],battle:true};
 const clock=frames=>[Math.floor(frames/216000),Math.floor(frames/3600)%60,Math.floor(frames/60)%60].map(n=>String(n).padStart(2,'0')).join(':');
 const fmt=n=>n.toLocaleString('en-US');
 const showSave=()=>records.find(s=>s.block===picked)||records[0];
@@ -519,7 +553,7 @@ function drawParty(){
  $('scene').textContent=live||example?(has?data.battle?'Battle status':data.location||'Field party':'Live companion'):has?data.location:'Party companion';
  if(acting)$('scene').textContent=actor+(acting.turn==='command'?' · Command':' · Acting');
  $('resources').hidden=!has;
- dashboard(data,!board.changes);updateUnit(data);
+ dashboard(data,!board.changes);drawTurn(data);updateUnit(data);
  if(has){
    const time=clock(data.frames);
    if(shownTime!==time){$('playTime').innerHTML=icon('clock')+time;shownTime=time}
@@ -1589,11 +1623,12 @@ function recordView(id){
  try{
    const row=node=>{
      const result={health:node.dataset.health,turn:node.dataset.turn};
+     if(node.dataset.portrait!=null)result.portrait=node.dataset.portrait||'icon';
      for(const el of node.querySelectorAll('[data-read]'))result[el.dataset.read]=el.textContent;
      return result;
    };
    const view={tab:page,paused:stopped,dual:split,dialog:$('modal').open};
-   if(page==='party')Object.assign(view,{board:document.body.dataset.board,scene:$('scene').textContent,
+   if(page==='party')Object.assign(view,{arts:turnInfo,board:document.body.dataset.board,scene:$('scene').textContent,
      label:$('saveLabel').textContent,changes:!board.changes,
      gold:$('resources').hidden||$('wallet').hidden?null:$('wallet').textContent,
      party:Array.from($('partyGrid').children,row),enemies:Array.from($('opponents').children,row)});
@@ -1692,9 +1727,9 @@ window.mistfallProgress=percent=>{
 };
 window.mistfallHome=(message,newPack=false)=>{
  const packImport=importing===5||importing===6;
- tracker.reset();clearTimeout(deltaTimer);demoFrame=inspected=null;
+ tracker.reset();MistDashboard.setPortraits(null);clearTimeout(deltaTimer);demoFrame=inspected=null;
  baseView=false;scanPending=null;scenePending=capturing=false;
- live=example=launchPending=stopped=split=boosted=false;frame=video=null;liveHeroes=[];gameSpeed=importing=0;
+ turnHero='';live=example=launchPending=stopped=split=boosted=false;frame=video=null;liveHeroes=[];gameSpeed=importing=0;
  $('deviceBattery').hidden=true;
  gameInfo=JSON.parse(android.playerInfo());
  if($('modal').open)$('modal').close();
@@ -1711,7 +1746,7 @@ window.mistfallMode=(dual,paused,pad)=>{
  if(page!=='arts'&&page!=='party')switchTab('party');
  else drawParty();
 };
-window.mistfallStats=(raw,speed,info,sampleId=0)=>{
+window.mistfallStats=(raw,speed,info,sampleId=0,images=null)=>{
  if(!live)return;
  const graphicsChanged=!!video?.gpu!==!!info?.gpu || video?.scale!==info?.scale || video?.smooth!==info?.smooth;
  gameSpeed=speed;video=info;
@@ -1725,6 +1760,8 @@ window.mistfallStats=(raw,speed,info,sampleId=0)=>{
  let parsed=null;
  try{if(raw.startsWith('{'))parsed=JSON.parse(raw)}catch{}
  frame=tracker.update(parsed,globalThis.performance?.now()??Date.now());
+ if(!frame?.battle||images)MistDashboard.setPortraits(frame?.battle?images:null);
+ turnHero=MistCombat.fighter(frame,turnHero)?.hero||'';
  expireChanges();
  const roster=frame?.party?.map(m=>m.hero).filter(n=>Object.prototype.hasOwnProperty.call(Arts,n))||[];
  const changed=roster.length>0&&roster.join()!==liveHeroes.join();

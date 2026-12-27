@@ -1,5 +1,13 @@
 # Mistfall releases
 
+## 0.5.0-alpha.13 · Live Arts and enemy portraits
+
+- Party now shows enemy HP alongside Arts filtered by the current fighter’s attack bar and AP. Favorites come first. Typed arrows narrow the list. **All Arts** keeps the full reference available.
+- **Settings → Companion layout → Battle view** offers Live Arts, Party first and Enemy HP.
+- The experimental portrait renderer captures a still from the current battle. Tap the enemy for details. Recognize US monster names with an element badge and display Gimard artwork when the live pose is unavailable.
+- Battle reports include the selected moves and portrait source. Store the original JPEG bytes in the ZIP to avoid the damaged first picture seen in an Alpha 12.1 report. The offline checker flags broken images.
+- Install over Alpha 12.1 through **Update → Download update → Install update**. Check [the Thor test steps](TESTING.md) for readings awaiting hardware verification.
+
 ## 0.5.0-alpha.12.1 · Battle reports
 
 - In **Settings → Battle report**, record a fight and [save one ZIP](PLAY.md#export-a-battle-report) with a summary, timeline, selected game counters and the companion's displayed values. Recording starts only when requested.

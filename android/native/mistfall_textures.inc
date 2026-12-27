@@ -23,6 +23,7 @@ static struct {
 
 RETRO_API void mistfall_textures_reset(void)
 {
+   mistfall_portrait_watch(0);
    mistfall_indexed_watch(0,0);
    memset(&mistfall_scan, 0, sizeof(mistfall_scan));
 }
@@ -37,6 +38,7 @@ static inline void mistfall_increment(unsigned *value)
 }
 
 #include "mistfall_indexed.inc"
+#include "mistfall_portrait.inc"
 
 static mistfall_write_t *mistfall_find(const uint64_t hash[2], unsigned width, unsigned height, bool create)
 {
@@ -114,6 +116,7 @@ RETRO_API void mistfall_textures_match(const uint64_t hash[2], unsigned width, u
 static inline void mistfall_draw(uint32_t command)
 {
    const unsigned mode = g_gpu.draw_mode.mode;
+   if (mf_wanted && mf) mf_portrait_draw(command);
    if (mf) mf_draw(command);
    if (mistfall_scan.stats.recording && GPU_RC_IS_TEXTURED(command) && !(mode & GPU_DRAW_MODE_TEXTURE_DISABLE))
    {

@@ -23,8 +23,21 @@ def number(n):
     return n
 
 
+def readable_picture(archive, info):
+    # Early Thor exports can have a valid directory but a corrupt first JPEG
+    # stream. Check the ZIP checksum without extracting or decoding the image.
+    if info.compress_type not in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED) or not 4 <= info.file_size <= 256 * 1024:
+        return False
+    try:
+        with archive.open(info) as stream:
+            data = stream.read(info.file_size + 1)
+        return len(data) == info.file_size and data.startswith(b"\xff\xd8") and data.endswith(b"\xff\xd9")
+    except (EOFError, OSError, ValueError, RuntimeError, zipfile.BadZipFile, zlib.error):
+        return False
+
+
 def load(path):
-    # Never extract, open pictures, or trust paths or display strings from the ZIP.
+    # Never extract entries or trust paths or display strings from the ZIP.
     require(path.is_file() and path.stat().st_size <= LIMIT + 6 * 1024 * 1024)
     with zipfile.ZipFile(path) as archive:
         names = set(archive.namelist())
@@ -34,10 +47,12 @@ def load(path):
         with archive.open(info) as stream:
             data = stream.read(LIMIT + 1)
         require(len(data) == info.file_size and data.count(b"[") < 50000 and data.count(b"{") < 100000)
+        pictures = {i.filename for i in archive.infolist()
+                    if i.filename.startswith("screens/") and i.filename.endswith(".jpg") and readable_picture(archive, i)}
     report = json.loads(data.decode("utf-8"))
     require(report["format"] == "mistfall-battle" and report["schema"] == 1 and report["serial"] == "SCUS-94254")
     require(isinstance(report["samples"], list) and len(report["samples"]) <= 2400)
-    return report, names
+    return report, pictures
 
 
 def rows(source, key):
@@ -72,7 +87,7 @@ def review(report, files):
             if sample.get("picture"):
                 name = f"screens/{sid}.jpg"
                 if sample["picture"] != name or name not in files:
-                    issue("Missing or mismatched image")
+                    issue("Missing, damaged or mismatched game image")
                 else:
                     counts["pictures"] += 1
                     line += f"  {name}  lag {number(sample['lagMs'])} ms"
@@ -88,6 +103,14 @@ def review(report, files):
             issue("Mode mismatch")
         heroes = {h["id"]: h for h in rows(raw, "heroes")}
         actors = {a["seat"]: a for a in rows(raw, "actors")}
+        arts = view.get("arts")
+        if fighting and isinstance(arts, dict):
+            counts["turns"] += 1
+            if arts.get("boosted"):
+                counts["boosted"] += 1
+            commands = [h for h in rows(decoded, "party") if h.get("turn") == "command"]
+            if commands and commands[0].get("hero") != arts.get("hero") and not (commands[0].get("status", 0) & 0x800):
+                issue("Arts hero differs from command owner")
         seats = raw.get("seats", [])
         require(isinstance(seats, list) and len(seats) <= 3)
         visible = view.get("tab") == "party"
@@ -109,6 +132,10 @@ def review(report, files):
                 else:
                     label, source = f"Foe {i+1}", actors.get(3 + i, {})
                 card = shown[i] if i < len(shown) else {}
+                if group == "enemies" and card.get("portrait") in ("model", "gimard", "icon"):
+                    counts[card["portrait"]] += 1
+                    if card["portrait"] == "model" and unit.get("modelSlot") not in range(8):
+                        issue(f"{label} model portrait without a texture slot")
                 for key, display in VITALS.items():
                     if unit.get(key) is None:
                         continue
@@ -128,6 +155,10 @@ def review(report, files):
           f"{counts['loading']} loading, {counts['unreadable']} unreadable in field or battle")
     print(f"{counts['views']} Party views, {counts['marks']} marks, {counts['pictures']} images, "
           f"{number(report.get('shotFailures', 0))} failed captures, {number(report.get('dropped', 0))} older samples removed")
+    if counts["turns"] or counts["model"] or counts["icon"] or counts["gimard"]:
+        print(f"Live Arts in {counts['turns']} samples, {counts['boosted']} with extended gauge. "
+              f"Enemy card readings with {counts['model']} models, {counts['gimard']} illustrations, "
+              f"{counts['icon']} icons.")
     for line in moments:
         print(line)
     print(f"Compared {counts['raw']} raw and {counts['display']} displayed values. "

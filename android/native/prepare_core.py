@@ -48,7 +48,7 @@ def prepare(cache):
     code = code.replace(before, after)
     # Observe actual PS1 transfers, including writes which a renderer cannot
     # replace. Never treat a resolution-change reupload as a game texture.
-    for name in ('mistfall_textures.h', 'mistfall_textures.inc', 'mistfall_indexed.inc'):
+    for name in ('mistfall_textures.h', 'mistfall_textures.inc', 'mistfall_indexed.inc', 'mistfall_portrait.inc'):
         shutil.copyfile(here/name, gl.parent/name)
     def once(text, old, new):
         if text.count(old) != 1:

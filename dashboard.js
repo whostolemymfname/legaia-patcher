@@ -28,6 +28,26 @@ globalThis.MistDashboard=(()=>{
      progress:xp?format(m.nextExp-m.exp)+' to next level':!battle&&m.level===99?'Max level':'',
      experience:xp&&m.levelExp!=null?width(m.exp-m.levelExp,m.nextExp-m.levelExp):null};
  }
+ // Match verified species only. Slots and max HP can be shared by different foes.
+ let faces=Object.create(null),revision=0;
+ function setPortraits(images){
+   if(!images&&!Object.keys(faces).length)return;
+   faces=Object.create(null);
+   if(images)for(const [slot,png] of Object.entries(images)){
+     if(/^[0-7]$/.test(slot)&&typeof png==='string'&&png.length<=100000&&/^iVBORw0KGgo[A-Za-z0-9+/]*={0,2}$/.test(png))faces[slot]=png;
+   }
+   revision++;
+ }
+ function portrait(m){
+   if(faces[m.modelSlot])return 'model';
+   return /^Gimard$/i.test(m.name||'')?'gimard':'';
+ }
+ function portraitHTML(m){
+   const kind=portrait(m);
+   if(!kind)return '';
+   const img=kind==='model'?`<img alt="" src="data:image/png;base64,${faces[m.modelSlot]}">`:'';
+   return `<span class="foePortrait ${kind}" aria-hidden="true">${img}</span>`;
+ }
  function foe(m,i,show){
    return {...vitals(m,show),name:m.name||'Foe '+(i+1)};
  }
@@ -39,7 +59,7 @@ globalThis.MistDashboard=(()=>{
    const ailment=v=>`<span class="ailment" ${v.ailment?'':'hidden'}>${label('ailment',v)}</span>`;
    const change=v=>`<b class="netHP">${label('delta',v)}</b>`;
    const hp=v=>`<span class="reading"><b>HP</b>${change(v)}<strong>${label('current',v)}<small> / ${label('maximum',v)}</small></strong></span>${meter('hp',v)}`;
-   function portrait(m,v){
+   function partyCard(m,v){
      const element=affinity[m.hero];
      return `<article class="fighter ${element}" data-health="${v.health}" data-change="${v.change}" data-turn="${esc(v.turn)}">
        <button class="identity" data-inspect="${esc(m.hero)}"><i class="face" aria-hidden="true"></i>
@@ -57,8 +77,10 @@ globalThis.MistDashboard=(()=>{
        </button></article>`;
    }
    function enemy(m,v,i){
-     return `<button class="foe" data-inspect="${i}" data-health="${v.health}" data-change="${v.change}" data-turn="${esc(v.turn)}">
-       <span class="foeHead">${icon('beast')}<strong>${label('name',v)}</strong><b>${label('percent',v)}</b></span>
+     const image=portrait(m);
+     return `<button class="foe" data-portrait="${image}" data-inspect="${i}" data-health="${v.health}" data-change="${v.change}" data-turn="${esc(v.turn)}">
+       ${portraitHTML(m)}
+       <span class="foeHead">${image?'':icon('beast')}<strong>${label('name',v)}</strong><b>${label('percent',v)}</b></span>
        ${hp(v)}${ailment(v)}</button>`;
    }
    function drawRow(root,markup){
@@ -88,21 +110,21 @@ globalThis.MistDashboard=(()=>{
        });
      };
    }
-   const teamRow=drawRow(team,portrait),enemyRow=drawRow(group,enemy);
+   const teamRow=drawRow(team,partyCard),enemyRow=drawRow(group,enemy);
    let lastTeam='',lastGroup='';
    return (data,showChanges)=>{
      const party=data?.party||[],enemies=data?.battle?data.enemies:[];
-     const a=JSON.stringify([party,!!data?.battle,showChanges]),b=JSON.stringify([enemies,showChanges]);
+     const a=JSON.stringify([party,!!data?.battle,showChanges]),b=JSON.stringify([enemies,showChanges,revision]);
      if(a!==lastTeam){
        teamRow(party.map(m=>m.hero).join('/'),party,party.map(m=>hero(m,data.battle,showChanges)));
        lastTeam=a;
      }
      if(b!==lastGroup){
-       enemyRow(enemies.length?JSON.stringify(enemies.map(m=>m.actorId)):'',enemies,enemies.map((m,i)=>foe(m,i,showChanges)));
+       enemyRow(enemies.length?JSON.stringify([revision,enemies.map(m=>[m.actorId,m.modelSlot,portrait(m)])]):'',enemies,enemies.map((m,i)=>foe(m,i,showChanges)));
        group.hidden=!enemies.length;
        lastGroup=b;
      }
    };
  }
- return Object.freeze({create,conditions});
+ return Object.freeze({create,conditions,portrait,portraitHTML,setPortraits});
 })();

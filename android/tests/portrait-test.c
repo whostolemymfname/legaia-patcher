@@ -1,0 +1,137 @@
+/* Run from the repository root:
+ * cc -std=c11 -Wall -Wextra -Werror -fsanitize=address,undefined \
+ *   android/tests/portrait-test.c -o /tmp/mistfall-portrait && /tmp/mistfall-portrait
+ * Synthetic GP0 packets only. No game, Android SDK or GPU required. */
+#include <assert.h>
+#include <stdio.h>
+#include <string.h>
+#include "../native/mistfall_textures.h"
+
+/* SwanStation gpu_types.h conventions, after the core has checked packet size. */
+#define RETRO_API
+#define GPU_RC_RAW_TEXTURE (1u<<24)
+#define GPU_RC_TRANSPARENT (1u<<25)
+#define GPU_RC_TEXTURED (1u<<26)
+#define GPU_RC_QUAD (1u<<27)
+#define GPU_RC_SHADED (1u<<28)
+#define GPU_RC_PRIMITIVE(x) ((x)>>29)
+#define GPU_PRIMITIVE_POLYGON 1u
+#define GPU_DRAW_MODE_TEXTURE_MODE(x) (((x)>>7)&3u)
+#define GPU_DRAW_MODE_TEXTURE_DISABLE (1u<<11)
+#define GPU_DRAW_MODE_TEXTURE_PAGE_MASK 31u
+#define GPU_PALETTE_X(p) (((p)&63u)*16u)
+#define GPU_PALETTE_Y(p) (((p)>>6)&511u)
+static struct { struct { unsigned mode,palette; } draw_mode; } g_gpu;
+static struct { unsigned frame_number; } g_system;
+static struct { uint16_t ram[512][1024]; uint8_t valid[512][1024]; } mirror,*mf=&mirror;
+static uint32_t packet[12];
+static unsigned length;
+#define GPU_FIFO_PEEK(i) (assert((i)<length),packet[i])
+#include "../native/mistfall_portrait.inc"
+
+enum { SIZE=MIST_FACE_SIZE*MIST_FACE_SIZE };
+static uint32_t pixels[SIZE];
+
+static void select_slot(unsigned slot)
+{
+    g_gpu.draw_mode.mode=21+slot;
+    g_gpu.draw_mode.palette=((484+slot)<<6)|1u;
+    /* u=2 v=3 uses nibble 2 from one 4-bit texture word and CLUT index 5. */
+    unsigned tx=(5+slot)*64;
+    mirror.ram[259][tx]=0x0500;
+    mirror.valid[259][tx]=1;
+    mirror.ram[484+slot][21]=slot ? 0x7c00 : 0x001f;
+    mirror.valid[484+slot][21]=1;
+}
+
+/* Eight strips crossing the origin test signed vertex decoding. */
+static void strips(unsigned count,unsigned command)
+{
+    for (unsigned i=0; i<count; ++i) {
+        packet[0]=command;
+        length=1;
+        for (unsigned j=0; j<((command&GPU_RC_QUAD)?4u:3u); ++j) {
+            if (j && (command&GPU_RC_SHADED)) packet[length++]=command&0xffffff;
+            unsigned x=(i%8)*8+(j&1)*8-32, y=(j>>1)*64-32;
+            packet[length++]=(x&0xffff)|(y<<16);
+            packet[length++]=0x0302;
+        }
+        mf_portrait_draw(packet[0]);
+    }
+}
+
+static int read_pose(unsigned slot)
+{
+    ++g_system.frame_number;
+    return mistfall_portrait(slot,pixels,SIZE);
+}
+
+int main(void)
+{
+    const uint32_t quad=0x2d000000, shaded=0x34808080;
+    select_slot(0);
+    strips(8,quad);
+    mistfall_portrait_watch(1);
+    assert(!read_pose(0)); /* Nothing accumulated while disarmed. */
+
+    strips(8,quad|GPU_RC_TRANSPARENT);
+    strips(8,quad&~GPU_RC_TEXTURED);
+    g_gpu.draw_mode.mode=22;
+    strips(8,quad);
+    g_gpu.draw_mode.mode=21|128;
+    strips(8,quad);
+    g_gpu.draw_mode.mode=21;
+    g_gpu.draw_mode.palette=483<<6;
+    strips(8,quad);
+    g_gpu.draw_mode.palette=(484<<6)|15;
+    strips(8,quad);
+    select_slot(1);
+    strips(8,quad);
+    assert(!read_pose(0) && !read_pose(1));
+
+    select_slot(0);
+    strips(7,quad);
+    assert(!read_pose(0));
+    strips(1,quad);
+    assert(!read_pose(0)); /* No joining consecutive partial frames. */
+    strips(8,quad);
+    mistfall_portrait_watch(0);
+    mistfall_portrait_watch(1);
+    assert(!read_pose(0)); /* Pending poses cleared between encounters. */
+
+    mirror.valid[259][320]=0;
+    strips(8,quad);
+    assert(!read_pose(0));
+    mirror.valid[259][320]=1;
+    mirror.valid[484][21]=0;
+    strips(8,quad);
+    assert(!read_pose(0));
+    mirror.valid[484][21]=1;
+    mirror.ram[484][21]=0;
+    strips(8,quad);
+    assert(!read_pose(0)); /* Transparent palette entry. */
+    select_slot(0);
+    strips(MF_FACE_LIMIT+1,quad);
+    assert(!read_pose(0)); /* Never rasterize truncated geometry. */
+
+    mistfall_portrait_watch(0x81);
+    strips(8,quad);
+    assert(!mistfall_portrait(0,pixels,SIZE)); /* Still submitting this frame. */
+    select_slot(7);
+    strips(8,shaded);
+    ++g_system.frame_number;
+    assert(!mistfall_portrait(8,pixels,SIZE));
+    assert(!mistfall_portrait(0,NULL,SIZE));
+    assert(!mistfall_portrait(0,pixels,SIZE-1));
+    assert(mistfall_portrait(0,pixels,SIZE));
+    assert(!pixels[0] && !pixels[SIZE-1]);
+    assert(pixels[64*128+64]==0xffff0000);
+    assert(!mistfall_portrait(0,pixels,SIZE));
+    assert(mistfall_portrait(7,pixels,SIZE));
+    assert(pixels[15*128+10]==0xff0000ff);
+    assert(!pixels[112*128+14]); /* Triangles cover only half of each strip. */
+    strips(8,quad);
+    assert(!read_pose(7)); /* Success disarms this slot. */
+    puts("Portrait pass OK: packet filtering, frame boundaries, reset, VRAM validity and two independent poses.");
+    return 0;
+}

@@ -2,11 +2,11 @@
 
 [Download Mistfall.apk](https://github.com/whostolemymfname/mistfall-legaia-patcher/raw/refs/heads/thor-native/dist/Mistfall.apk) · [Changes](CHANGELOG.md) · [Device checks](TESTING.md)
 
-This is **0.5.0-alpha.12.1** for ARM64 Android. The integrated player updates in place. Mistfall includes SwanStation, the PS1 emulator, and OpenBIOS. Supply your own US Legend of Legaia disc image. No separate emulator, network commands, folder link or cheat import is needed.
+This is **0.5.0-alpha.13** for ARM64 Android. The integrated player updates in place. Mistfall includes SwanStation, the PS1 emulator, and OpenBIOS. Supply your own US Legend of Legaia disc image. No separate emulator, network commands, folder link or cheat import is needed.
 
 **Updating from Alpha 10, 11 or 12** — Back up your memory card, quit the game and tap **Update → Download update → Install update** on Play. Android handles the final install.
 
-**Updating from Alpha 9 or earlier** — Back up your card and quit the game. Your updater uses the previous repository name. Install the APK linked above over the built-in player so Android keeps your saves and gallery. Confirm **v0.5.0-alpha.12.1** on Play. Future checks use **Update → Download update → Install update** at the new repository.
+**Updating from Alpha 9 or earlier** — Back up your card and quit the game. Your updater uses the previous repository name. Install the APK linked above over the built-in player so Android keeps your saves and gallery. Confirm **v0.5.0-alpha.13** on Play. Future checks use **Update → Download update → Install update** at the new repository.
 
 ## First launch
 
@@ -38,9 +38,12 @@ Choose **Settings → Preview battle** to try a simulated fight. Tap **Field** f
 
 On **Party**, the lower screen follows the fight. The top screen stays clear. On a single display, swipe into the companion to see the paused battle. Check the [illustrated guide](COMPANION.md) for the readings available on the US disc.
 
+- **Live Arts** is the default battle view. It follows the hero choosing a command, then keeps the last eligible hero between turns. Stars come first. The AP cost and arrows describe one Art from the start of the bar. Try **Spirit**, then choose **Attack** on the next turn. The longer bar can fit additional moves.
+- Begin entering a move in the game to highlight matching arrows. If no move starts that way, clear the input in Legaia. **All Arts** opens the full guide, including moves outside your current budget. It stays open while the fight continues.
+- Tap an enemy to check **Portrait**. **In-game model** is a temporary still drawn from that battle. **Illustration** is the Gimard fallback. An icon alone means no picture was available. Duplicates can share a picture. Names, model matching and attack-bar readings are experimental on the US disc.
 - Tap an enemy or a hero's portrait to see their full readings. In dual mode the details follow changes while the game runs. Tap **Done** to go back. Tap **Arts** on a hero for their moves.
 - Red and green numbers show the net HP lost or gained in about 1.6 seconds. Several attacks can add up, especially during fast-forward. The gold outline shows command selection or action when recognized.
-- **Settings → Companion layout** offers **Auto** or **Party first**, **Detailed** or **Compact** cards, larger type, optional HP changes and texture display preferences. The same settings work inside the preview. Mistfall remembers them locally.
+- **Settings → Companion layout** offers **Live Arts**, **Party first** or **Enemy HP**, **Detailed** or **Compact** cards, larger type, optional HP changes and texture display preferences. The same settings work inside the preview. Mistfall remembers them locally.
 - With **Texture stats → Auto**, the counters collapse during a battle. **Original / HD** stays accessible. Use the chevron to keep a full or compact row, or select **Auto** again in Companion layout.
 
 ## Export a battle report

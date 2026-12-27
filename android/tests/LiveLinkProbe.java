@@ -158,6 +158,20 @@ public final class LiveLinkProbe {
         String selecting=LiveParty.read(ram,false);
         check(selecting.contains("\"status\":1026,\"turn\":\"command\""));
         check(selecting.contains("\"name\":\"Ash Ram\",\"status\":2048"));
+        copy.position(0x110103);
+        copy.put("^A Gimard\0".getBytes(StandardCharsets.US_ASCII));
+        check(LiveParty.read(ram,false).contains("\"name\":\"Gimard\""));
+        ram.put(0x110104,(byte)'Z');
+        check(!LiveParty.read(ram,false).contains("\"name\""));
+        int[] models=new int[8];
+        ram.putInt(0xed264+0x230,0x80111000).putInt(0x111000,0x80000002)
+           .putInt(0x111004,1).putInt(0x111008,1)
+           .putInt(0x11101c,0x80111100).putInt(0x111020,1)
+           .putInt(0x111100,0x00100001).put(0x111105,(byte)5)
+           .putShort(0x11110a,(short)(487<<6)).putShort(0x11110e,(short)24);
+        check(LiveParty.read(ram,false,models).contains("\"modelSlot\":3") && models[3]==0xed264/4);
+        ram.putInt(0x111004,0);
+        check(!LiveParty.read(ram,false).contains("modelSlot"));
         ram.put(ctx+19,(byte)3);
         check(!LiveParty.read(ram,false).contains("\"turn\"")); // Enemy never receives commands
         ram.put(ctx+6,(byte)0xff).put(ctx+7,(byte)0x1e);

@@ -35,7 +35,26 @@ public final class BattleFrames {
             ram.putShort(hp(i),(short)(i<3?180:400)).putShort(hp(i)+2,(short)(i<3?200:400));
             ram.putShort(hp(i)+4,(short)30).putShort(hp(i)+6,(short)40).putShort(hp(i)+36,(short)60);
         }
+        ram.putShort(actor(0)+0x16e,(short)0);
+        // Spirit-extended input, Mettle Gem, a learned Hyper Art, an
+        // expensive left hand and a monster with an element badge.
+        ram.putShort(actor(0)+0x154,(short)159).putShort(actor(0)+0x156,(short)108);
+        ram.put(GROUP+6,(byte)0x50).put(GROUP+19,(byte)0).put(GROUP+0x25f,(byte)1);
+        ram.putInt(GROUP+0x14,0x1e1e1e2a).put(GROUP+0x19,(byte)1);
+        ram.putShort(GROUP+0x6dc,(short)117).put(actor(0)+0x1df,(byte)12);
+        ram.putShort(0x84708+0xf8,(short)0x800).put(0x84708+0x185,(byte)1).put(0x84708+0x186,(byte)3);
+        ram.putInt(0x1c9348,0x80110000).putInt(0x110000,0x80110050);
+        ram.position(0x110050);
+        ram.put("^A Gimard\0".getBytes(java.nio.charset.StandardCharsets.US_ASCII));
+        ram.position(0);
         sample(false);
+        ram.put(GROUP+6,(byte)0x28); // use the command table outside input
+        ram.putInt(0x1c9360,0x80130000);
+        for (int i=12;i<=15;++i) {
+            int p=0x131000+i*128;
+            ram.putInt(0x130000+4*i,0x80000000+p).put(p+0x74,(byte)30);
+        }
+        ram.putShort(actor(0)+0x16e,(short)0x20);
         int target=hp(3+foes-1);
         ram.putShort(hp(0),(short)140).putShort(target,(short)300);
         sample(false);

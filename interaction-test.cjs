@@ -234,13 +234,17 @@ if(native){
  action('showArts');action('gameSettings');action('tryParty');
  assert(!get('trialBar').hidden);assert.equal(get('demoMode').textContent,'Field');
  assert.equal(body.dataset.board,'battle');assert.match(get('scene').textContent,/Vahn · Command/);
+ assert.equal(body.dataset.tactics,'true');assert.match(get('artSpace').textContent,/Spirit/);
+ assert.match(get('turnList').innerHTML,/Hyper Elbow/);assert.equal(get('allMoves').dataset.artsFor,'Vahn');
  assert.match(get('partyGrid').innerHTML,/Venom/);
  action('demoHit');assert.match(get('opponents').innerHTML,/−170/);
- click({inspect:'0'});assert.match(get('unitStats').innerHTML,/Ash Ram · Foe 1/);
+ assert.equal(get('allMoves').dataset.artsFor,'Noa');assert.match(get('turnList').innerHTML,/Lizard Tail/);
+ click({inspect:'0'});assert.match(get('unitStats').innerHTML,/Gimard · Foe 1/);
  assert.match(get('unitStats').innerHTML,/452 \/ 1,350/);action('close');
  action('demoHeal');assert.match(get('partyGrid').innerHTML,/\+260/);
+ assert.equal(get('allMoves').dataset.artsFor,'Gala');assert.match(get('turnList').innerHTML,/Flying Knee Attack/);
  assert.doesNotMatch(get('partyGrid').innerHTML,/Venom/);
- action('demoMode');assert.equal(body.dataset.board,'field');assert(get('opponents').hidden);
+ action('demoMode');assert.equal(body.dataset.tactics,'false');assert.equal(body.dataset.board,'field');assert(get('opponents').hidden);
  assert.match(get('partyGrid').innerHTML,/540 to next level/);
  click({inspect:'Noa'});assert.match(get('unitStats').innerHTML,/Total EXP/);action('close');
  action('demoReset');assert.match(get('opponents').innerHTML,/46%/);
@@ -248,6 +252,7 @@ if(native){
  click({board:'combat',choice:'1'});click({board:'layout',choice:'-1'});
  assert.equal(body.dataset.typeSize,'large');assert.equal(body.dataset.board,'party');
  assert.equal(JSON.parse(data.get('mistfall-companion')).layout,1);
+ click({board:'combat',choice:'2'});assert.equal(body.dataset.tactics,'false');assert.equal(body.dataset.board,'battle');
  click({board:'combat',choice:'0'});action('close');
  assert(!boots.length&&!controls.length);
  assert.equal(body.dataset.tab,'party');assert.equal(body.dataset.companion,'true');assert(get('launcher').hidden);

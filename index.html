@@ -8,7 +8,8 @@
 <title>Mistfall · Legend of Legaia</title>
 <style>/* ARTWORK */
 /* STYLE */
-/* DASHSTYLE */</style>
+/* DASHSTYLE */
+/* COMBATSTYLE */</style>
 </head>
 <body data-edition="@EDITION@">
 <div id="opening" aria-hidden="true"><div class="crest"></div></div>
@@ -144,6 +145,15 @@
  <div id="encounter">
   <div id="opponents" hidden></div>
   <div id="partyGrid"></div>
+  <section id="turnArts" aria-label="Battle Arts" hidden>
+   <div class="turnHeading">
+    <h2 id="artOwner"></h2>
+    <span id="artSpace"></span>
+    <button class="ghost" id="allMoves">All Arts <span aria-hidden="true">›</span></button>
+   </div>
+   <div id="turnList" tabindex="0" aria-label="Matching moves"></div>
+   <p id="turnNote" hidden></p>
+  </section>
  </div>
  <div id="textureStrip" hidden>
   <button class="plain" data-action="hdPanel" id="autoReadout" aria-label="Texture statistics and library">
@@ -228,6 +238,7 @@
 <script>/* CARD */</script>
 <script>/* ICONS */</script>
 <script>/* COMPANION */</script>
+<script>/* COMBAT */</script>
 <script>/* DASHBOARD */</script>
 <script>/* APP */</script>
 </body></html>

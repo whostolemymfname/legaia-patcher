@@ -29,6 +29,13 @@ public final class BattleLogTest {
                 ByteArrayOutputStream file=new ByteArrayOutputStream();
                 int n;
                 while ((n=zip.read(buf))!=-1) file.write(buf,0,n);
+                if (e.getName().endsWith(".jpg")) {
+                    check(e.getMethod()==ZipEntry.STORED && e.getSize()==file.size());
+                    check(e.getCompressedSize()==file.size());
+                    CRC32 crc=new CRC32();
+                    crc.update(file.toByteArray());
+                    check(e.getCrc()==crc.getValue());
+                }
                 check(files.put(e.getName(),file.toByteArray())==null);
             }
         }

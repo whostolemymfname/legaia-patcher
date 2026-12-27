@@ -6,13 +6,16 @@ const {mkdtempSync,rmSync} = require('node:fs');
 const {tmpdir} = require('node:os');
 const {join} = require('node:path');
 const Companion = require('../../companion.js');
+const {fighter,plan} = require('../../combat.js');
+require('../../guide-data.js');
 
 function snapshots(classpath) {
   // The APK test run already compiled both classes. Desktop tests may run alone.
   const dir = classpath ? null : mkdtempSync(join(tmpdir(),'mistfall-party-'));
   try {
     if (dir) execFileSync('javac',['-encoding','UTF-8','-d',dir,
-      join(__dirname,'../src/com/mistfall/legaia/LiveParty.java'),join(__dirname,'BattleFrames.java')]);
+      join(__dirname,'../src/com/mistfall/legaia/LiveParty.java'),
+      join(__dirname,'../src/com/mistfall/legaia/MonsterModel.java'),join(__dirname,'BattleFrames.java')]);
     return execFileSync('java',['-cp',classpath||dir,'com.mistfall.legaia.BattleFrames'],
       {encoding:'utf8'}).trim().split(/\r?\n/);
   } finally {
@@ -46,6 +49,17 @@ for (let n=1;n<=5;n++) {
   assert.deepEqual(start.party.map(p=>p.hero),names);
   assert.equal(start.party[0].ap,60);
   assert.equal(start.enemies.length,n);
+  assert.equal(start.enemies[0].name,'Gimard');
+  const turn=fighter(start),guide=plan(turn,Arts);
+  assert.equal(turn.hyper,1);
+  assert.equal(turn.miracle,true);
+  assert.equal(guide.boosted,true);
+  assert.equal(guide.slots,5);
+  assert.equal(guide.prefix,'L');
+  assert.equal(turn.costs.L,42);
+  assert.equal(turn.remaining,117);
+  assert.equal(guide.moves[0].price,9);
+  assert(guide.moves.every(a=>a.combo.startsWith('L')));
   const ids=start.enemies.map(e=>e.actorId);
   assert.ok(ids.every(Number.isInteger));
   assert.equal(new Set(ids).size,n);
@@ -53,6 +67,10 @@ for (let n=1;n<=5;n++) {
   const damage=read();
   assert.deepEqual(damage.enemies.map(e=>e.actorId),ids);
   assert.equal(damage.party[0].delta,-40);
+  assert.equal(damage.party[0].blocked,'UD');
+  const next=plan(fighter(damage),Arts);
+  assert.equal(next.prefix,'');
+  assert.deepEqual(next.moves.map(x=>x.name),['Hyper Elbow','Tornado Flame']);
   assert.equal(damage.party[0].pct,70);
   assert.ok(damage.enemies.slice(0,-1).every(e=>e.delta===0));
   assert.equal(damage.enemies[n-1].delta,-100);

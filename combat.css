@@ -1,0 +1,128 @@
+/* Battle layout keeps the enemy row visible as the move list scrolls. */
+.foePortrait{display:block;background:radial-gradient(ellipse at 58% 30%,#694953,#291825 78%);border:1px solid #c68a6a99;
+ border-radius:10px;overflow:hidden;box-shadow:0 2px 8px #13061188}
+.foePortrait.gimard{background:#3a1424 var(--art-gimard) center/cover no-repeat}
+.foePortrait img{display:block;width:100%;height:100%;object-fit:contain}
+#unitStats .foePortrait{width:clamp(102px,26vh,190px);aspect-ratio:1;margin:0 auto 12px}
+#opponents .foe:not([data-portrait=""]){--side:clamp(54px,10.8vh,92px);padding-left:calc(var(--side) + 22px)}
+.foe>.foePortrait{position:absolute;left:8px;top:50%;transform:translateY(-50%);width:var(--side);height:calc(100% - 14px)}
+#opponents:is([data-count="3"],[data-count="4"],[data-count="5"]) .foe:not([data-portrait=""]){--side:clamp(36px,6.8vh,59px);padding-left:calc(var(--side) + 15px)}
+@container(max-width:148px){
+ .foe>.foePortrait{left:4px;max-height:var(--side)}
+}
+#opponents:is([data-count="4"],[data-count="5"]) .foe:not([data-portrait=""]){--side:clamp(24px,4.5vw,47px);padding-inline:8px}
+#opponents:is([data-count="4"],[data-count="5"]) .foe>.foePortrait{width:calc(var(--side) - 6px);height:calc(var(--side) - 6px);border-radius:6px;top:5px;left:6px;transform:none}
+#opponents:is([data-count="4"],[data-count="5"]) .foe:not([data-portrait=""]) .foeHead{padding-left:var(--side);min-height:calc(var(--side) - 9px)}
+#turnArts{position:relative;min-width:0;display:flex;flex-direction:column;overflow:hidden;background:linear-gradient(123deg,#142938fa,#091928fc 72%);
+ border:1px solid #3e5868;border-radius:14px;box-shadow:0 6px 12px #050c154d}
+.turnHeading{padding:6px 11px 6px 15px;display:flex;align-items:center;gap:12px;border-bottom:1px solid #34505c;background:#1b39445e}
+.turnHeading h2{margin:0;font:calc(clamp(19px,3vh,28px) + var(--bump))/1.2 Georgia,serif;color:#ffebc7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#artSpace{font-weight:600;font-size:calc(13px + var(--bump));color:#9eddd5;white-space:nowrap}
+[data-charged=true] #artSpace{color:#ffda89}
+#allMoves{margin-left:auto;padding:3px 9px;font-size:13px;color:var(--mint);min-height:35px;flex:none}
+#allMoves span{font-size:18px;line-height:1}
+#turnList{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));overflow-y:auto;align-content:start;
+ overscroll-behavior:contain;scrollbar-color:#506c7b transparent;scrollbar-width:thin;touch-action:pan-y}
+#turnList:focus-visible{outline:1px solid var(--mint);outline-offset:-2px}
+.turnMove{min-width:0;border-bottom:1px solid #2c4453;padding:clamp(6px,1.12vh,11px) clamp(9px,1.6vw,18px)}
+.turnMove:nth-child(odd){border-right:1px solid #2c4453}
+.turnMove>div{display:flex;align-items:center;gap:5px}
+.turnMove b{min-width:0;font-size:calc(clamp(14px,2.05vh,18px) + var(--bump));font-weight:580;line-height:1.25;color:#edf0ed}
+.turnMove strong{line-height:1.2;font-weight:650;font-size:calc(13px + var(--bump));color:#f8d392;white-space:nowrap;margin-left:auto}
+.turnMove[data-kind=hyper] b{color:#95edd3}
+.turnMove[data-kind=super] b{color:#cdb1ff}
+.turnMove[data-kind=miracle] b,.favMark{color:#ffdc82}
+.turnMove .path{margin-top:4px;gap:clamp(2px,.45vw,5px)}
+.turnMove .arrow{width:clamp(23px,3.45vh,33px);height:clamp(23px,3.6vh,32px);line-height:1;
+ font:700 clamp(18px,2.95vh,23px)/1 sans-serif;border-radius:5px;background:linear-gradient(#284557,#1b3343);
+ border-color:#446175;color:#d8f2ff;min-width:0;box-shadow:0 2px 0 #06101b}
+.turnMove .arrow.found{color:#061c21;background:#84e3ce;border-color:#aef6df}
+#turnNote{color:#b5cad3;line-height:1.5;font-size:calc(15px + var(--bump));margin:auto;padding:16px;text-align:center}
+body[data-tactics=true]{--tall:clamp(222px,49vh,420px)}
+@media(min-width:801px) and (min-height:655px){
+ .turnMove{padding-block:clamp(5px,0.76vh,8px)}
+ .turnMove .path{margin-top:3px}
+}
+body[data-tactics=true] #encounter{display:grid;grid-template-columns:minmax(0,32%) minmax(0,1fr);grid-template-rows:auto var(--tall)}
+body[data-tactics=true] #opponents{grid-column:1/-1}
+body[data-tactics=true] #partyGrid{grid-template-columns:minmax(0,1fr);grid-auto-flow:row;grid-auto-rows:minmax(0,1fr);min-height:0}
+body[data-tactics=true] #partyGrid .fighter{display:flex;flex-direction:column;align-items:stretch;justify-content:center;
+ gap:0;padding:0 var(--inset-card) var(--inset-card);min-height:0}
+body[data-tactics=true] #partyGrid .fighter:after{display:none}
+body[data-tactics=true] #partyGrid .identity{width:calc(100% + 2 * var(--inset-card));margin:0 calc(-1 * var(--inset-card)) 1.4vh;
+ flex:1;min-height:0;align-self:auto}
+body[data-tactics=true] #partyGrid .identity .face{background-size:auto calc(var(--tall)*.78)}
+body[data-tactics=true] #partyGrid .meters{padding:0}
+body[data-tactics=true] #partyGrid .artsLink{margin-top:1.6vh}
+body[data-tactics=true] #partyGrid .ailment{margin:4px 0 0}
+body[data-tactics=true] #partyGrid:not([data-count="1"]) .fighter{
+ --inset-card:10px;--bar:5px;padding:0;display:grid;grid-template-columns:39% minmax(0,1fr);grid-template-rows:1fr auto;column-gap:8px}
+body[data-tactics=true] #partyGrid:not([data-count="1"]) .identity{grid-column:1;grid-row:1/3;margin:0;width:100%;height:100%;
+ justify-content:flex-end;align-items:center;padding:0 2px 4px;border-bottom:0;border-right:1px solid #d2c59b26}
+body[data-tactics=true] #partyGrid:not([data-count="1"]) .identity>strong{max-width:100%;font-size:calc(17px + var(--bump));line-height:1.12}
+body[data-tactics=true] #partyGrid:not([data-count="1"]) .identity .face{height:100%;width:100%;background-size:auto min(14.8vh,112px);background-position:center 8%;
+ mask-image:linear-gradient(black 53%,transparent 90%);-webkit-mask-image:linear-gradient(black 53%,transparent 90%)}
+body[data-tactics=true] #partyGrid:not([data-count="1"]) .level{display:none}
+body[data-tactics=true] #partyGrid:not([data-count="1"]) .meters{grid-area:1/2;align-self:center;padding:5px 9px 0 0;display:block}
+body[data-tactics=true] #partyGrid:not([data-count="1"]) .reading{font-size:calc(clamp(12px,1.8vh,16px) + var(--bump));gap:4px}
+body[data-tactics=true] #partyGrid:not([data-count="1"]) .reading:has(.netHP span:not(:empty)) small{display:none}
+body[data-tactics=true] #partyGrid:not([data-count="1"]) .rail{margin-top:2px}
+body[data-tactics=true] #partyGrid:not([data-count="1"]) .mana{margin-top:4px}
+body[data-tactics=true] #partyGrid:not([data-count="1"]) .artsLink{grid-area:2/2;margin:3px 8px 6px 0;min-height:27px;width:auto;
+ padding:3px 6px 5px;font-size:12px;gap:4px}
+body[data-tactics=true] #partyGrid:not([data-count="1"]) .artsLink .ic{display:none}
+body[data-tactics=true] #partyGrid:not([data-count="1"]) .ailment{position:absolute;left:3px;top:1px;max-width:38%;font-size:11px;background:#28140fe6;padding:1px 4px;border-radius:5px}
+body[data-tactics=true] #partyGrid:not([data-count="1"]) .ailment:before{display:none}
+@media(max-height:605px),(max-width:800px){
+ body[data-tactics=true]{--tall:clamp(184px,47vh,303px)}
+ .turnHeading{gap:6px;padding:4px 8px}
+ .turnHeading h2{font-size:calc(17px + var(--bump))}
+ #allMoves{min-height:31px;padding-inline:6px}
+ #artSpace{font-size:12px}
+ .turnMove{padding:5px 8px}
+ .turnMove b{font-size:calc(13px + var(--bump))}
+ .turnMove strong{font-size:12px}
+ .turnMove .path{gap:2px;margin-top:3px}
+ .turnMove .arrow{height:22px;font-size:18px;width:22px}
+ body[data-tactics=true] #partyGrid:not([data-count="1"]) .mana .rail{display:none}
+ body[data-tactics=true] #partyGrid:not([data-count="1"]) .fighter{grid-template-columns:34% minmax(0,1fr);column-gap:6px}
+ body[data-tactics=true] #partyGrid:not([data-count="1"]) .identity>strong{font-size:14px}
+ body[data-tactics=true] #partyGrid:not([data-count="1"]) .artsLink{min-height:24px;padding:1px 5px 4px;margin:1px 6px 3px 0}
+}
+@media(max-height:478px) and (min-width:541px){
+ body[data-tactics=true]{--tall:clamp(156px,44vh,210px)}
+ body[data-tactics=true] #partyGrid:not([data-count="1"]) .mana{display:none}
+ body[data-tactics=true] #partyGrid:not([data-count="1"]) .artsLink{margin-top:2px}
+ body[data-tactics=true] #partyGrid:not([data-count="1"]) .reading small{display:none}
+ body[data-tactics=true] #partyGrid .identity .face{background-size:auto calc(var(--tall)*.58)}
+}
+@media(max-width:660px){
+ #turnList{grid-template-columns:1fr}
+ .turnMove:nth-child(odd){border-right:none}
+ .turnHeading{flex-wrap:wrap}
+ #artSpace{order:2;width:100%}
+ #allMoves{min-height:30px}
+}
+@media(max-width:590px){
+ body[data-tactics=true] #encounter{display:flex;flex-direction:column}
+ body[data-tactics=true] #turnArts{order:1;height:clamp(180px,39vh,330px)}
+ body[data-tactics=true] #partyGrid{order:2;grid-auto-rows:auto;grid-template-columns:1fr}
+ body[data-tactics=true] #partyGrid .fighter,body[data-tactics=true] #partyGrid:not([data-count="1"]) .fighter{
+  grid-template-columns:30% 1fr auto;display:grid;grid-template-rows:auto;align-items:center;gap:7px;padding:0}
+ body[data-tactics=true] #partyGrid .identity,body[data-tactics=true] #partyGrid:not([data-count="1"]) .identity{
+  margin:0;min-height:73px;align-items:center;justify-content:flex-end;padding:4px;width:100%;grid-area:1/1}
+ body[data-tactics=true] #partyGrid .identity .face,body[data-tactics=true] #partyGrid:not([data-count="1"]) .identity .face{
+  height:100%;width:100%;background-size:auto 85px;background-position:50% 16%;mask-image:linear-gradient(black 46%,transparent 95%)}
+ body[data-tactics=true] #partyGrid .identity>strong{font-size:15px;max-width:100%}
+ body[data-tactics=true] #partyGrid .level{display:none}
+ body[data-tactics=true] #partyGrid .fighter .meters{grid-area:1/2;display:block;padding:0}
+ body[data-tactics=true] #partyGrid .fighter .artsLink,body[data-tactics=true] #partyGrid:not([data-count="1"]) .artsLink{grid-area:1/3;width:auto;margin:0 5px 0 0;min-height:39px}
+ body[data-tactics=true] #partyGrid .fighter .artsLink .ic{display:none}
+ .turnHeading{gap:5px}
+ #opponents .foe:not([data-portrait=""]){--side:36px;padding-left:48px}
+ .foe>.foePortrait{max-height:var(--side);left:5px}
+}
+@media(min-width:420px) and (max-width:590px){
+ #turnList{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #artSpace{order:0;width:auto}
+}

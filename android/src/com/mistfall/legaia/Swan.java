@@ -1,5 +1,9 @@
 package com.mistfall.legaia;
 
+import android.graphics.Bitmap;
+import android.util.Base64;
+import java.io.ByteArrayOutputStream;
+import java.util.Arrays;
 import android.media.AudioAttributes;
 import android.media.AudioFormat;
 import android.media.AudioTrack;
@@ -32,6 +36,22 @@ final class Swan implements Runnable {
     private static native boolean adaptScale(int current,int next);
     private static native void watchPages(boolean capture,boolean installed);
     private static native byte[] scenePages();
+    private static native void portraitWatch(int mask);
+    private static native int[] portraitPixels(int slot);
+    private final int[] models=new int[8];
+    private final PortraitSession portraits=new PortraitSession(new PortraitSession.Renderer() {
+        @Override public void watch(int slots) { portraitWatch(slots); }
+        @Override public String capture(int slot) {
+            int[] pixels=portraitPixels(slot);
+            if (pixels==null || pixels.length!=128*128) return null;
+            Bitmap bitmap=Bitmap.createBitmap(pixels,128,128,Bitmap.Config.ARGB_8888);
+            try {
+                ByteArrayOutputStream output=new ByteArrayOutputStream();
+                return bitmap.compress(Bitmap.CompressFormat.PNG,100,output)
+                        ? Base64.encodeToString(output.toByteArray(),Base64.NO_WRAP) : null;
+            } finally { bitmap.recycle(); }
+        }
+    });
     private static native void autoToggle(boolean on);
     private static native byte[] autoCandidate();
     private static native boolean autoSubmit(String id,int[] rgba);
@@ -50,7 +70,7 @@ final class Swan implements Runnable {
     static final ScheduledExecutorService WORKER = Executors.newSingleThreadScheduledExecutor();
 
     interface Listener {
-        void status(String values, int speed, String video, int sampleId);
+        void status(String values, int speed, String video, int sampleId, String images);
         void finished(String error);
         void problem(String message);
         void sceneSaved(String error);
@@ -206,12 +226,15 @@ final class Swan implements Runnable {
         // or opening the Android picker must not overwrite the last few seconds of play.
         boolean sample=frameNumber-lastVideoSample>=60 || (recentVideo.isEmpty() && frameNumber>0);
         boolean recordingBattle=battle.running();
-        if (!companionVisible && !sample && !recordingBattle) return;
+        // Arm the short capture even when a single-screen player has the
+        // companion tucked away. They may first reveal it after pausing.
+        ByteBuffer ram=memory(false);
+        Arrays.fill(models,0);
         int sampleId=0;
         String current=null;
-        if (companionVisible || recordingBattle) {
-            ByteBuffer ram=memory(false);
-            current=LiveParty.read(ram,pause);
+        if (companionVisible || recordingBattle || LiveParty.inBattle(ram)) {
+            current=LiveParty.read(ram,pause,models);
+            if ("loading".equals(current)) Arrays.fill(models,0);
             if (recordingBattle) {
                 try {
                     sampleId=battle.record(ram,current,SystemClock.elapsedRealtime(),
@@ -222,6 +245,13 @@ final class Swan implements Runnable {
                     battle.status("failed");
                 }
             }
+        }
+        String images;
+        try {
+            images=portraits.update(models,companionVisible,pause);
+        } catch (RuntimeException | OutOfMemoryError error) {
+            portraits.clear();
+            images="{}";
         }
         if (!companionVisible && !sample) return;
         String video=graphicsReport();
@@ -234,10 +264,10 @@ final class Swan implements Runnable {
         if (!companionVisible) return;
         if (!scanResult.isEmpty())
             video=video.substring(0,video.length()-1)+",\"scanResult\":\""+scanResult+"\"}";
-        if (sampleId>0 || !current.equals(previous) || !video.equals(lastVideo) || frames == 0 || pause) {
+        if (images!=null || sampleId>0 || !current.equals(previous) || !video.equals(lastVideo) || frames == 0 || pause) {
             previous = current;
             lastVideo = video;
-            listener.status(current, pause ? 0 : speed, video, sampleId);
+            listener.status(current, pause ? 0 : speed, video, sampleId, images);
         }
     }
 
@@ -445,6 +475,7 @@ final class Swan implements Runnable {
             if (saveWarning) error = "Could not save the latest card. Check free storage. The previous file was kept.";
             if (speaker != null) speaker.release();
             if (recording) stopScan();
+            portraits.clear();
             Retro.stop();
             textures.configure(false);
             close();

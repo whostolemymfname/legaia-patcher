@@ -8,6 +8,7 @@ The supplied WebP files are bundled at their original sizes. The artwork fits ea
 | --- | --- | --- |
 | [Orb](art/orb.webp) | 1024 × 1024 | Composed behind the gold lettering for the opening and Play |
 | [Wordmark](art/wordmark.webp) | 2048 × 512 | Transparent gold lettering, also used in the patch editor header |
+| [Gimard](art/gimard.webp) | 384 × 384 | AI-assisted illustration based on the supplied battle screenshots. Used in the preview and when a matching model pose is unavailable. |
 | [Battle](art/battle.webp) | 1344 × 756 | Behind Play and the automatic battle dashboard |
 | [Genesis Tree](art/genesis.webp) | 1065 × 928 | Field and Party first background, dimmed behind Arts |
 | [Panoramic cover](art/banner.webp) | 2048 × 422 | Patch editor |
