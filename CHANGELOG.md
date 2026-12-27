@@ -1,5 +1,11 @@
 # Mistfall releases
 
+## 0.5.0-alpha.8.1 · Mistfall
+
+- Use [Export HD report](PLAY.md#export-one-hd-report) for a single ZIP with every saved page in original and 2× sizes, selections, labels and installed IDs. During play, the ZIP adds measured graphics settings, recent counters and indexed GPU batches per replacement.
+- Both launcher shapes show the supplied Mistfall lettering over the globe. The app label is now **Mistfall**. Install over Mistfall Play with the same package and signer.
+- [Archived](archive/README.md) the last two standalone HTML editions and Mistfall Play APK unchanged. Future builds produce one Android app for dual and single displays.
+
 ## 0.5.0-alpha.8 · Rim Elm pilot and in-app updates
 
 - Capture a scene and inspect 4-bit and 8-bit texture pages with their game palettes. Label pages, compare previews, and turn selected pages into a local 2× Scale2x pilot pack. [Rim Elm walkthrough](PLAY.md#rim-elm-pilot).

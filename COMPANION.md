@@ -1,6 +1,6 @@
 # Party and Arts
 
-[Install Mistfall Play](PLAY.md). The embedded player reads small sections of PS1 memory between frames, about four times a second, after SwanStation identifies the US disc. No external connection is needed. The companion only reads. Selected gameplay patches run separately.
+[Install Mistfall](PLAY.md). The embedded player reads small sections of PS1 memory between frames, about four times a second, after SwanStation identifies the US disc. No external connection is needed. The companion only reads. Selected gameplay patches run separately.
 
 - On a fresh game, the [initial party table](https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/formats/new-game-table.md) already contains three records. Mistfall checks the [opening scenes](https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/cutscene/opening.md) and story flags to show Vahn alone while that table is still prefilled. Party and Arts then use the active roster. Between readings, Arts keeps the last known names without guessing AP.
 - The US [initialization routine](https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/formats/new-game-table.md) seeds 500 G. The reported menu balance is 0 G during the opening. While Vahn is alone in the recognized opening field scenes, the companion shows that initial 500 as 0. This display rule ends with the house event in town. It leaves battles, other balances, later visits, saves and game memory alone.

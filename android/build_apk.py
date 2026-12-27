@@ -1,4 +1,4 @@
-"""Build or verify Mistfall Play with Android SDK and NDK tools, fetching a pinned SwanStation source archive."""
+"""Build or verify Mistfall with Android SDK and NDK tools, fetching a pinned SwanStation source archive."""
 import argparse
 import hashlib
 import json
@@ -13,10 +13,11 @@ from zipfile import ZipFile, ZIP_DEFLATED, ZIP_STORED
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 APP = ROOT / 'dist/Mistfall.apk'
-EDITOR = ROOT / 'dist/Mistfall-Thor.html'
+EDITOR = HERE / 'build/ui/Mistfall.html'
 MANIFEST = HERE / 'AndroidManifest.xml'
 LAUNCHER = HERE / 'res/drawable-nodpi/mistfall_play.webp'
 ANDROID = '{http://schemas.android.com/apk/res/android}'
+WORDMARK = HERE / 'res/drawable-nodpi/mistfall_wordmark.webp'
 RELEASE_CERT = 'e773ec545d2192deaab05bc76e20aae4dd59e37cbf0af6ccf716a7d69c4b34b4'
 
 
@@ -43,7 +44,7 @@ def verify(path, tool, official=True):
     check(meta[ANDROID+'versionName'] == version, 'Manifest and editor versions differ')
     info = run(*tool('aapt'), 'dump', 'badging', path, capture=True)
     for key in ["name='com.mistfall.legaia.play'", "versionName='"+version+"'",
-                "versionCode='"+meta[ANDROID+'versionCode']+"'", "application-label:'Mistfall Play'",
+                "versionCode='"+meta[ANDROID+'versionCode']+"'", "application-label:'Mistfall'",
                 "launchable-activity: name='com.mistfall.legaia.MainActivity'",
                 "native-code: 'arm64-v8a'", "sdkVersion:'26'", "targetSdkVersion:'34'"]:
         check(key in info, 'Missing package metadata '+key)
@@ -57,6 +58,12 @@ def verify(path, tool, official=True):
         check(icon and adaptive in package.namelist() and f"icon='{adaptive}'" in info, 'Unexpected Android launcher icon')
         check(LAUNCHER.read_bytes() == (ROOT/'art/orb.webp').read_bytes(), 'Expected Mistfall globe')
         check(package.read(icon) == LAUNCHER.read_bytes(), 'Launcher artwork mismatch')
+        check(WORDMARK.read_bytes() == (ROOT/'art/wordmark.webp').read_bytes(), 'Expected Mistfall lettering')
+        check(package.read(icon.replace(LAUNCHER.name,WORDMARK.name)) == WORDMARK.read_bytes(), 'Launcher lettering mismatch')
+        layers = ET.parse(HERE/adaptive).findall('foreground/layer-list/item/inset')
+        check(len(layers) == 2 and layers[0].get(ANDROID+'drawable') == '@drawable/mistfall_play'
+              and layers[1].find('bitmap').get(ANDROID+'src') == '@drawable/mistfall_wordmark',
+              'Expected Mistfall lettering over the globe')
         for lib in NATIVE:
             header = package.read(lib)[:20]
             check(header.startswith(b'\x7fELF\x02\x01') and header[18:20] == b'\xb7\x00', 'Expected ARM64 '+lib)
@@ -64,21 +71,21 @@ def verify(path, tool, official=True):
         for name in (b'OpenBIOS', b'SwanStation', b'GNU GENERAL PUBLIC LICENSE', b'libretro API', b'rcheevos'):
             check(name in notices, 'Incomplete third-party notices')
         check(package.testzip() is None, 'APK archive error')
-        editor = package.read('assets/Mistfall-Thor.html')
+        editor = package.read('assets/Mistfall.html')
         check(editor == EDITOR.read_bytes(), 'Editor mismatch')
         check(version.encode('utf-8') in editor, 'Stale Thor interface. Rebuild with python3 build.py.')
         check(package.read('classes.dex').startswith(b'dex\n'), 'Missing DEX program')
         check(package.getinfo('resources.arsc').compress_type == ZIP_STORED, 'Compressed resources')
         check(len(package.namelist()) == len(set(package.namelist())), 'Duplicate files')
         check(all(n in NATIVE or n in ('assets/ThirdParty.txt', 'AndroidManifest.xml', 'classes.dex', 'resources.arsc',
-                        'assets/Mistfall-Thor.html', icon, adaptive)
-                  or n.startswith('META-INF/') for n in package.namelist()), 'Unexpected file in APK')
+                        'assets/Mistfall.html', icon, adaptive)
+                  or n == icon.replace(LAUNCHER.name,WORDMARK.name) or n.startswith('META-INF/') for n in package.namelist()), 'Unexpected file in APK')
     run(*tool('zipalign'), '-c', '4', path)
     report = run(*tool('apksigner'), 'verify', '--verbose', '--print-certs', path, capture=True)
     if official:
         check('Signer #1 certificate SHA-256 digest: '+RELEASE_CERT in report and
               'Number of signers: 1' in report, 'Expected the original Mistfall signing key')
-    print(report.splitlines()[0], version, 'with matching offline editor and launcher')
+    print(report.splitlines()[0], version, 'with matching app UI and launcher')
 
 
 def main():
@@ -101,6 +108,7 @@ def main():
         suffix = ('.bat' if name in ('d8', 'apksigner') else '.exe') if os.name == 'nt' else ''
         return [tools/(name+suffix)]
 
+    run(sys.executable, ROOT/'build.py')
     if args.verify:
         verify(APP, tool)
         return
@@ -111,7 +119,6 @@ def main():
           'Use existing private signing files outside the working tree')
     from native.build import build as build_native
     ndk = args.ndk or sdk/'ndk/27.3.13750724'
-    run(sys.executable, ROOT/'build.py')
     run('node', 'test.cjs')
     run('node', 'card-test.cjs')
     run('node', 'starters.cjs')
@@ -132,7 +139,7 @@ def main():
         run('javac', '-parameters', '-source', '8', '-target', '8', '-encoding', 'UTF-8', '-bootclasspath', jar,
             '-classpath', classes, '-d', tests, *sorted((HERE/'tests').glob('*.java')))
         for probe in ('LiveLinkProbe', 'ManagedProfileTest', 'PlayerPadTest', 'StorageTest', 'PlaybackTest', 'TexturePackTest',
-                      'TextureGalleryTest', 'PlayUpdateTest'):
+                      'TextureGalleryTest', 'TextureReportTest', 'PlayUpdateTest'):
             run('java', '-cp', os.pathsep.join(map(str, (tests, classes, jar))), 'com.mistfall.legaia.'+probe)
         run(*tool('d8'), '--min-api', '26', '--lib', jar, '--output', stage,
             *sorted(classes.rglob('*.class')))

@@ -12,7 +12,6 @@ const edition='@EDITION@',version='@VERSION@';
 const project='https://github.com/whostolemymfname/legaia-patcher';
 const stable=project+'/blob/@BRANCH@/';
 const raw=project+'/raw/refs/heads/@BRANCH@/dist/';
-const latest=which=>raw+'Mistfall-'+which+'.html';
 const android=window.MistfallAndroid;
 const integrated=!!android&&typeof android.playerInfo==='function';
 if(integrated)s={...Mist.presets.Original};
@@ -36,25 +35,20 @@ function refreshUpdate(){
 }
 window.mistfallUpdate=refreshUpdate;
 function updates(){
- const other=edition==='Thor'?'Solo':'Thor';
- const label=integrated?'Mistfall Play':android?'Preview APK':edition+' preview';
- const link=android?apk:latest(edition);
- const help=integrated?'Open the signed APK and choose Update. Export your memory card separately before uninstalling.':android?'This preview installs separately from Mistfall. Open the preview APK and tap Update. Keep the installed app so your saved settings stay in place.':'Open the new HTML file and use Updates → Restore to transfer your settings.';
- modal('Updates',`<div class="between"><strong>${integrated?label:'Mistfall '+label}</strong><span class="pill">Installed v${version}</span></div>
+ modal('Updates',`<div class="between"><strong>Mistfall</strong><span class="pill">Installed v${version}</span></div>
  ${canUpdate?`<section class="updateControls">
  <p role="status" id="updateMessage"></p>
  <progress id="updateMeter" max="100" hidden></progress>
  <button class="gold wide" id="getUpdate" data-action="updateStep">Check for updates</button>
  <p class="quiet">Mistfall verifies the download. Android asks you to approve the installation.</p>
- <a href="${link}" target="_blank" rel="noopener noreferrer">Download in browser ↗</a> · <a href="${stable}CHANGELOG.md" target="_blank" rel="noopener noreferrer">Version history</a></section>`:
- `<p>${help}</p>
- <a class="gold wide" href="${link}" target="_blank" rel="noopener noreferrer">${icon('download',true)} Get latest ${label}</a>
- <p class="quiet"><a href="${stable}CHANGELOG.md" target="_blank" rel="noopener noreferrer">Version history</a> · <a href="${latest(other)}" target="_blank" rel="noopener noreferrer">Get ${other} instead</a> · <a href="${android?latest('Thor'):apk}" target="_blank" rel="noopener noreferrer">${android?'Thor HTML':'Get Android app'}</a></p>`}
+ <a href="${apk}" target="_blank" rel="noopener noreferrer">Download in browser ↗</a> · <a href="${stable}CHANGELOG.md" target="_blank" rel="noopener noreferrer">Version history</a></section>`:
+ `<a class="gold wide" href="${apk}" target="_blank" rel="noopener noreferrer">${icon('download',true)} Get Mistfall for Android</a>
+ <p class="quiet"><a href="${stable}CHANGELOG.md" target="_blank" rel="noopener noreferrer">Version history</a></p>`}
  <section class="updatebox"><h3>Keep your settings</h3>
- <p>Back up your current choices, profiles, mods and starred Arts before switching devices or editions. ${android?'Coming from the browser? Back up there first, then tap Restore here.':''}</p>
+ <p>Back up your patch choices, profiles, mods and starred Arts before switching devices.</p>
  <div class="inline flow"><button class="outline" data-action="backup">${icon('download')} Back up</button><button class="ghost" data-action="restore">${icon('upload')} Restore</button></div>
  <p class="quiet" id="modalmsg" role="status"></p>
- <p class="quiet">${canUpdate?'Install over Mistfall Play. Use Settings → Export card for a separate save backup.':'If GitHub shows a preview, tap Download raw file. Your CHD and DuckStation settings stay as they are.'}</p></section>`);
+ <p class="quiet">${canUpdate?'Install over Mistfall. Use Settings → Export card for a separate save backup.':'If GitHub shows a preview, tap Download raw file. Your CHD and DuckStation settings stay as they are.'}</p></section>`);
  if(canUpdate){
    refreshUpdate();
    if(!live&&!importing&&!launchPending&&['idle','current','error'].includes(JSON.parse(android.updateInfo()).state))android.updateAction('check');
@@ -62,7 +56,7 @@ function updates(){
 }
 function backup(){
  const raw=JSON.stringify({mistfallBackup:1,serial:Mist.serial,version,edition,active:Mist.profile(s,mods),profiles,stars});
- download(raw,'Mistfall-backup-'+edition+'-'+version+'.json','application/json');
+ download(raw,'Mistfall-backup-'+version+'.json','application/json');
  if(!android)$('modalmsg').textContent='Keep the JSON from Downloads until you have restored it in the new build.';
 }
 function restoreLibrary(raw){
@@ -425,7 +419,7 @@ function member(m){
 function drawParty(){
  const data=activeParty(),has=!!data;
  document.body.dataset.companion=String(live||has);
- $('cardIntro').textContent='Open a 128 KiB DuckStation memory card to see your saved party. Live play requires the Mistfall Play APK.';
+ $('cardIntro').textContent='Open a 128 KiB DuckStation memory card to see your saved party. Live play requires the Mistfall APK.';
  $('noCard').hidden=has||live||linkedCard;
  $('firstCard').textContent=cardBridge?'Link card':'Open card';
  const waiting=video?.scale?(video.rgb24?'Live · 24-bit video':'Waiting for party'):'SwanStation · Starting';
@@ -557,7 +551,7 @@ const padLabels=['× Cross','□ Square','Select','Start','Up','Down','Left','Ri
 const padDefaults=[0,1,2,3,4,5,6,7,8,9,10,11,12,13,16,17];
 const padGroups=[[0,8,1,9,14,15,2,3],[10,11,12,13,4,5,6,7]];
 let mapping=padDefaults.slice(),padGroup=0,sourceButton=-1,armScan=false,scanPending=null;
-let armScene=false,capturing=false,scenePending=false;
+let armScene=false,capturing=false,scenePending=false,reporting=false;
 function validPad(a){
  if(!Array.isArray(a)||a.length!==16||!a.every(i=>Number.isInteger(i)&&padLabels[i]))return false;
  const active=a.filter(i=>i!==17);
@@ -594,7 +588,7 @@ if(integrated){
  $('playerMenu').hidden=false;
  $('lowerLink').hidden=true;
  $('navParty').textContent='Play';
- $('editorCaption').textContent='Mistfall Play · SwanStation';
+ $('editorCaption').textContent='Mistfall · SwanStation';
 }
 function keepOptions(){
  try{localStorage.setItem('mistfall-play',JSON.stringify({two,touch,scale:selectedScale,nativeGpu:quality===6,boost,shortcut,mapping,floating,aspect,texture,crisp,fastBoot,geometry,movies,edge,hd}))}catch{}
@@ -619,7 +613,7 @@ function drawLaunch(){
     $('partyMark').innerHTML=icon(tabMark);
  }
  $('playBadge').textContent=live?'Party':'Play';
- $('playerTitle').textContent='Mistfall Play';
+ $('playerTitle').textContent='Mistfall';
  if(live){
     $('emptyLive').hidden=!!frame;
     const pace=stopped?'Paused':gameSpeed>0?gameSpeed+'% speed':'Starting';
@@ -669,6 +663,7 @@ function drawLaunch(){
  $('loadProgress').value=0;
 }
 function playerTransfer(kind){
+ if(reporting)return toast('Finishing the HD report…');
  if(importing||launchPending||live)return;
  if(kind===5&&gameInfo.textures&&!confirm('Replace the installed pack? Even one PNG replaces the entire pack.'))return;
  if(kind===1&&gameInfo.ready&&!confirm('Replace the game copy in Mistfall? The original CHD and memory card stay in place.'))return;
@@ -678,6 +673,7 @@ function playerTransfer(kind){
 }
 function playNow(){
  if(!gameInfo.ready)return playerTransfer(1);
+ if(reporting)return toast('Finishing the HD report…');
  if(importing||launchPending||live)return;
  const {entries,errors}=Mist.plan(s,mods);
  if(errors.length){openEditor();return review()}
@@ -690,7 +686,7 @@ function playNow(){
  }else boot(false);
 }
 function boot(patched){
- if(!integrated||live||launchPending||importing)return;
+ if(!integrated||live||launchPending||importing||reporting)return;
  const plan=Mist.plan(s,mods);
  if(plan.errors.length)throw Error(plan.errors[0]);
  const codes=patched?plan.entries.flatMap(e=>e.lines).join('+'):'';
@@ -822,7 +818,7 @@ function comparison(){
  <button data-preview="1" aria-pressed="${baseView}">Original 1×</button>
  <button data-preview="0" aria-pressed="${!baseView}">Enhanced</button></div></div>`;
 }
-// Palette pages stay on this device. Ask the worker only for previews currently visible.
+// Gallery browsing loads just the visible previews. Only an explicit export writes a report.
 const categories=['Unsorted','Terrain','Buildings','Characters','Interface','Effects'];
 let gallery=[],galleryStart=0,currentPage=0,previewTicket=0,enhancedPage=false,zoomPage=false;
 const marked=new Set();
@@ -830,7 +826,7 @@ let tags={};
 try{
  const saved=JSON.parse(localStorage.getItem('mistfall-gallery')||'{}');
  for(const id of saved.marked||[])if(/^[0-9a-f]{32}$/.test(id)&&marked.size<16)marked.add(id);
- for(const [id,tag] of Object.entries(saved.tags||{}))if(/^[0-9a-f]{32}$/.test(id)&&categories[tag])tags[id]=tag;
+ for(const [id,tag] of Object.entries(saved.tags||{}))if(/^[0-9a-f]{32}$/.test(id)&&Number.isInteger(tag)&&categories[tag])tags[id]=tag;
 }catch{}
 function rememberGallery(){
  try{localStorage.setItem('mistfall-gallery',JSON.stringify({marked:[...marked],tags}))}catch{}
@@ -839,25 +835,69 @@ function readGallery(){
  if(!integrated||typeof android.galleryInfo!=='function')return [];
  try{return JSON.parse(android.galleryInfo()).filter(p=>/^[0-9a-f]{32}$/.test(p.id)).slice(0,48)}catch{return []}
 }
+function hdReportPanel(total){
+ if(typeof android.exportHdReport!=='function')return '';
+ const help=reporting?'Preparing your ZIP…':total?`${total} original + 2× preview ${total===1?'pair':'pairs'} · ${live?'live matches and settings':'export during play for live matches'}`:
+    'No saved previews. Save a scene first or export just the stats.';
+ return `<div class="hdReport">
+ <p class="quiet" id="hdReportNote" role="status">${help}</p>
+ <button class="outline" id="hdReportButton" data-action="exportHdReport" ${reporting||scenePending?'disabled':''}>
+ ${icon('download')} ${reporting?'Saving ZIP…':'Export HD report'}</button></div>`;
+}
+function exportHdReport(){
+ if(!integrated||reporting||importing||launchPending||scenePending||saving||typeof android.exportHdReport!=='function')return;
+ // Only fixed UI choices and valid page IDs cross this bridge. No player, file, account or mod data.
+ const pages=readGallery().map(({id})=>({id,category:categories[tags[id]]||categories[0],selected:marked.has(id)}));
+ if(!pages.length&&!confirm('There are no saved previews. Export an HD report with settings and counts only?'))return;
+ const metadata={schema:1,version,serial:Mist.serial,
+   requested:{preset:targets[quality][0],scale:selectedScale,aspect:aspects[aspect],
+     filter:textureLabels[texture],output:edge?'Edge AA':crisp?'Crisp':'Auto',
+     pgxp:['Auto','Off','On','Precise'][geometry],smoothMovies:movies,hd,originalPreview:baseView},
+   savedPages:pages.length,installedPages:gameInfo.textures||0,gallery:pages};
+ reporting=true;
+ $('hdReportButton').disabled=true;
+ $('hdReportButton').textContent='Saving ZIP…';
+ $('hdReportNote').textContent='Choose a folder in Android and tap Save. Keep Mistfall open until it finishes.';
+ if(live&&capturing)$('captureNow').disabled=true;
+ try{android.exportHdReport(JSON.stringify(metadata))}catch{window.mistfallReportSaved('failed',0)}
+}
+window.mistfallWritingReport=()=>{
+ if(reporting&&$('modal').open&&$('modaltitle').textContent==='HD textures')
+   $('hdReportNote').textContent='Writing the ZIP. Keep Mistfall open until it finishes.';
+};
+window.mistfallReportSaved=(status,pairs)=>{
+ reporting=false;
+ const message=status==='saved'?(pairs?`ZIP saved · ${pairs} original + 2× preview ${pairs===1?'pair':'pairs'}.`:
+    'ZIP saved with stats only. Save a scene to include previews.'):
+    status==='cancelled'?'Export canceled.':'Couldn’t save the ZIP. Check free space and retry in Downloads.';
+ if($('modal').open&&$('modaltitle').textContent==='HD textures'){
+   const button=$('hdReportButton');
+   button.disabled=false;
+   button.innerHTML=icon('download')+' Export HD report';
+   $('hdReportNote').textContent=message;
+   if(live&&capturing)$('captureNow').disabled=false;
+ }else toast(message);
+};
 function scenePanel(){
  if(typeof android.galleryInfo!=='function')return '';
  const total=readGallery().length;
- const description=live?(capturing?'Save the current view to browse its palette pages.':'Enable capture in Visuals before Play.'):
+ const description=live?(capturing?'Save the current view to browse its palette pages.':total?'Showing the last saved scene.':'Enable capture in Visuals before Play.'):
    armScene?'On for one launch. In Rim Elm, open Settings → HD textures → Save scene.':'Capture a scene from your game. Preview textures and build a local 2× pack.';
  return `<section class="sceneCard">
  <div class="between flow"><strong>Rim Elm pilot</strong><span class="pill">${total?total+' saved':'4 & 8 bit'}</span></div>
  <p class="quiet">${description}</p>
  <div class="inline flow switchRow">
- ${live?(capturing?`<button class="gold" data-action="saveScene" id="captureNow" ${scenePending?'disabled':''}>${scenePending?'Saving…':'Save scene'}</button>`:''):
+ ${live?(capturing?`<button class="gold" data-action="saveScene" id="captureNow" ${scenePending||reporting?'disabled':''}>${scenePending?'Saving…':'Save scene'}</button>`:''):
  `<button class="${armScene?'outline':'gold'}" data-action="armScene" aria-pressed="${armScene}">${armScene?'Capture enabled':'Capture on next Play'}</button>`}
  ${total?'<button class="ghost" data-action="gallery">Gallery</button>':''}
  </div>
- <div role="status" id="sceneNotice"></div></section>`;
+ <div role="status" id="sceneNotice"></div>${hdReportPanel(total)}</section>`;
 }
 function saveScene(){
- if(!live||!capturing||scenePending)return;
+ if(!live||!capturing||scenePending||reporting)return;
  if(readGallery().length&&!confirm('Replace the saved gallery with this scene? Your installed pack stays in place.'))return;
  scenePending=true;
+ if(typeof android.exportHdReport==='function')$('hdReportButton').disabled=true;
  $('captureNow').disabled=true;$('captureNow').textContent='Saving…';
  control('capture');
 }
@@ -939,13 +979,14 @@ function togglePage(){
  $('galleryReturn').textContent='Gallery · '+marked.size+' selected';
 }
 function buildPilot(){
+ if(reporting)return toast('Finishing the HD report…');
  if(live||launchPending||importing||!marked.size||marked.size>16)return;
  if(gameInfo.textures&&!confirm('Replace your installed pack with the selected pages? Keep the original pack file to switch back.'))return;
  $('modal').close();example=false;importing=6;switchTab('party');
  android.buildPilot([...marked].join(','));
 }
 Object.assign(actions,{
- armScene:()=>{armScene=!armScene;drawLaunch();hdPanel()},saveScene,gallery:openGallery,
+ armScene:()=>{armScene=!armScene;drawLaunch();hdPanel()},saveScene,exportHdReport,gallery:openGallery,
  gridPrev:()=>showGrid(galleryStart-6),gridNext:()=>showGrid(galleryStart+6),
  prevPage:()=>showPage(currentPage-1),nextPage:()=>showPage(currentPage+1),
  copyPage:()=>{copyingPage=true;android.copy('vram-write-'+gallery[currentPage].id+'.png')},
@@ -1002,7 +1043,7 @@ function hdPanel(){
  ${live?`<button id="scanToggle" class="gold" data-action="toggleScan">Start scan</button>`:''}
  <button id="scanExport" class="outline" data-action="exportScan" ${ready?'':'disabled'}>${icon('download')} ${live?'Export CSV':'Export last CSV'}</button>
  ${!live&&activity?'<button class="ghost" data-action="exportActivity">Export last activity</button>':''}</div>
- <p id="modalmsg" class="quiet" role="status">Only IDs, coordinates and counts are saved. No pictures or game files.</p></section>`;
+ <p id="modalmsg" class="quiet" role="status">The scan CSV contains only IDs, coordinates and counts.</p></section>`;
  const pack=`<section><div class="between flow"><strong>${count?count.toLocaleString()+' installed':'No pack installed'}</strong>
  ${count?`<div class="choice"><button data-hd="0" aria-pressed="${!hd}" ${live&&!enabled?'disabled':''}>Off</button><button data-hd="1" aria-pressed="${hd}" ${enabled?'':'disabled'}>On</button></div>`:'<span class="pill">SCUS-94254</span>'}</div>
  ${live?`<p class="liveReadout" id="matchStatus"></p>
@@ -1137,7 +1178,7 @@ function gameSettings(){
  <button class="ghost" data-action="biosFile">${gameInfo.bios?'Replace':'Add'} BIOS</button>
  <button class="ghost" data-action="${gameInfo.card?'exportSave':'importSave'}">${gameInfo.card?'Export':'Import'} card</button></div>
  <p>OpenBIOS is included. For compatibility, you can import your own 512 KiB US PS1 BIOS. Import a 128 KiB memory card before your first in-game save. Save states are incompatible.</p>
- <h3>Mistfall Play · ${version}</h3>
+ <h3>Mistfall · ${version}</h3>
  <p>Built with SwanStation (GPLv3) and OpenBIOS (MIT). <a href="${stable}PLAY.md" target="_blank" rel="noreferrer">Source, setup and licenses</a></p>
  <div class="inline flow"><button class="gold" data-action="close">Done</button>
  <button class="ghost" data-action="updates">Updates</button>
@@ -1323,7 +1364,7 @@ function guide(){
  <button class="gold wide" data-action="close">Got it</button>`);
 }
 function sources(){
- if(integrated)return modal('About Mistfall Play',`<p>Mistfall Play @VERSION@ runs SwanStation locally. Your disc, BIOS and memory card imports stay in private storage. Export your card before uninstalling.</p>
+ if(integrated)return modal('About Mistfall',`<p>Mistfall @VERSION@ runs SwanStation locally. Your disc, BIOS and memory card imports stay in private storage. Export your card before uninstalling.</p>
  <p>The game and original PlayStation BIOS are not included. The bundled OpenBIOS may behave differently. Test settings with a spare save.</p>
  <a href="${stable}PLAY.md" target="_blank" rel="noreferrer">Source, licenses and credits</a><button class="gold wide" data-action="close">Done</button>`);
  modal('Sources & limits',`<p>Mistfall @EDITION@ @VERSION@ is an independent offline editor for the US PlayStation release. It builds runtime codes. Android can write a single file in the Cheats folder you link. Mistfall never opens CHDs or edits emulator settings or memory cards.</p><p>Test the codes with a spare save. Device and in-game behavior still need verification. Spirit AP requires the A0 comparison instruction. If your version rejects a code, remove that entry and export again.</p>

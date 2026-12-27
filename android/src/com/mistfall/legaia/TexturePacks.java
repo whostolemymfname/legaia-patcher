@@ -10,6 +10,8 @@ import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
 import java.util.Enumeration;
 import java.util.Locale;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.regex.Pattern;
 import java.util.zip.CRC32;
 import java.util.zip.ZipEntry;
@@ -64,14 +66,25 @@ final class TexturePacks {
     }
 
     // Do not rely on cached state across activities. The list is bounded and no images are opened.
-    int count() {
+    int count() { return inventory(null); }
+
+    Set<String> installedIds() {
+        Set<String> ids=new TreeSet<>();
+        inventory(ids);
+        return ids;
+    }
+
+    private int inventory(Set<String> ids) {
         synchronized (SWAP) {
             if (!safeFolder()) return 0;
             try { recover(); } catch (IOException e) { return 0; }
             String[] names=active.list();
             int count=0;
             if (names!=null) for (String name:names) if (NAME.matcher(name).matches() &&
-                    Files.isRegularFile(new File(active,name).toPath(),java.nio.file.LinkOption.NOFOLLOW_LINKS)) count++;
+                    Files.isRegularFile(new File(active,name).toPath(),java.nio.file.LinkOption.NOFOLLOW_LINKS)) {
+                count++;
+                if (ids!=null) ids.add(name.substring("vram-write-".length(),name.length()-4));
+            }
             return count;
         }
     }

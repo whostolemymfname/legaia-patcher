@@ -1,6 +1,6 @@
-# Building Mistfall Play
+# Building Mistfall
 
-The APK embeds the Thor UI and runs a single ARM64 SwanStation instance on a serial worker thread. Android owns display surfaces, streaming PCM audio, the controller, storage and the companion window. JNI connects those to the libretro callbacks in [player.cpp](native/player.cpp). Both screens share the same local WebView, which moves to the companion window during dual play. The WebView blocks network loads. Native HTTPS handles optional RetroAchievements and user-requested updates. The app declares `INTERNET` and `REQUEST_INSTALL_PACKAGES`. Approved external links open in the browser.
+The APK embeds the UI generated at `android/build/ui/Mistfall.html` and runs a single ARM64 SwanStation instance on a serial worker thread. Android owns display surfaces, streaming PCM audio, the controller, storage and the companion window. JNI connects those to the libretro callbacks in [player.cpp](native/player.cpp). Both screens share the same local WebView, which moves to the companion window during dual play. The WebView blocks network loads. Native HTTPS handles optional RetroAchievements and user-requested updates. The app declares `INTERNET` and `REQUEST_INSTALL_PACKAGES`. Approved external links open in the browser.
 
 ## Build
 
@@ -10,11 +10,11 @@ Use JDK 17 or 21, Android SDK platform 34 with Build Tools 34.0.0, NDK r27d (27.
 python3 android/build_apk.py --local --keystore /private/test.p12 --password-file /private/test.pass
 ```
 
-The local package goes to `android/build/local.apk`. Use a separate test device if your signing certificate differs. Uninstalling an existing package erases its private files. Export your card first. The release build omits `--local`, verifies the pinned signing identity and outputs `dist/Mistfall.apk`. Check an existing release with `python3 android/build_apk.py --verify`. The verifier needs the SDK build tools only.
+The local package goes to `android/build/local.apk`. Use a separate test device if your signing certificate differs. Uninstalling an existing package erases its private files. Export your card first. The release build omits `--local`, verifies the pinned signing identity and outputs `dist/Mistfall.apk`. Check an existing release with `python3 android/build_apk.py --verify`. The verifier needs Python and the SDK build tools.
 
 ## Publishing updates
 
-Match `version` and `versionCode` in the manifest and `version.json`. Increment the code for every release. The signed build computes `sha256` from the final APK. Publish the manifest, source, `version.json`, HTML files and APK in the same commit on `thor-native`. The verifier checks the digest. Local test builds leave release metadata alone.
+Match `version` and `versionCode` in the manifest and `version.json`. Increment the code for every release. The signed build computes `sha256` from the final APK. Publish the manifest, source, `version.json` and APK in the same commit on `thor-native`. The verifier checks the digest and rebuilds the internal UI to compare with the APK. Keep `com.mistfall.legaia.play` and the release signer stable for in-place updates. Legacy standalone bundles are frozen in [the archive](../archive/README.md). Local test builds leave release metadata alone.
 
 [PlayUpdate](src/com/mistfall/legaia/PlayUpdate.java) checks the fixed GitHub endpoint after an explicit request. A download stays in private cache. [PlayUpdateFile](src/com/mistfall/legaia/PlayUpdateFile.java) enforces the size limit, digest, package ID, strictly increasing code, version label and pinned release signer. The installer session verifies bytes again before commit and uses an explicit private status receiver. Android asks for user confirmation. There is no background poll.
 
@@ -47,3 +47,11 @@ Do not add game images, user cards, commercial firmware, passwords or signing ke
 ## Alpha build record
 
 The checked-in alpha used the native build helper, Android API 34, JDK 21 targeting Java 8, D8, aapt, zipalign and apksigner. The build enables parameter names to avoid a D8 8.2.2 failure reading unnamed parameters from JDK 21. Signature, metadata, embedded UI, DEX, ARM64 library identities and file integrity were checked on the actual APK. See the [test record](../TESTING.md).
+
+### HD report
+
+`Export HD report` uses Android’s document picker. The WebView supplies a fixed set of settings and page labels. The emulator worker samples `videoInfo` and `pageMatches` together before the picker can suspend the display. `session.video` holds the measured output and cumulative counters. `session.recent` keeps up to ten video samples spaced at least 60 emulated frames apart. Home exports set `session` to null.
+
+`matches.json` tracks decoded indexed replacements by ID for the current launch, up to the 2,048-image pack limit. `matches` counts PS1 draw commands. `batches` counts OpenGL batches using that replacement and its shader. Commands can be grouped, repeated or obscured. `gallery.csv` records earlier capture activity. `installed.csv` includes every installed ID. These three counts can differ.
+
+The file worker reads each saved page from the same open gallery snapshot and streams both PNGs to a ZIP. It never copies imported artwork or raw game files. [TextureReportTest](tests/TextureReportTest.java) checks full and empty galleries, installation status, isolation, output failures and byte equality with previews. [Device steps](../PLAY.md#export-one-hd-report).

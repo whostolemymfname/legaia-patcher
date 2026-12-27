@@ -1,25 +1,32 @@
-# Mistfall Play 0.5.0-alpha.8
+# Mistfall 0.5.0-alpha.8.1
 
-## Alpha 8 quick check
+## Alpha 8.1 quick check
 
-1. Export a card backup, then update over the existing app. Confirm the globe icon opens Mistfall Play and the home screen says **v0.5.0-alpha.8**. Focus Settings with the controller. There should be space above its border on both displays.
+1. In Mistfall Play Alpha 8, back up your card, quit the game and tap **Update → Download update → Install update**. Verify Android offers an update, the new label reads **Mistfall**, and the gold name fits over the globe. Check the card, game, settings, installed pack and saved gallery.
+2. Follow [Export one HD report](PLAY.md#export-one-hd-report) in Rim Elm. Try canceling the picker first, retry, then wait for **ZIP saved**. Share just that ZIP for review, without unpacking it.
+3. Verify both PNG folders have the same filenames and match the gallery count, including unselected pages. Compare `gallery.csv` with the selection in `report.json` and the installed IDs in `installed.csv`. Try pausing before export, and test a single display. Opening the picker should preserve settings.
+4. Export from home and check for `session: null` and no live matches. With no gallery, confirm a warning appears before creating a stats-only ZIP. Saving or canceling a report should leave the gallery and pack unchanged.
+
+## Earlier feature checks
+
+1. Export a card backup, then update over the existing app. Confirm the globe icon opens Mistfall and the home screen says **v0.5.0-alpha.8.1**. Focus Settings with the controller. There should be space above its border on both displays.
 2. Tap **Update**. When this is the current release, expect a current-version message. Check offline behavior and retry. Once a newer signed version exists, verify the download, Android confirmation and cancellation. Back out of the installer to test that your game and card stay available.
 3. Try the [Rim Elm pilot](PLAY.md#rim-elm-pilot). Capture one exterior, compare a page in both modes, assign a category and select it. Save normally and quit. Confirm that your selection remains and build the pack. Return to the same position at 3× or 5×. Look for an increasing **indexed draws matched** counter and compare the roofline or wall with the pack enabled and disabled.
-4. Repeat on one screen. Check that opening the gallery leaves the game paused, that the capture option resets next session and that an empty capture preserves the previous gallery. Check text, transparency, speed and color. Report your view, preset, page count, match counter and any visible difference. A screenshot helps. Keep disc, saves and BIOS private.
+4. Repeat on one screen. Check that opening the gallery leaves the game paused, that the capture option resets next session and that an empty capture preserves the previous gallery. Check text, transparency, speed and color. Export an HD report while still in the game. Keep disc, saves and BIOS private.
 
 ## Graphics and control regression checks
 
-1. Export your card and install the signed update over Mistfall Play. Select **5× Clarity**, **Sharp**, **Crisp** and **PGXP Auto**. Compare a roofline in Rim Elm using **Settings → Original 1×** and **Enhanced**. Move slightly with each switch. The first line should return to 5×. Quit during Original preview and verify that Play still shows Clarity.
+1. Export your card and install the signed update over Mistfall. Select **5× Clarity**, **Sharp**, **Crisp** and **PGXP Auto**. Compare a roofline in Rim Elm using **Settings → Original 1×** and **Enhanced**. Move slightly with each switch. The first line should return to 5×. Quit during Original preview and verify that Play still shows Clarity.
 2. Try **Edge AA** on a diagonal and check that the readout shows it. Compare JINC2, Sharp, PGXP Precise and Off in town and battle. Check text, shadows, audio, frame pacing and the reported speed. Try Smooth movie colors during a 24-bit movie. It stays at native resolution.
 3. [Scan from launch](PLAY.md#scan-rim-elm) without a pack. Load a save, go outside in Rim Elm and watch the upload and draw counts. Stop and export. Check the texture rows, zero hits and summary. If IDs stay at zero despite activity, export the activity report instead. After quitting, verify that the saved report matches. Repeat on one screen. The next session should start with scanning off.
    - Start a separate scan after a scene has loaded. Watch for draws with no new IDs. A scan with activity alone should preserve the earlier texture CSV. An empty scan should disable export for that session.
    - In **Settings → Controller mapping**, swap A and B. Confirm the actions change immediately. Move fast-forward to R3, then a trigger. One press should toggle once, even if held. Check a D-pad binding on the left stick as well. Reopen the app to check persistence. **Reset defaults** should put fast-forward back on L3 and leave R3 unassigned.
 4. If you have compatible artwork, import it in **Visuals → HD textures**. Verify a cancelled or invalid replacement leaves it installed. Check the match counter with the pack enabled, then disabled, entering the same area each time. The running total should stop increasing when disabled. Reload the area when comparing.
-5. If reporting a problem, include the app version, where you stood, your graphics choices and the first two lines of Settings. For a texture test include only the CSV and optional screenshot.
+5. If reporting a problem, include the app version, where you stood, your graphics choices and the first two lines of Settings. For the Rim Elm texture pilot send only the HD report ZIP.
 
 ## Check the update on the Thor
 
-1. Export a backup of the card, then install over the existing Mistfall Play. Confirm the CHD and card are still available.
+1. Export a backup of the card, then install over the existing Mistfall. Confirm the CHD and card are still available.
 2. Start Balanced in Rim Elm. Under **Settings → Aspect ratio**, switch from 4:3 to 16:9. On a full 1080p display the picture should widen from 1440 × 1080 to 1920 × 1080. Compare a battle and a menu. Check Fill, then choose your preferred mode and verify it survives Quit and Play.
 3. In a 3D field, switch **3D resolution** from 3× to 1× and 5×. The dual-screen panel should stay open. For a 318 × 220 view, expect 954 × 660, 318 × 220 and 1590 × 1100. Screen dimensions stay fixed. Walk after each switch. Compare Sharp, Smooth and xBR, then Crisp and Auto. Quit after saving, check the last scale on Play, relaunch and compare the measured size. Try 4× and 6× if speed allows.
 4. Tap and hold Play, Settings and Party. Only the pressed control should light up. Check both game edges during play, after touching the companion, and after returning from another app. Android bars revealed by an edge swipe should disappear again.
@@ -32,7 +39,7 @@
 
 Use your own US SCUS-94254 CHD and keep the original card. Start with a fresh game or an expendable copy. [Installation guide](PLAY.md).
 
-1. **Boot.** With both screens active, open Mistfall Play on the upper display. Choose CHD. Cancel once and retry. Confirm the title and the default 3× Balanced, Original and Dual screen settings. Tap Play. Check for the title screen, music, working D-pad and Cross. For a black screen try 1× Compatibility and your own US BIOS.
+1. **Boot.** With both screens active, open Mistfall on the upper display. Choose CHD. Cancel once and retry. Confirm the title and the default 3× Balanced, Original and Dual screen settings. Tap Play. Check for the title screen, music, working D-pad and Cross. For a black screen try 1× Compatibility and your own US BIOS.
 2. **Two displays.** The game should stay on top. Touch Party and Arts below and verify the controller still reaches the game. Pause, resume, cover the lower panel and return. If the lower panel never appears, swipe across the game and report the Thor firmware and display mode.
 3. **Live data.** Load a regular save or reach the field. Compare party level, HP, MP and gold. In battle check AP, foe damage and party order. Tap a hero for Arts. Compare AP after Spirit. Check that the party returns after the fight. Menus or unmapped modes can show a waiting screen.
 4. **Save round trip.** Make a normal save into a spare slot. Wait for the save to finish. Quit, export the card under a new filename and close the app. Relaunch and verify you can load it. Compare the original DuckStation card against your backup. Avoid overwriting your original files.
@@ -47,6 +54,9 @@ Use your own US SCUS-94254 CHD and keep the original card. Start with a fresh ga
 - Recheck the pause and fast-forward icons on the lower display. During a battle, check both enemy gauges remain readable. On a single screen swipe to open the companion and check that Back to game resumes play.
 
 ## Verified outside the Thor
+
+- Alpha 8.1 exported all 48 original and enhanced pairs byte-for-byte against gallery previews. Six synthetic JNI reports covered 4-bit and 8-bit scenes with zero, one or two installed pages. All 24 PNGs decoded at the expected sizes and preserved the two palettes. Per-page matches and GPU batch counts survived HD toggles and reset on launch. The desktop test used a substitute for Android’s pack encoder.
+- Chromium with a simulated Android bridge checked the HD report flow and panel widths from 320 to 1280 CSS pixels. These checks exclude the Android picker and physical display behavior.
 
 - Mesa GLES rendered two test quads using the same packed data and different palettes. Matching the first page produced 40 stripe transitions at 5×, kept 800 original pixels under transparent PNG samples and preserved all 1,600 pixels on the other palette. Both 4-bit and 8-bit runs passed all four filters and live pack switching.
 - An offline JNI test captured synthetic 4-bit and 8-bit scenes, built the 2× pack with the Java gallery and measured indexed matches on the next boot. The Android bitmap encoder was substituted. JVM tests also checked preview colors, malformed gallery records, pilot size limits, update version checks, package name, signing identity, download integrity and progress. Installer and HTTPS simulations used test data.

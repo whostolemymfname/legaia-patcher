@@ -20,7 +20,7 @@ def notices(source: Path, rc: Path) -> str:
         'SwanStation and DuckStation contributors\n'
         'GNU General Public License, version 3\n'
         f'https://github.com/libretro/swanstation/tree/{prepare_core.REV}\n'
-        'Mistfall changes, 2026-12-27: add a read-only CHD cursor, report the disc and active renderer, count texture matches and observe opt-in PS1 GPU transfers and texture page usage, decode local palette previews and render full-color indexed replacements, clear display borders to opaque black, fix VRAM readback when switching scales, and name the '
+        'Mistfall changes, 2026-12-27: add a read-only CHD cursor, report the disc and active renderer, report texture matches and indexed GPU batches by page, observe opt-in PS1 GPU transfers and texture page usage, decode local palette previews and render full-color indexed replacements, clear display borders to opaque black, fix VRAM readback when switching scales, and name the '
         'shared library libswancore.so. See android/native/prepare_core.py in Mistfall.',
         (source / 'LICENSE').read_text(encoding='utf-8').strip(),
         'OpenBIOS (PCSX-Redux)\n' +

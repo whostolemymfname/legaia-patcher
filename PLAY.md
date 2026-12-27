@@ -1,14 +1,14 @@
-# Mistfall Play · AYN Thor
+# Mistfall · AYN Thor
 
 [Download Mistfall.apk](https://github.com/whostolemymfname/legaia-patcher/raw/refs/heads/thor-native/dist/Mistfall.apk) · [Changes](CHANGELOG.md) · [Device checks](TESTING.md)
 
-This is **0.5.0-alpha.8** for ARM64 Android. It installs beside Mistfall and Mistfall Preview. Keep your working setup and a separate copy of your save while testing. Mistfall Play includes SwanStation, the PS1 emulator, and OpenBIOS. Supply your own US Legend of Legaia disc image. No separate emulator, network commands, folder link or cheat import is needed.
+This is **0.5.0-alpha.8.1** for ARM64 Android. This release updates Mistfall Play in place. Mistfall includes SwanStation, the PS1 emulator, and OpenBIOS. Supply your own US Legend of Legaia disc image. No separate emulator, network commands, folder link or cheat import is needed.
 
-**Updating from an earlier Play alpha** — Export your card, then install this APK over Mistfall Play. Keep the existing installation and its storage. You should be able to go straight to Play.
+**Updating from Alpha 8** — Back up your card, quit the game, then tap **Update → Download update → Install update**. Approve the Android update. Keep the installed app and its data. The new icon has gold lettering on the globe. If you still have the original DuckStation helper named Mistfall, use the icon that opens the **Play** button and shows **v0.5.0-alpha.8.1**.
 
 ## First launch
 
-1. Sign in to GitHub in the Thor browser if prompted. Download and open the APK. If the browser shows a file page, tap **Download raw file**. Install **Mistfall Play**.
+1. Sign in to GitHub in the Thor browser if prompted. Download and open the APK. If the browser shows a file page, tap **Download raw file**. Install **Mistfall**.
 2. Open the app on the **top screen**. Tap **Choose CHD** and select your US **SCUS-94254** game. Leave enough internal space for another copy of the CHD plus room for saves. Android may take a minute to copy the disc. You only choose it once.
 3. To continue a DuckStation game, use **Import card** before making a new save here. Choose a copy of a 128 KiB raw PS1 memory card with a US Legaia save, usually `.mcd`. Skip this step for a fresh game. Save states cannot transfer.
 4. Start with **Original**, **3× Balanced** and **Dual screen**. Tap **Play**. Choose New Game or Load in the game itself. The app checks the disc identifier before connecting the card and patches. A successful file copy alone does not verify a disc.
@@ -46,7 +46,7 @@ Tap **Settings → Aspect ratio** on the companion, or **Display** or **Visuals*
 2. Choose **Original** or **Play original**. If a launch applies any codes, Mistfall keeps achievements off for that session. Use a clean save for achievement runs. Mistfall cannot tell whether a saved game previously used codes.
 3. Open the companion’s **Settings**. Wait for **Softcore active** and the earned count. The game keeps running during sign-in and disc identification. Earlier events may be missed. A toast shows new unlocks, and Settings shows the latest title. Check your profile for confirmation if a request fails. Keep the session open during a short outage so pending awards can retry. They do not survive app termination.
 
-This experimental integration supports [Legend of Legaia for PlayStation](https://retroachievements.org/game/11299) in Softcore only. An unknown disc, a failed connection or an unsupported release can prevent tracking. Hardcore and leaderboard submissions are unavailable.
+This experimental integration supports [Legend of Legaia for PlayStation](https://retroachievements.org/game/11299) in Softcore only. An unknown disc, a failed connection or an unsupported release can prevent tracking. Hardcore and leaderboard submissions are unavailable. Fast-forward, resolution scaling and display aspect ratio can stay on for original play. Mistfall would need its own [Hardcore verification](https://docs.retroachievements.org/general/hardcore-compliance-requirements) even though SwanStation is supported in RetroArch.
 
 Mistfall uses the Internet for optional achievements and manual update requests. The native client sends credentials to RetroAchievements over HTTPS, then uses a token for future sign-ins. Android Keystore protects the stored token. Mistfall never saves the password. The client computes a disc identifier locally and sends it with session activity and unlocks. CHD, BIOS and card files stay on the device. Account secrets stay outside the WebView and editor backups.
 
@@ -93,6 +93,18 @@ This experiment builds a 2× pack locally from the palette pages your copy of Le
 
 A page match depends on the page contents and its palette. A changing palette, a page partly overwritten by animations, or data rendered directly into video memory can prevent a match. Try a stationary exterior before trying a moving object or effect. If colors look wrong, turn off the pack. Capture another scene only after you finish testing the first one.
 
+### Export one HD report
+
+1. With the saved [Rim Elm gallery](#rim-elm-pilot) and your pack enabled, walk outside near the same house for about ten seconds. An existing gallery works. Leave the CSV scanner off.
+2. While the game is open, tap **Settings → HD textures → Export HD report**. On a single display, swipe to the companion first. The game can be paused.
+3. Pick **Downloads** and tap **Save**. Wait for **ZIP saved** and the number of preview pairs. Share just `Mistfall-HD-report.zip` privately if you want help. Mistfall never sends the report automatically.
+
+Every saved page has a matching filename in `original/` (256 × 256) and `enhanced/` (512 × 512). The enhanced version is the same Scale2x preview you can inspect in Gallery. These images show the decoded page and the pilot’s smoothing. An imported pack may contain different artwork. The report includes its IDs only.
+
+The ZIP also includes selections, categories, installed IDs, measured resolution, graphics settings and recent counters. It distinguishes replacement matches from GPU batches that used them. A batch can be hidden or offscreen. The report leaves out screenshots, CHD, BIOS, memory card, account information and file paths.
+
+**Visuals → HD textures** also exports the gallery from home. Live counters are available only during play. If you see a stats-only warning, cancel and use **Capture on next Play → Save scene** to get previews. The ZIP is meant for review. Use **Build 2× pack** to install textures.
+
 ### Scan Rim Elm
 
 1. Before launching, go to **Visuals → HD textures** and turn on **Scan on next Play**. Tap **Play** and load a memory-card save. This captures early uploads for one launch. For a shorter scan during play, choose **Settings → HD textures → Start scan** before entering the area.
@@ -121,7 +133,7 @@ Finish saving at a normal save point. Wait until the game has finished writing b
 
 **Uninstalling or clearing storage removes the imported disc, personal BIOS, card, settings, texture pack, gallery and saved scan.** Keep the original files.
 
-Tap **Update** on the home screen next to the installed version. Mistfall checks GitHub only after you open Updates. For a newer build, choose **Download update**, wait for verification, then **Install update**. Allow installs from Mistfall Play if Android asks and approve the update in the system installer. If Android restarts the app during the permission change, open Update again to recover the verified download. The browser link remains available if needed. Android handles installation. The JSON backup under Updates contains editor choices, mods, profiles and favorite Arts only. Export your card separately.
+Tap **Update** on the home screen next to the installed version. Mistfall checks GitHub only after you open Updates. For a newer build, choose **Download update**, wait for verification, then **Install update**. Allow installs from the app if Android asks and approve the update in the system installer. If Android restarts the app during the permission change, open Update again to recover the verified download. The browser link remains available if needed. Android handles installation. The JSON backup under Updates contains editor choices, mods, profiles and favorite Arts only. Export your card separately.
 
 ## Source and credits
 

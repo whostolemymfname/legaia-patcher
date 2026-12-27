@@ -15,6 +15,10 @@ typedef struct MistfallScanStats {
 void mistfall_textures_reset(void);
 void mistfall_indexed_watch(int capture, int installed);
 unsigned mistfall_indexed_hits(void);
+/* Indexed draw commands matched and GL batches bound, per ID since launch.
+ * Same sizing and termination convention as mistfall_textures_csv. */
+size_t mistfall_indexed_report(char *buffer, size_t capacity);
+void mistfall_indexed_batch(const uint64_t hash[2]);
 size_t mistfall_indexed_scene(uint8_t *dst, size_t capacity);
 void mistfall_textures_scan(int enabled);
 unsigned mistfall_textures_count(void);

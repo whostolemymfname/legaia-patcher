@@ -101,6 +101,56 @@ final class TextureGallery {
         }
     }
 
+    private static void entry(ZipOutputStream zip,String name,byte[] bytes) throws IOException {
+        zip.putNextEntry(new ZipEntry(name));
+        zip.write(bytes);
+        zip.closeEntry();
+    }
+
+    // Snapshot one saved scene, even if a newer capture replaces it during the export.
+    // Only regenerate gallery previews. Never read image contents from an imported pack.
+    int writeReport(OutputStream out,String reportJson,String matchesJson) throws IOException {
+        if (out==null || reportJson==null || matchesJson==null) throw new IOException("Missing report data.");
+        Set<String> installed=packs.installedIds();
+        try (RandomAccessFile file=Files.notExists(gallery.toPath(),java.nio.file.LinkOption.NOFOLLOW_LINKS)?null:open();
+             ZipOutputStream zip=new ZipOutputStream(new BufferedOutputStream(out))) {
+            List<Page> pages=file==null?new ArrayList<>():new ArrayList<>(index(file).values());
+            Collections.sort(pages);
+            StringBuilder inventory=new StringBuilder("id\n");
+            for (String id:installed) inventory.append(id).append('\n');
+            StringBuilder rows=new StringBuilder("id,x,y,bpp,draws,installed\n");
+            for (Page p:pages) rows.append(p.id).append(',').append(p.x).append(',').append(p.y)
+                    .append(',').append(p.bpp).append(',').append(p.draws).append(',')
+                    .append(installed.contains(p.id)).append('\n');
+
+            String notes="Mistfall HD report for SCUS-94254\n\n"+
+                    pages.size()+" preview pairs from the last saved scene. "+installed.size()+" installed IDs.\n"+
+                    "Match each filename in original/ (256 x 256) with enhanced/ (512 x 512 Scale2x).\n"+
+                    "Mistfall generates both previews from saved pixels. Imported images and screen captures are excluded.\n"+
+                    (pages.isEmpty()?"No saved gallery. Save a scene and export again to include previews.\n":"")+
+                    "\ngallery.csv lists page IDs, VRAM coordinates, bit depth, capture draws and installation by ID.\n"+
+                    "installed.csv lists all installed IDs, even those outside this scene. Installation alone does not prove use.\n"+
+                    "report.json includes the version, game serial, requested settings, gallery IDs, categories and selections.\n"+
+                    "During play, session.video gives the actual output and cumulative counters. At home, session is null.\n"+
+                    "session.recent contains up to ten earlier renderer readings, spaced at least 60 game frames apart.\n"+
+                    "matches.json lists session totals by matching indexed page ID. Capture draws are separate from these totals.\n"+
+                    "Matches count PS1 draw commands that found a decoded replacement. Batches count OpenGL draws using it.\n"+
+                    "Commands can be combined or split. Visible changes still need a visual check.\n";
+            entry(zip,"README.txt",notes.getBytes(StandardCharsets.UTF_8));
+            entry(zip,"report.json",reportJson.getBytes(StandardCharsets.UTF_8));
+            entry(zip,"matches.json",matchesJson.getBytes(StandardCharsets.UTF_8));
+            entry(zip,"gallery.csv",rows.toString().getBytes(StandardCharsets.UTF_8));
+            entry(zip,"installed.csv",inventory.toString().getBytes(StandardCharsets.UTF_8));
+            zip.setLevel(Deflater.NO_COMPRESSION);
+            for (Page p:pages) {
+                String name="vram-write-"+p.id+".png";
+                entry(zip,"original/"+name,image(file,p,false));
+                entry(zip,"enhanced/"+name,image(file,p,true));
+            }
+            return pages.size();
+        }
+    }
+
     void install(String ids) throws IOException {
         if (ids==null || ids.length()>MAX_SELECTED*33-1) throw new IOException(CHOOSE);
         String[] selected=ids.split(",",-1);
@@ -117,11 +167,7 @@ final class TextureGallery {
                     chosen.add(page);
                 }
                 zip.setLevel(Deflater.NO_COMPRESSION);
-                for (Page page:chosen) {
-                    zip.putNextEntry(new ZipEntry("vram-write-"+page.id+".png"));
-                    zip.write(image(file,page,true));
-                    zip.closeEntry();
-                }
+                for (Page page:chosen) entry(zip,"vram-write-"+page.id+".png",image(file,page,true));
             }
             // Reuse the normal decoder, limits and atomic pack swap. A failed build keeps the old pack.
             packs.install(new FileInputStream(archive));

@@ -10,8 +10,14 @@ typedef struct {
 } mf_use;
 
 typedef struct {
+   uint64_t id[2];
+   unsigned matches, batches;
+} mf_match;
+
+typedef struct {
    bool capture, installed;
-   unsigned hits, revision;
+   unsigned hits, revision, matched;
+   mf_match report[MIST_SLOTS];
    uint16_t ram[512][1024];
    uint8_t valid[512][1024];
    uint32_t rows[512], serial[32];
@@ -38,6 +44,71 @@ RETRO_API void mistfall_indexed_watch(int capture, int installed)
 }
 RETRO_API unsigned mistfall_indexed_hits(void) { return mf ? mf->hits : 0; }
 const texture_replacement_t *mistfall_indexed_draw(void) { return mf_active; }
+
+/* The recent page cache and GL textures can both be evicted mid-game.
+ * Keep only IDs and counts for the session, bounded by the pack import limit.
+ * The table stays at most half full and a zero match count means empty. */
+static void mf_count(const uint64_t id[2], bool batch)
+{
+   unsigned slot = (unsigned)(id[0] ^ id[1]) % MIST_SLOTS;
+   for (;;)
+   {
+      mf_match *row = &mf->report[slot];
+      if (!row->matches)
+      {
+         if (batch || mf->matched >= MIST_MAX_WRITES) return;
+         memcpy(row->id,id,sizeof(row->id));
+         ++mf->matched;
+      }
+      else if (memcmp(row->id,id,sizeof(row->id)))
+      {
+         slot = (slot + 1) % MIST_SLOTS;
+         continue;
+      }
+      mistfall_increment(batch ? &row->batches : &row->matches);
+      return;
+   }
+}
+
+/* A hardware batch can group several primitives or draw multiple passes.
+ * Count only binds with a working indexed program, not shader fallbacks. */
+void mistfall_indexed_batch(const uint64_t hash[2])
+{
+   if (mf) mf_count(hash,true);
+}
+
+RETRO_API size_t mistfall_indexed_report(char *buffer, size_t capacity)
+{
+   size_t length = 1;
+   unsigned i;
+   if (buffer)
+   {
+      if (!capacity) return 0;
+      buffer[0] = 0;
+      if (capacity < 3) return 0;
+   }
+   for (i = 0; mf && i < MIST_SLOTS; ++i)
+   {
+      const mf_match *row = &mf->report[i];
+      char line[96];
+      int n;
+      if (!row->matches) continue;
+      n = snprintf(line,sizeof(line),
+            "%s{\"id\":\"%016" PRIx64 "%016" PRIx64 "\",\"matches\":%u,\"batches\":%u}",
+            length > 1 ? "," : "",row->id[1],row->id[0],row->matches,row->batches);
+      if (n <= 0 || (size_t)n >= sizeof(line) || (buffer && length + (size_t)n + 2 > capacity))
+         return 0;
+      if (buffer) memcpy(buffer+length,line,(size_t)n);
+      length += (size_t)n;
+   }
+   if (buffer)
+   {
+      buffer[0] = '[';
+      buffer[length] = ']';
+      buffer[length+1] = 0;
+   }
+   return length + 1;
+}
 
 /* Split wrapping uploads at the right edge. Mask-checked writes depend on the
  * framebuffer, so unknown destination words use the native shader instead. */
@@ -173,7 +244,11 @@ static void mf_draw(uint32_t rc)
    u->frame = now;
    mistfall_increment(&u->draws);
    mf_active = u->image;
-   if (mf_active) mistfall_increment(&mf->hits);
+   if (mf_active)
+   {
+      mistfall_increment(&mf->hits);
+      mf_count(u->id,false);
+   }
 }
 
 static int mf_popular(const void *a, const void *b)

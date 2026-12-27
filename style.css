@@ -851,6 +851,9 @@ body.focus[data-companion=true] .companionBar button:not([aria-pressed=true]){co
 .updateControls .quiet,#sceneNotice{font-size:13px}
 #sceneNotice{color:var(--warn)}
 .packSheet .sceneCard{border-color:#416960;background:linear-gradient(130deg,#14332f,#0c1823)}
+.hdReport{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;border-top:1px solid #42635e;margin-top:10px;padding-top:10px}
+.hdReport .quiet{flex:1 1 180px;margin:0;line-height:1.4}
+.hdReport button{flex:1 0 auto;min-height:44px;font-size:14px}
 .sceneCard [aria-pressed=true],.gallery [aria-pressed=true]:not(.sheetZoom){border-color:var(--mint);color:var(--mint);background:#214342}
 .gallery .between{gap:6px;font-size:13px;color:var(--mint)}
 .gallery .between .ghost{font-size:24px;line-height:1;min-width:42px;padding:5px}

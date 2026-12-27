@@ -1,8 +1,8 @@
-# Mistfall Play artwork brief
+# Mistfall artwork brief
 
-## Art in alpha 5
+## Current artwork
 
-The nine supplied WebP files are bundled at their original sizes. The artwork fits each screen through CSS. No external files or network access are needed at runtime.
+The supplied WebP files are bundled at their original sizes. The artwork fits each screen through CSS. No external files or network access are needed at runtime.
 
 | File | Source pixels | Placement |
 | --- | --- | --- |
@@ -11,7 +11,7 @@ The nine supplied WebP files are bundled at their original sizes. The artwork fi
 | [Battle](art/battle.webp) | 1344 × 756 | Right of Play on wide screens, above Play in portrait |
 | [Genesis Tree](art/genesis.webp) | 1065 × 928 | Party background and a dimmer version behind Arts in Focus mode |
 | [Panoramic cover](art/banner.webp) | 2048 × 422 | Patch editor |
-| [Android icon](android/res/drawable-nodpi/mistfall_play.webp) | 1024 × 1024 | Original globe on the adaptive Android launcher |
+| [Android icon](android/res/drawable-nodpi/mistfall_play.webp) | 1024 × 1024 | Adaptive Android foreground with the supplied gold [lettering](android/res/drawable-nodpi/mistfall_wordmark.webp) layered over the globe |
 
 The [lake](landscape.js) is still used for the offline Party view before a card or sample is opened. The opening plays once when the app loads, can be skipped and respects the browser’s reduced motion setting. All artwork lives outside the game display.
 
@@ -19,7 +19,7 @@ The 1024 × 1024 transparent [Vahn](art/vahn.webp), [Noa](art/noa.webp) and [Gal
 
 ## UI symbols
 
-[icons.js](icons.js) contains 35 original vector designs on a 24-unit grid. The faceted versions are for dark backgrounds. The outlines use currentColor and work on light buttons or as inactive stars. Run `node export-icons.cjs /path/to/output` to export both sets as individual SVGs. Rebuild both offline editions with `python3 build.py` after changing artwork.
+[icons.js](icons.js) contains 35 original vector designs on a 24-unit grid. The faceted versions are for dark backgrounds. The outlines use currentColor and work on light buttons or as inactive stars. Run `node export-icons.cjs /path/to/output` to export both sets as individual SVGs. Rebuild the internal UI with `python3 build.py` after changing artwork.
 
 ## Recommended future art sizes
 
@@ -45,4 +45,4 @@ All sizes are **width × height in pixels**. Larger source art can keep its orig
 
 Use **sRGB** and export PNG or lossless WebP. Preserve alpha for portraits and marks. Include the layered originals if available, especially for the landscape, lettering and icon. An extra-large working file is fine if the exports keep these proportions.
 
-Rebuild both HTML editions and the Android package after changing artwork.
+Rebuild the Android package after changing artwork.

@@ -96,6 +96,13 @@ extern "C" JNIEXPORT jboolean JNICALL JNI(applyVisuals)(JNIEnv*,jclass,jint scal
 extern "C" JNIEXPORT void JNICALL JNI(watchPages)(JNIEnv*,jclass,jboolean capture,jboolean installed) {
     mistfall_indexed_watch(capture,installed);
 }
+extern "C" JNIEXPORT jstring JNICALL JNI(pageMatches)(JNIEnv* env,jclass) {
+    const size_t n=mistfall_indexed_report(nullptr,0);
+    if (n<2 || n>256*1024) return nullptr;
+    std::vector<char> data(n+1);
+    if (mistfall_indexed_report(data.data(),data.size())!=n) return nullptr;
+    return env->NewStringUTF(data.data());
+}
 extern "C" JNIEXPORT jbyteArray JNICALL JNI(scenePages)(JNIEnv* env,jclass) {
     const size_t n=mistfall_indexed_scene(nullptr,0);
     if (!n || n>48*131120) return nullptr;

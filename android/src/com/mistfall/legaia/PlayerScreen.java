@@ -26,6 +26,7 @@ import android.widget.FrameLayout;
 import android.widget.Toast;
 import org.json.JSONObject;
 import java.lang.ref.WeakReference;
+import java.util.function.BiConsumer;
 
 /** The main display always owns the game. Only the companion changes windows. */
 final class PlayerScreen implements SurfaceHolder.Callback, Swan.Listener {
@@ -92,6 +93,11 @@ final class PlayerScreen implements SurfaceHolder.Callback, Swan.Listener {
         return Math.round(size*main.getResources().getDisplayMetrics().density);
     }
     boolean running() { return core != null; }
+    void hdReport(BiConsumer<String,String> callback) {
+        if (dead || (core!=null && closing)) callback.accept(null,null);
+        else if (core==null) callback.accept("null","[]");
+        else core.hdReport(callback);
+    }
     private boolean dual() { return presentation != null || secondary != null; }
     private void call(String expression) {
         if (!dead) editor.evaluateJavascript("window."+expression,null);

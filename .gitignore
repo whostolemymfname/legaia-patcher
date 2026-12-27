@@ -28,3 +28,6 @@ Mistfall-backup*.json
 !dist/Mistfall.apk
 android/build/
 android/local.properties
+
+!archive/alpha-8/Mistfall-Play.apk
+Mistfall-HD-report*.zip

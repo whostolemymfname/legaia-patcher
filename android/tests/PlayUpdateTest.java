@@ -30,6 +30,7 @@ public final class PlayUpdateTest {
     }
 
     public static void main(String[] args) throws Exception {
+        check(new PlayUpdateFile("0.5.0-alpha.8.1",14,HASH).accepts(13,PACKAGE,"0.5.0-alpha.8.1",14,CERT));
         PlayUpdateFile update=new PlayUpdateFile(VERSION,13,HASH);
         check(update.accepts(12,PACKAGE,VERSION,13,CERT));
         check(!update.accepts(13,PACKAGE,VERSION,13,CERT));

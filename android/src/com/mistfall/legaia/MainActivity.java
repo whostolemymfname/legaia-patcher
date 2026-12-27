@@ -4,7 +4,9 @@ import android.app.Activity;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
+import org.json.JSONException;
 import org.json.JSONObject;
+import java.util.function.BiConsumer;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Intent;
@@ -28,12 +30,13 @@ import java.util.concurrent.Executors;
 
 /** Local game and companion. Only the bundled editor gets access to the Android bridge. */
 public final class MainActivity extends Activity {
-    private static final int OPEN = 10, SAVE = 11;
+    private static final int OPEN = 10, SAVE = 11, HD_REPORT = 12;
     private static final int PLAYER = 100;
     private PlayerFiles files;
     private PlayerScreen screen;
     private PlayUpdate updater;
-    private boolean importing;
+    private boolean importing, reporting;
+    private String pendingReport, pendingMatches;
     private static final Executor CARD_WORKER = Executors.newSingleThreadExecutor();
     private WebView editor;
     private ValueCallback<Uri[]> selection;
@@ -49,7 +52,7 @@ public final class MainActivity extends Activity {
         files=new PlayerFiles(this);
         screen=new PlayerScreen(this,editor,files);
         updater=new PlayUpdate(this,editor,new PlayUpdate.Gate() {
-            @Override public boolean allowed() { return !importing && !screen.running(); }
+            @Override public boolean allowed() { return !importing && !reporting && !screen.running(); }
         });
         Retro.attach(this);
         WebSettings settings = editor.getSettings();
@@ -85,7 +88,7 @@ public final class MainActivity extends Activity {
             }
         });
         editor.addJavascriptInterface(new Documents(), "MistfallAndroid");
-        try (InputStream in = getAssets().open("Mistfall-Thor.html")) {
+        try (InputStream in = getAssets().open("Mistfall.html")) {
             ByteArrayOutputStream bytes = new ByteArrayOutputStream();
             byte[] buffer = new byte[8192];
             int count;
@@ -157,7 +160,7 @@ public final class MainActivity extends Activity {
         @JavascriptInterface public void buildPilot(final String ids) {
             runOnUiThread(new Runnable() {
                 @Override public void run() {
-                    if (editor==null || importing || screen.running()) return;
+                    if (editor==null || importing || reporting || screen.running()) return;
                     if (updater.installing()) { transferDone("Finish the Android update first."); return; }
                     importing=true;
                     CARD_WORKER.execute(new Runnable() {
@@ -172,6 +175,25 @@ public final class MainActivity extends Activity {
                                     boolean ok=result.isEmpty();
                                     transferDone(ok?"2× pilot installed. Return to Rim Elm on a GPU preset.":result,ok);
                                 }
+                            });
+                        }
+                    });
+                }
+            });
+        }
+        @JavascriptInterface public void exportHdReport(final String metadata) {
+            runOnUiThread(new Runnable() {
+                @Override public void run() {
+                    if (editor==null || reporting) return;
+                    if (metadata==null || metadata.length()>16384 || importing || pending!=null || updater.installing()) {
+                        reportDone("failed",0);
+                        return;
+                    }
+                    reporting=true;
+                    screen.hdReport(new BiConsumer<String,String>() {
+                        @Override public void accept(final String session,final String matches) {
+                            runOnUiThread(new Runnable() {
+                                @Override public void run() { chooseReport(metadata,session,matches); }
                             });
                         }
                     });
@@ -194,7 +216,7 @@ public final class MainActivity extends Activity {
                                                    final boolean two,final boolean touch,final boolean scanAtBoot,final boolean capture) {
             runOnUiThread(new Runnable() {
                 @Override public void run() {
-                    if (editor==null || importing || screen.running()) return;
+                    if (editor==null || importing || reporting || screen.running()) return;
                     if (updater.installing()) { transferDone("Finish the Android update first."); return; }
                     screen.begin(scale,codes,two,touch,scanAtBoot,capture);
                 }
@@ -214,13 +236,13 @@ public final class MainActivity extends Activity {
         }
         @JavascriptInterface public void playerControl(final String action) {
             runOnUiThread(new Runnable() {
-                @Override public void run() { if (editor!=null) screen.control(action); }
+                @Override public void run() { if (editor!=null && !(reporting && "capture".equals(action))) screen.control(action); }
             });
         }
         @JavascriptInterface public void fileForGame(final int kind) {
             runOnUiThread(new Runnable() {
                 @Override public void run() {
-                    if (kind<1 || kind>PlayerFiles.PACK || editor==null || importing || screen.running()) return;
+                    if (kind<1 || kind>PlayerFiles.PACK || editor==null || importing || reporting || screen.running()) return;
                     if (updater.installing()) { transferDone("Finish the Android update first."); return; }
                     importing=true;
                     Intent request = new Intent(kind==PlayerFiles.EXPORT ?
@@ -292,6 +314,47 @@ public final class MainActivity extends Activity {
         }
     }
 
+    // Take the snapshot before the picker can pause the game or disconnect its surface.
+    // A home export has no session, so old counters cannot be attributed to a new pack.
+    private void chooseReport(String metadata,String session,String matches) {
+        if (editor==null) return;
+        if (session==null || matches==null) { reportDone("failed",0); return; }
+        try {
+            JSONObject report=new JSONObject(metadata);
+            report.put("session","null".equals(session)?JSONObject.NULL:new JSONObject(session));
+            pendingReport=report.toString(2);
+            pendingMatches=matches;
+            startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT)
+                    .addCategory(Intent.CATEGORY_OPENABLE).setType("application/zip")
+                    .putExtra(Intent.EXTRA_TITLE,"Mistfall-HD-report.zip"),HD_REPORT);
+        } catch (JSONException | RuntimeException error) { reportDone("failed",0); }
+    }
+
+    private void reportDone(String state,int pairs) {
+        pendingReport=pendingMatches=null;
+        reporting=false;
+        if (editor!=null) editor.evaluateJavascript("window.mistfallReportSaved('"+state+"',"+pairs+")",null);
+    }
+
+    private void saveReport(final Uri url) {
+        if (editor!=null) editor.evaluateJavascript("window.mistfallWritingReport()",null);
+        final String report=pendingReport, matches=pendingMatches;
+        pendingReport=pendingMatches=null;
+        CARD_WORKER.execute(new Runnable() {
+            @Override public void run() {
+                int pairs;
+                try (OutputStream stream=getContentResolver().openOutputStream(url,"wt")) {
+                    if (stream==null) throw new IOException("No output stream");
+                    pairs=files.gallery.writeReport(stream,report,matches);
+                } catch (IOException | RuntimeException | OutOfMemoryError ex) { pairs=-1; }
+                final int result=pairs;
+                runOnUiThread(new Runnable() {
+                    @Override public void run() { reportDone(result<0?"failed":"saved",Math.max(0,result)); }
+                });
+            }
+        });
+    }
+
     private void savedCopy(boolean ok) {
         editor.evaluateJavascript("window.mistfallCopied(" + ok + ")", null);
     }
@@ -305,6 +368,13 @@ public final class MainActivity extends Activity {
         super.onActivityResult(request, result, data);
         final Uri url = result == RESULT_OK && data != null ? data.getData() : null;
         boolean valid = url != null && "content".equals(url.getScheme());
+        if (request==HD_REPORT) {
+            if (pendingReport==null || pendingMatches==null) {
+                notice("Report interrupted. Please export again.");
+            } else if (valid) saveReport(url);
+            else reportDone(result==RESULT_OK?"failed":"cancelled",0);
+            return;
+        }
         if (request>PLAYER && request<=PLAYER+PlayerFiles.PACK) {
             if (!valid) { transferDone(""); return; }
             importing=true;
@@ -404,6 +474,7 @@ public final class MainActivity extends Activity {
                     });
             return;
         }
+        if (reporting) { notice("Finishing the HD report…"); return; }
         if (importing) { notice("Please let the import finish."); return; }
 
         editor.evaluateJavascript("Boolean(window.mistfallBack && window.mistfallBack())",

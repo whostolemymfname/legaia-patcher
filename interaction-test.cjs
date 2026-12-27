@@ -6,7 +6,8 @@ let thorBackup;
 async function tests(){
 for(const variant of ['Thor','Solo','Android']) {
 const native=variant==='Android',edition=native?'Thor':variant;
-const html=fs.readFileSync('dist/Mistfall-'+edition+'.html','utf8');
+// Simulate legacy inputs against the one Android UI without publishing extra bundles.
+const html=fs.readFileSync('android/build/ui/Mistfall.html','utf8').replace("edition='Thor'","edition='"+edition+"'");
 const all={},events={},data=new Map(),downloads=[];
 const dummy=()=>{};
 let paths=0;
@@ -23,7 +24,7 @@ function el(name){
  };return out;
 }
 for(const match of html.split('<script>')[0].matchAll(/\bid="([^"]+)"/g))all[match[1]]=el(match[1]);
-for(const id of ['out','scope','modalmsg','exportLabel','gameName','activeVideo','videoNote','matchStatus','scanStatus','scanDetails','scanToggle','scanExport','updateMessage','updateMeter','getUpdate','captureNow','sceneNotice','pageTag','pickPage','galleryReturn'])all[id]=el(id);
+for(const id of ['out','scope','modalmsg','exportLabel','gameName','activeVideo','videoNote','matchStatus','scanStatus','scanDetails','scanToggle','scanExport','updateMessage','updateMeter','getUpdate','captureNow','sceneNotice','hdReportButton','hdReportNote','pageTag','pickPage','galleryReturn'])all[id]=el(id);
 const get=id=>{assert.ok(all[id],'Missing element '+id);return all[id]};
 const tabs=['patches','mods','profiles','arts','party','visuals'].map(tab=>Object.assign(el(tab),{dataset:{tab}}));
 const body=el('body');
@@ -150,7 +151,7 @@ if(native){
  assert(get('modalbody').innerHTML.includes(href));
  events.click({isTrusted:true,target:{closest:q=>q==='a[href]'?{href}:null},preventDefault:dummy});
  assert.equal(platform.href,href);
-}else assert(get('modalbody').innerHTML.includes('raw/refs/heads/thor-native/dist/Mistfall-'+edition+'.html'));
+}else assert(get('modalbody').innerHTML.includes('raw/refs/heads/thor-native/dist/Mistfall.apk'));
 action('backup');assert.match(downloads.at(-1),/Mistfall-backup/);
 if(native)platform.window.mistfallSaved('saved');
 const backup=await platform.saved.text();
@@ -208,10 +209,10 @@ if(native){
  action('forgetCard');assert.equal(calls.at(-1),'clear');platform.window.mistfallCard('cleared');
  const info={ready:false,bios:false,card:false,name:'Legaia.chd'},boots=[],controls=[],preferences=[];
  const videoPrefs=[],maps=[],ra={status:'off'},accounts=[];
- const requests=[],screens=[],previewed=[],installs=[];
+ const reports=[],requests=[],screens=[],previewed=[],installs=[];
  const update={state:'idle',message:'Ready'};
  Object.assign(bridge,{updateInfo:()=>JSON.stringify(update),updateAction:value=>requests.push(value),
-   galleryInfo:()=>JSON.stringify(screens),previewPage:(...a)=>previewed.push(a),buildPilot:id=>installs.push(id)});
+   galleryInfo:()=>JSON.stringify(screens),exportHdReport:meta=>reports.push(JSON.parse(meta)),previewPage:(...a)=>previewed.push(a),buildPilot:id=>installs.push(id)});
  Object.assign(bridge,{controllerMap:csv=>maps.push(csv),activityReady:()=>!!info.activityReady,exportActivity:()=>calls.push('activity'),scanReady:()=>!!info.scanReady,exportScan:()=>calls.push("csv"),videoOptions:(...a)=>videoPrefs.push(a),achievementInfo:()=>JSON.stringify(ra),
    achievementAccount:action=>accounts.push(action),playerInfo:()=>JSON.stringify(info),fileForGame:n=>calls.push(n),
    launchGame:(...a)=>boots.push(a),playerControl:a=>controls.push(a),playerOptions:(...p)=>preferences.push(p)});
@@ -379,15 +380,38 @@ if(native){
  action('hdPanel');action('armScene');action('close');action('playNow');
  assert.deepEqual(boots.at(-1).slice(-2),[false,true]);
  platform.window.mistfallMode(false,true,false);
- action('hdPanel');action('saveScene');action('saveScene');
+ action('hdPanel');
+ assert.match(get('modalbody').innerHTML,/No saved previews/);
+ action('exportHdReport');action('exportHdReport');action('saveScene');
+ assert.equal(reports.length,1);assert.equal(reports[0].gallery.length,0);
+ assert(get('hdReportButton').disabled && get('captureNow').disabled);
+ platform.window.mistfallReportSaved('cancelled',0);
+ assert(!get('hdReportButton').disabled && !get('captureNow').disabled);
+ action('saveScene');action('saveScene');action('exportHdReport');assert.equal(reports.length,1);
  assert.equal(controls.filter(c=>c==='capture').length,1);
  platform.window.mistfallScene('No pages');assert.equal(get('sceneNotice').textContent,'No pages');
  action('saveScene');const id='10'.repeat(16);
  screens.push({id,x:768,y:0,bpp:4,draws:130});
  platform.window.mistfallScene('');assert.equal(get('modaltitle').textContent,'Texture gallery');
  click({galleryPage:'0'});action('copyPage');assert.equal(platform.copied,'vram-write-'+id+'.png');action('pageEnhanced');assert.deepEqual(previewed.at(-1).slice(0,2),[id,true]);
+ get('pageTag').value='2';get('pageTag').onchange();
  action('togglePage');action('backGrid');action('buildPilot');assert(!installs.length);
- platform.window.mistfallHome('');action('hdPanel');action('gallery');action('buildPilot');
+ const second='ff'.repeat(16);
+ screens.push({id:second,private:'SECRET'}, {id:'invalid/path'});
+ action('hdPanel');action('exportHdReport');
+ assert.deepEqual(reports[1].gallery,[{id,category:'Buildings',selected:true},{id:second,category:'Unsorted',selected:false}]);
+ assert.equal(reports[1].serial,'SCUS-94254');
+ assert.equal(reports[1].version,require('./version.json').version);
+ assert.equal(reports[1].requested.scale,1);
+ assert.equal(reports[1].installedPages,6);
+ assert.doesNotMatch(JSON.stringify(reports[1]),/\.chd|<test>|SECRET|invalid|enemies|party/);
+ platform.window.mistfallWritingReport();assert.match(get('hdReportNote').textContent,/Writing/);
+ platform.window.mistfallReportSaved('failed',0);assert.match(get('hdReportNote').textContent,/retry/);
+ action('exportHdReport');platform.window.mistfallReportSaved('saved',2);
+ assert.match(get('hdReportNote').textContent,/ZIP saved · 2/);assert(!get('hdReportButton').disabled);
+ platform.window.mistfallHome('');action('hdPanel');action('exportHdReport');assert.equal(reports.length,4);
+ assert.match(get('modalbody').innerHTML,/export during play/);
+ platform.window.mistfallReportSaved('saved',2);action('gallery');action('buildPilot');
  assert.deepEqual(installs,[id]);platform.window.mistfallHome('Installed',true);
  assert.equal(videoPrefs.at(-1)[8],true);action('close');action('playNow');
  assert.deepEqual(boots.at(-1).slice(-2),[false,false]);

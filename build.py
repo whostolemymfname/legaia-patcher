@@ -1,4 +1,4 @@
-"""Build Thor first, then the compact Solo version. Python 3.9+, stdlib only."""
+"""Bundle the internal Android WebView interface. Python 3.9+, stdlib only."""
 import base64
 import json
 from pathlib import Path
@@ -24,12 +24,11 @@ def build(out_dir):
     urls = [f'--art-{name}:url("data:image/webp;base64,{base64.b64encode(path.read_bytes()).decode()}")'
             for name, path in art.items()]
     template = template.replace('/* ARTWORK */', ':root{' + ';'.join(urls) + '}')
-    for edition in ('Thor', 'Solo'):
-        html = template.replace('@EDITION@', edition).replace('@VERSION@', config['version'])
-        html = html.replace('@BRANCH@', config['branch'])
-        assert '@EDITION@' not in html
-        (root/f'Mistfall-{edition}.html').write_bytes(html.encode('utf-8'))
+    html = template.replace('@EDITION@', 'Thor').replace('@VERSION@', config['version'])
+    html = html.replace('@BRANCH@', config['branch'])
+    assert '@EDITION@' not in html
+    (root/'Mistfall.html').write_bytes(html.encode('utf-8'))
 
 
 if __name__ == '__main__':
-    build(sys.argv[1] if len(sys.argv)>1 else HERE/'dist')
+    build(sys.argv[1] if len(sys.argv)>1 else HERE/'android/build/ui')

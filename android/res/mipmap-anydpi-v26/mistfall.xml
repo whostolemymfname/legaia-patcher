@@ -1,7 +1,24 @@
 <?xml version="1.0" encoding="utf-8"?>
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
-    <background android:drawable="@android:color/black" />
+    <background>
+        <shape>
+            <gradient android:type="radial" android:gradientRadius="38%"
+                android:startColor="#335849" android:endColor="#041119" />
+        </shape>
+    </background>
     <foreground>
-        <inset android:drawable="@drawable/mistfall_play" android:inset="10%" />
+        <layer-list>
+            <item>
+                <inset android:drawable="@drawable/mistfall_play" android:inset="10%" />
+            </item>
+            <!-- Both ends of the lettering stay inside the circular launcher mask. -->
+            <item>
+                <inset android:insetLeft="18%" android:insetRight="18%"
+                    android:insetTop="42%" android:insetBottom="39%">
+                    <bitmap android:src="@drawable/mistfall_wordmark"
+                        android:gravity="fill" android:filter="true" />
+                </inset>
+            </item>
+        </layer-list>
     </foreground>
 </adaptive-icon>

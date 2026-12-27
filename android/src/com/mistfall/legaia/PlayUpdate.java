@@ -55,7 +55,7 @@ public final class PlayUpdate {
         pm=app.getPackageManager();
         apk=new File(app.getCacheDir(),"Mistfall-update.apk");
         active=new WeakReference<>(this);
-        publish("idle",0,"Check GitHub for a newer version of Mistfall Play.");
+        publish("idle",0,"Check GitHub for a newer version of Mistfall.");
     }
 
     String info() { return snapshot; }
@@ -86,7 +86,7 @@ public final class PlayUpdate {
                     app.startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
                             Uri.fromParts("package",app.getPackageName(),null)));
                     requesting=true;
-                    publish("permission",100,"Allow installs from Mistfall Play in Android settings, then return.");
+                    publish("permission",100,"Allow installs from Mistfall in Android settings, then return.");
                 } else {
                     publish("installing",100,"Preparing the Android update…");
                     run("installing");
@@ -146,7 +146,7 @@ public final class PlayUpdate {
             connection.setInstanceFollowRedirects(false);
             connection.setUseCaches(false);
             connection.setRequestProperty("Accept-Encoding","identity");
-            connection.setRequestProperty("User-Agent","Mistfall-Play-Android");
+            connection.setRequestProperty("User-Agent","Mistfall-Android");
             if (connection.getResponseCode()!=200) throw new IOException("Update unavailable");
             try (InputStream in=connection.getInputStream()) {
                 return PlayUpdateFile.copy(in,out,connection.getContentLengthLong(),limit,progress);
@@ -184,9 +184,9 @@ public final class PlayUpdate {
         app.runOnUiThread(new Runnable() {
             @Override public void run() {
                 release=found;
-                if (!newer) publish("current",0,"Mistfall Play is up to date.");
+                if (!newer) publish("current",0,"Mistfall is up to date.");
                 else if (ready) publish("ready",100,"Verified v"+found.version+". Ready to install.");
-                else publish("available",0,"Mistfall Play v"+found.version+" is available.");
+                else publish("available",0,"Mistfall v"+found.version+" is available.");
             }
         });
     }
@@ -300,7 +300,7 @@ public final class PlayUpdate {
             publish("ready",100,"Installer unavailable. Tap Install again or use the browser download.");
         } else if (status==PackageInstaller.STATUS_SUCCESS) {
             apk.delete();
-            publish("current",100,"Update installed. Reopen Mistfall Play.");
+            publish("current",100,"Update installed. Reopen Mistfall.");
         } else if (status==PackageInstaller.STATUS_FAILURE_ABORTED) {
             publish("ready",100,"Installation cancelled. The verified update is still available.");
         } else {

@@ -7,6 +7,8 @@ import android.os.SystemClock;
 import android.view.Surface;
 import java.io.IOException;
 import java.nio.ByteBuffer;
+import java.util.ArrayDeque;
+import java.util.function.BiConsumer;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.Executors;
@@ -24,6 +26,7 @@ final class Swan implements Runnable {
     private static native ByteBuffer memory(boolean card);
     private static native double rate();
     private static native String videoInfo();
+    private static native String pageMatches();
     private static native boolean applyVisuals(int scale,int texture,boolean crisp,int pgxp,
                                                 boolean movies,boolean edge,boolean hd,boolean preview);
     private static native void watchPages(boolean capture,boolean installed);
@@ -57,6 +60,8 @@ final class Swan implements Runnable {
     private volatile boolean closing;
     private long lastStats, lastCheck, speedStart;
     private int frames, speed;
+    private long frameNumber, lastVideoSample;
+    private final ArrayDeque<String> recentVideo=new ArrayDeque<>(10);
     private String previous = "", lastVideo = "";
     private final Playback clock = new Playback();
 
@@ -162,6 +167,13 @@ final class Swan implements Runnable {
     private void stats(boolean pause) {
         String current = LiveParty.read(memory(false),pause);
         String video=videoInfo();
+        // Keep a short, frame-based history of renderer counters only. Pausing in Settings
+        // or opening the Android picker must not overwrite the last few seconds of play.
+        if (frameNumber-lastVideoSample>=60 || (recentVideo.isEmpty() && frameNumber>0)) {
+            if (recentVideo.size()==10) recentVideo.removeFirst();
+            recentVideo.addLast(videoSample(video));
+            lastVideoSample=frameNumber;
+        }
         if (!scanResult.isEmpty())
             video=video.substring(0,video.length()-1)+",\"scanResult\":\""+scanResult+"\"}";
         if (!current.equals(previous) || !video.equals(lastVideo) || frames == 0 || pause) {
@@ -188,6 +200,7 @@ final class Swan implements Runnable {
             long now = SystemClock.elapsedRealtime();
             if (speedStart == 0) speedStart = now;
             ++frames;
+            ++frameNumber;
             if (now-speedStart >= 1000) {
                 speed = (int)Math.round(frames*100000.0/((now-speedStart)*rate()));
                 frames = 0;
@@ -200,6 +213,30 @@ final class Swan implements Runnable {
             if (wait > 0) LockSupport.parkNanos(wait);
             schedule();
         } catch (RuntimeException ex) { finish("Emulation stopped unexpectedly."); }
+    }
+
+    private String videoSample(String info) {
+        return "{\"frame\":"+frameNumber+",\"video\":"+info+"}";
+    }
+
+    // Read both counters at the same frame boundary, including when the menu is paused.
+    // Avoid copying per-page data into the normal live status updates.
+    void hdReport(final BiConsumer<String,String> callback) {
+        WORKER.execute(new Runnable() {
+            @Override public void run() {
+                if (!started || ended || closing) { callback.accept(null,null); return; }
+                String session, matches;
+                try {
+                    session="{\"frame\":"+frameNumber+",\"video\":"+videoInfo()+
+                            ",\"recent\":["+String.join(",",recentVideo)+"]}";
+                    matches=pageMatches();
+                } catch (RuntimeException | LinkageError | OutOfMemoryError error) {
+                    callback.accept(null,null);
+                    return;
+                }
+                callback.accept(session,matches);
+            }
+        });
     }
 
     void speed(final int percent) {

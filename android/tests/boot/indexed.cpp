@@ -5,7 +5,36 @@
 #include "mistfall_textures.h"
 #include <array>
 #include <cstring>
+#include <filesystem>
 #include <string>
+
+static std::string report() {
+    const auto n=mistfall_indexed_report(nullptr,0);
+    assert(n>=2 && n<256*1024);
+    std::vector<char> bytes(n+1,'x');
+    assert(!mistfall_indexed_report(bytes.data(),n) && !bytes[0]);
+    assert(mistfall_indexed_report(bytes.data(),n+1)==n && !bytes[n]);
+    return {bytes.data(),n};
+}
+
+static void checkMatches(const std::string& id, const std::string& other="") {
+    const auto json=report();
+    // The probe draws each palette once per redraw in separate single-pass batches.
+    const unsigned pages=other.empty()?1:2;
+    const unsigned total=mistfall_indexed_hits();
+    assert(total>0 && total%pages==0);
+    const auto draws=std::to_string(total/pages);
+    auto row=[&](const std::string& key) {
+        return "{\"id\":\""+key+"\",\"matches\":"+draws+",\"batches\":"+draws+"}";
+    };
+    const auto a=row(id);
+    if (other.empty()) assert(json=="["+a+"]");
+    else {
+        const auto b=row(other);
+        assert(json=="["+a+","+b+"]" || json=="["+b+","+a+"]");
+    }
+    printf("Page report %s\n",json.c_str());
+}
 
 static void sample(bool enhanced) {
     GLint prior;
@@ -45,25 +74,27 @@ int main(int argc, char** argv) {
         memcpy(player::ram()+0x20020,&mode,4);
         step(); step();
     };
-    std::string page;
-    for (bool installed : {false,true}) {
+    std::string page,id,other;
+    for (int count : {0,1,2}) {
+        const bool installed=count>0;
         mistfall_textures_reset();
+        assert(report()=="[]" && !mistfall_indexed_hits());
         assert(video::open(&screen) && player::setAspect(2));
         assert(player::setEffects(0,true,installed,false));
         assert(player::boot(argv[1],argv[2],argv[2],5));
-        mistfall_indexed_watch(1,1);
+        mistfall_indexed_watch(count<2,1);
         for (int i=0;i<240;++i) step();
         assert(!memcmp(player::ram()+0x20000,"MISTFALL",8));
         redraw();
-        sample(installed);
+        if (count<2) sample(installed);
         if (!installed) {
+            assert(report()=="[]");
             const size_t length=mistfall_indexed_scene(nullptr,0);
             constexpr size_t record=48+256*256*2;
             assert(length>=2*record && length%record==0 && length<=48*record);
             std::vector<uint8_t> bytes(length);
             assert(!mistfall_indexed_scene(bytes.data(),length-1));
             assert(mistfall_indexed_scene(bytes.data(),length)==length);
-            std::string id,other;
             for (size_t i=0;i<length;i+=record) {
                 uint32_t meta[4];
                 memcpy(meta,bytes.data()+i+32,sizeof(meta));
@@ -77,21 +108,33 @@ int main(int argc, char** argv) {
             assert(id.find_first_not_of("0123456789abcdef")==std::string::npos);
             page=std::string(argv[3])+"/vram-write-"+id+".png";
             printf("Matching %s\n",id.c_str());
-        } else {
-            assert(mistfall_indexed_hits()>0);
+        } else if (count==1) {
+            checkMatches(id);
+            const auto before=mistfall_indexed_hits();
             for (int filter : {1,2,3,0}) {
                 assert(player::setTexture(filter));
                 step(); step(); redraw();
                 sample(true);
             }
+            assert(mistfall_indexed_hits()>before);
             for (bool enabled : {false,true}) {
                 assert(player::setEffects(0,true,enabled,false));
                 step(); step(); redraw();
                 sample(enabled);
+                const auto snapshot=report();
+                redraw();
+                assert((report()!=snapshot)==enabled);
+                checkMatches(id);
             }
+        } else {
+            assert(!mistfall_indexed_scene(nullptr,0));
+            checkMatches(id,other);
         }
         player::stop();
         video::close();
         if (!installed) assert(!std::rename(argv[4],page.c_str()));
+        if (count==1) assert(std::filesystem::copy_file(page,std::string(argv[3])+"/vram-write-"+other+".png"));
     }
+    mistfall_indexed_watch(0,0);
+    assert(report()=="[]");
 }
