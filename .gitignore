@@ -17,3 +17,14 @@ node_modules/
 .DS_Store
 Thumbs.db
 Mistfall-backup*.json
+*.p12
+*.jks
+*.keystore
+*.pk8
+*.pem
+*.pass
+*.idsig
+*.apk
+!dist/Mistfall.apk
+android/build/
+android/local.properties

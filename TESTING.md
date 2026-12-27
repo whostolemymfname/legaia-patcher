@@ -1,4 +1,13 @@
-# Mistfall 0.1 test checklist
+# Mistfall 0.2 test checklist
+
+## Android smoke test
+
+1. Install the APK on the Thor. Open Mistfall from the launcher with Wi-Fi off. Check the Thor editor and the two selected Restored entries. No CHD selection, login or permissions should be required inside the app.
+2. Tap **Save .cht**, cancel, then save to Downloads. Check for the success prompt only after saving and confirm the .cht extension. Compare the file with the supplied Restored export. If the same codes are already enabled, skip importing duplicates.
+3. Choose **Review → Text → Copy**. Paste into a scratch note and compare with the supplied Restored text. Try saving a single code.
+4. Choose Explorer, star an Art and force-close Mistfall. Reopen, confirm three entries and the favorite. Use **Lower screen**, switch displays, then press Back to exit Focus, return to Patches and finally exit.
+5. Restore a browser backup and check your profiles, mods and stars. Check that cancelling file selection changes nothing. Try a wrong file and verify it shows an error.
+6. With Wi-Fi on, check **Updates → Get latest Android app** opens the GitHub download. Install over the existing app and confirm your settings are still there. Never uninstall to fix a signature mismatch. Back up your settings first and verify the signing key.
 
 ## Automated checks
 

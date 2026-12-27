@@ -90,6 +90,12 @@ aside{position:sticky;top:14px}
 .warn{margin:10px 0 16px;color:var(--warn);border-left:2px solid #f9bf8b;padding:7px 12px;background:#fdc49808;font-size:13px;overflow-wrap:anywhere}
 .tag{font:500 11px system-ui;color:var(--gold);margin-left:9px}
 #dock{display:none}
+#saveNow+button.outline{margin-top:8px}
+[data-platform=android] #dock{gap:8px}
+[data-platform=android] #dock>div{flex:1}
+@media(max-width:390px){
+ [data-platform=android] #mobileSave .ic,[data-platform=android] #mobileSub{display:none}
+}
 footer{margin-top:37px;padding:15px 0 30px;border-top:1px solid var(--line);font-size:13px;color:var(--sub)}
 footer b{font-weight:500;color:var(--mint)}
 footer button{font-size:13px}
@@ -155,7 +161,7 @@ body.focus{padding:10px 0 0}
  .hero{height:155px}
  nav{margin:6px 0 16px}
  h1{font-size:40px}
- #review,.fine{display:none}
+ #review,#saveNow,.fine{display:none}
  .choice button{min-height:40px}
 }
 @media(max-width:735px){

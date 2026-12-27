@@ -4,7 +4,8 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 let thorBackup;
 async function tests(){
-for(const edition of ['Thor','Solo']) {
+for(const variant of ['Thor','Solo','Android']) {
+const native=variant==='Android',edition=native?'Thor':variant;
 const html=fs.readFileSync('dist/Mistfall-'+edition+'.html','utf8');
 const all={},events={},data=new Map(),downloads=[];
 const dummy=()=>{};
@@ -30,22 +31,60 @@ const doc={body,getElementById:get,createElement:el,querySelector:q=>q==='#mist'
  querySelectorAll:q=>q==='[data-tab]'?tabs:[],addEventListener:(name,handler)=>{events[name]=handler}};
 const platform={console,document:doc,confirm:()=>true,window:{scrollTo:dummy},setTimeout:dummy,clearTimeout:dummy,
  localStorage:{getItem:k=>data.get(k),setItem:(k,v)=>data.set(k,v)},URL:{createObjectURL:b=>{platform.saved=b;return 'blob:local'},revokeObjectURL:dummy},Blob,Path2D:class{constructor(d){paths++;assert(d&&!d.includes('NaN'))}}};
+const bridge={
+ save(name,text){downloads.push(name);platform.saved=new Blob([text])},
+ copy(text){platform.copied=text;platform.window.mistfallCopied(true)},
+ openLink(href){platform.href=href}
+};
+if(native)platform.window.MistfallAndroid=bridge;
 vm.createContext(platform);
-for(const script of html.matchAll(/<script>([\s\S]*?)<\/script>/g))vm.runInContext(script[1],platform);
+function boot(){
+ for(const script of html.matchAll(/<script>([\s\S]*?)<\/script>/g))vm.runInContext(script[1],platform);
+}
+boot();
 const click=dataset=>events.click({detail:1,target:{closest:()=>({dataset})}});
 const action=action=>click({action});
 assert(paths>500);
 assert.equal(body.dataset.tab,'patches');
 assert.equal(get('total').textContent,'2 selected');
+if(native){
+ assert.equal(get('mobileSave').hidden,false);
+ action('saveNow');action('saveNow');
+ assert.deepEqual(downloads,['Mistfall-SCUS-94254.cht']);
+ assert.equal(await platform.saved.text(),fs.readFileSync('dist/Mistfall-Restored.cht','utf8'));
+ platform.window.mistfallSaved('cancelled');
+ assert.match(get('toast').textContent,/cancelled/);
+ action('saveNow');platform.window.mistfallSaved('failed');
+ assert.match(get('toast').textContent,/Could not save/);
+ action('saveNow');platform.window.mistfallSaved('saved');
+ assert.match(get('modaltitle').textContent,/DuckStation/);
+ action('savedArts');
+ assert(body.classList.contains('focus'));
+ assert(platform.window.mistfallBack());assert(!body.classList.contains('focus'));
+ assert(platform.window.mistfallBack());assert.equal(body.dataset.tab,'patches');
+ assert(!platform.window.mistfallBack());
+ click({preset:'Challenge'});assert(get('mobileSave').hidden);
+ click({preset:'Explorer'});boot();
+ assert.equal(get('total').textContent,'3 selected');
+ click({preset:'Restored'});downloads.length=0;
+}
 action('review');assert(get('modal').open);assert.equal(get('out').value,platform.Mist.output(platform.Mist.presets.Restored));
 click({format:'txt'});assert.match(get('out').value,/^#Mistfall/);
 get('scope').value='gold';get('scope').onchange();assert(!get('out').value.includes('EXP'));
-action('download');assert.equal(downloads[0],'Mistfall-SCUS-94254-gold.txt');action('close');
+action('download');assert.equal(downloads[0],'Mistfall-SCUS-94254-gold.txt');
+if(native){
+ platform.window.mistfallSaved('saved');
+ action('copy');assert.equal(platform.copied,get('out').value);
+ assert.match(get('modalmsg').textContent,/Copied/);
+ assert(platform.window.mistfallBack());assert(!get('modal').open);
+}
+action('close');
 click({preset:'Explorer'});assert.equal(get('total').textContent,'3 selected');
 click({opt:'enc',val:'stock'});assert.equal(get('total').textContent,'2 selected');
 click({tab:'mods'});assert.equal(get('mods').hidden,false);assert.equal(get('patches').hidden,true);
 get('modtext').value='[Overlapping]\n8004F0C0 0000';action('importMods');click({toggle:'0'});
 assert.match(get('warning').innerHTML,/overlap/);
+if(native){assert(get('mobileSave').hidden);action('saveNow');assert.equal(downloads.length,1)}
 action('review');assert.match(get('modaltitle').textContent,/conflict/);action('close');
 click({rmmod:'0'});assert.equal(get('warning').innerHTML,'');
 get('modtext').value='[My mod]\n3007B5F8 0002';action('importMods');click({toggle:'0'});
@@ -62,10 +101,16 @@ click({star:'0'});assert.match(get('artslist').innerHTML,/aria-pressed="true"/);
 events.keydown({key:'Escape'});assert(!body.classList.contains('focus'));
 click({tab:'patches'});action('guide');assert.match(get('modalbody').innerHTML,/SCUS-94254/);
 action('close');action('updates');
-assert(get('modalbody').innerHTML.includes('blob/main/dist/Mistfall-'+edition+'.html?raw=true'));
+if(native){
+ const href='https://github.com/whostolemymfname/legaia-patcher/blob/main/dist/Mistfall.apk?raw=true';
+ assert(get('modalbody').innerHTML.includes(href));
+ events.click({isTrusted:true,target:{closest:q=>q==='a[href]'?{href}:null},preventDefault:dummy});
+ assert.equal(platform.href,href);
+}else assert(get('modalbody').innerHTML.includes('blob/main/dist/Mistfall-'+edition+'.html?raw=true'));
 action('backup');assert.match(downloads.at(-1),/Mistfall-backup/);
+if(native)platform.window.mistfallSaved('saved');
 const backup=await platform.saved.text();
-if(edition==='Thor')thorBackup=backup;
+if(variant==='Thor')thorBackup=backup;
 const decoded=JSON.parse(backup);
 assert.equal(decoded.stars.length,1);
 assert.equal(decoded.profiles.length,1);
@@ -86,7 +131,7 @@ if(edition==='Thor'){
  action('quickArts');action('pinned');assert.match(get('seq').innerHTML,/1 matching/);
  action('returnEditor');assert.equal(body.dataset.tab,'patches');
 }
-console.log('PASS',edition,'bundled UI logic with DOM doubles, downloads, focus filter, profiles, escaping and conflicts.');
+console.log('PASS',variant,'bundled UI logic with DOM doubles, downloads, focus filter, profiles, escaping and conflicts.');
 
 }
 

@@ -98,6 +98,12 @@ aside{position:sticky;top:14px}
 .warn{margin:10px 0 16px;color:var(--warn);border-left:2px solid #f9bf8b;padding:7px 12px;background:#fdc49808;font-size:13px;overflow-wrap:anywhere}
 .tag{font:500 11px system-ui;color:var(--gold);margin-left:9px}
 #dock{display:none}
+#saveNow+button.outline{margin-top:8px}
+[data-platform=android] #dock{gap:8px}
+[data-platform=android] #dock>div{flex:1}
+@media(max-width:390px){
+ [data-platform=android] #mobileSave .ic,[data-platform=android] #mobileSub{display:none}
+}
 footer{margin-top:37px;padding:15px 0 30px;border-top:1px solid var(--line);font-size:13px;color:var(--sub)}
 footer b{font-weight:500;color:var(--mint)}
 footer button{font-size:13px}
@@ -163,7 +169,7 @@ body.focus{padding:10px 0 0}
  .hero{height:155px}
  nav{margin:6px 0 16px}
  h1{font-size:40px}
- #review,.fine{display:none}
+ #review,#saveNow,.fine{display:none}
  .choice button{min-height:40px}
 }
 @media(max-width:735px){
@@ -359,13 +365,14 @@ body.focus .arttools,body.focus #heroChoice{margin-block:6px}
  <div id="selection"></div>
  <div id="sample"></div>
  <div id="warning" role="status"></div>
+ <button id="saveNow" class="gold wide" data-icon="save" data-action="saveNow" hidden>Save .cht</button>
  <button id="review" class="gold wide" data-action="review" data-icon="download">Review &amp; export</button>
  <div class="fine" data-icon="shield">Your CHD stays untouched</div>
 </aside>
 </div>
-<footer><span>Mistfall <b>Solo v0.1.0</b> · Community tool</span><button class="plain" data-action="sources">Sources &amp; limits</button></footer>
+<footer><span>Mistfall <b>Solo v0.2.0</b> · Community tool</span><button class="plain" data-action="sources">Sources &amp; limits</button></footer>
 </main>
-<div id="dock"><div><strong id="mobileTitle"></strong><small id="mobileSub"></small></div><button class="soloOnly ghost" data-action="quickArts">Arts</button><button class="gold" data-icon="download" id="mobileReview" data-action="review">Review &amp; export</button></div>
+<div id="dock"><div><strong id="mobileTitle"></strong><small id="mobileSub"></small></div><button class="soloOnly ghost" data-action="quickArts">Arts</button><button class="gold" data-icon="download" id="mobileReview" data-action="review">Review &amp; export</button><button id="mobileSave" class="gold" data-action="saveNow" data-icon="save" hidden>Save .cht</button></div>
 <input type="file" id="backupFile" accept=".json,application/json" hidden>
 <input type="file" id="modFile" accept=".cht,.txt,text/plain" hidden>
 <input type="file" id="profileFile" accept=".json,application/json" hidden>
@@ -717,26 +724,31 @@ const shapes={
 const icon=name=>`<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${shapes[name]}"/></svg>`;
 document.querySelectorAll('[data-icon]').forEach(el=>el.insertAdjacentHTML('afterbegin',icon(el.dataset.icon)));
 let s={...Mist.presets.Restored},mods=[],page='patches',format='cht',single='',hero='Vahn',seq='',stars=[],profiles=[],persist=true;
-const edition='Solo',version='0.1.0';
+const edition='Solo',version='0.2.0';
 const project='https://github.com/whostolemymfname/legaia-patcher';
 const stable=project+'/blob/main/';
 const latest=which=>stable+'dist/Mistfall-'+which+'.html?raw=true';
+const android=window.MistfallAndroid;
+const apk=stable+'dist/Mistfall.apk?raw=true';
 function updates(){
  const other=edition==='Thor'?'Solo':'Thor';
- modal('Updates',`<div class="between"><strong>Mistfall ${edition}</strong><span class="pill">Installed v${version}</span></div>
- <p>Download the newest ${edition} build from the private GitHub repository. Sign in to GitHub in this browser if asked.</p>
- <a class="gold wide" href="${latest(edition)}" target="_blank" rel="noopener noreferrer">${icon('download')} Get latest ${edition}</a>
- <p class="quiet"><a href="${stable}CHANGELOG.md" target="_blank" rel="noopener noreferrer">Version history</a> · <a href="${latest(other)}" target="_blank" rel="noopener noreferrer">Get ${other} instead</a></p>
+ const label=android?'Android app':edition;
+ const link=android?apk:latest(edition);
+ const help=android?'Open the APK and tap Update. Keep the installed app so your saved settings stay in place.':'Open the new HTML file and use Updates → Restore to transfer your settings.';
+ modal('Updates',`<div class="between"><strong>Mistfall ${label}</strong><span class="pill">Installed v${version}</span></div>
+ <p>${help} Sign in to the private GitHub repository in your browser if asked.</p>
+ <a class="gold wide" href="${link}" target="_blank" rel="noopener noreferrer">${icon('download')} Get latest ${label}</a>
+ <p class="quiet"><a href="${stable}CHANGELOG.md" target="_blank" rel="noopener noreferrer">Version history</a> · <a href="${latest(other)}" target="_blank" rel="noopener noreferrer">Get ${other} instead</a> · <a href="${android?latest('Thor'):apk}" target="_blank" rel="noopener noreferrer">${android?'Thor HTML':'Get Android app'}</a></p>
  <section class="updatebox"><h3>Keep your settings</h3>
- <p>Before switching files, back up all profiles, current choices, mods and starred Arts. Open the new HTML in your browser, then use Updates → Restore.</p>
+ <p>Back up your current choices, profiles, mods and starred Arts before switching devices or editions. ${android?'Coming from the browser? Back up there first, then tap Restore here.':''}</p>
  <div class="inline flow"><button class="outline" data-action="backup">${icon('download')} Back up</button><button class="ghost" data-action="restore">${icon('upload')} Restore</button></div>
  <p class="quiet" id="modalmsg" role="status"></p>
- <p class="quiet">The button always requests the latest file, even when you already have it. If GitHub shows source, choose Download raw file. An app update leaves your CHD and DuckStation settings alone.</p></section>`);
+ <p class="quiet">The button requests the latest file even if you have it already. If GitHub shows a preview, tap Download raw file. Your CHD and DuckStation settings stay as they are.</p></section>`);
 }
 function backup(){
  const raw=JSON.stringify({mistfallBackup:1,serial:Mist.serial,version,edition,active:Mist.profile(s,mods),profiles,stars});
  download(raw,'Mistfall-backup-'+edition+'-'+version+'.json','application/json');
- $('modalmsg').textContent='Keep the JSON from Downloads until you have restored it in the new build.';
+ if(!android)$('modalmsg').textContent='Keep the JSON from Downloads until you have restored it in the new build.';
 }
 function restoreLibrary(raw){
  const x=JSON.parse(raw);
@@ -752,7 +764,7 @@ function restoreLibrary(raw){
  });
  const valid=new Set(Object.entries(Arts).flatMap(([n,list])=>list.map(a=>n+':'+a[1])));
  if(!x.stars.every(star=>valid.has(star))||new Set(x.stars).size!==x.stars.length)bad();
- if(!confirm('Replace this browser’s current choices, '+profiles.length+' saved profiles and favorites with the backup ('+next.length+' profiles, '+x.stars.length+' favorites)? Only restore a backup you trust.'))return;
+ if(!confirm('Replace your current choices, '+profiles.length+' saved profiles and favorites with the backup ('+next.length+' profiles, '+x.stars.length+' favorites)? Only restore a backup you trust.'))return;
  profiles=next;stars=x.stars;s=active.settings;mods=active.mods;
  store();render();if(page==='arts')renderArts();
  $('modal').close();toast(persist?'Backup restored. Review enabled mods before export.':'Loaded for this session. Keep your backup.');
@@ -789,17 +801,53 @@ const actions={}; let toastTimer;
 function toast(t){clearTimeout(toastTimer);$('toast').textContent=t;$('toast').hidden=false;toastTimer=setTimeout(()=>$('toast').hidden=true,4500)}
 function modal(title,html){$('modaltitle').textContent=title;$('modalbody').innerHTML=html;if(!$('modal').open)$('modal').showModal();$('modal').scrollTop=0}
 function error(e){const t=e.message||String(e);if($('modal').open&&$('modalmsg'))$('modalmsg').textContent=t;else toast(t)}
+let saving='';
+function report(message){
+ if($('modal').open&&$('modalmsg'))$('modalmsg').textContent=message;else toast(message);
+}
+if(android){
+ document.body.dataset.platform='android';
+ window.mistfallBack=()=>{
+   if($('modal').open)$('modal').close();
+   else if(document.body.classList.contains('focus'))focusMode(false);
+   else if(page!=='patches'){switchTab('patches');window.scrollTo(0,0)}
+   else return false;
+   return true;
+ };
+ window.mistfallSaved=result=>{
+   const name=saving;saving='';
+   if(result==='cancelled')return report('Save cancelled.');
+   if(result!=='saved')return report('Could not save. Try Downloads or use Copy for your codes.');
+   if(name.endsWith('.json'))return report('Saved '+name+'. Keep this copy private.');
+   if(!$('modal').open){
+     modal('Ready for DuckStation',`<p class="pill">${icon('shield')} Saved</p><h3>${esc(name)}</h3>
+      <p>In DuckStation open Legend of Legaia → Cheats → Import. Pick the file you saved and enable the new entries.</p>
+      <p class="quiet">Disable older entries first. Restart the game and load a normal memory-card save. If you need text codes, tap Review → Text → Copy.</p>
+      <div class="inline flow"><button class="gold" data-action="close">Done</button><button class="outline" data-action="savedArts">${icon('swords')} Lower screen Arts</button></div>`);
+   }else report('Saved. In DuckStation, import the file and enable your entries.');
+ };
+ window.mistfallCopied=ok=>report(ok?'Copied. Paste into DuckStation’s import box.':'Could not copy. Select the preview and choose Copy.');
+}
 function download(text,name,type='text/plain'){
+ if(android){
+   if(saving)return report('A save is already in progress.');
+   saving=name;
+   try{android.save(name,text)}catch(e){saving='';throw e}
+   return;
+ }
  const url=URL.createObjectURL(new Blob([text],{type})),a=document.createElement('a');
  a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
 }
 function store(){
- try{localStorage.setItem('mistfall-1',JSON.stringify({stars,profiles}));persist=true}
+ try{localStorage.setItem('mistfall-1',JSON.stringify({stars,profiles,active:android?Mist.profile(s,mods):undefined}));persist=true}
  catch{persist=false}
- $('storage').textContent=persist?'Saved profiles live in this browser. Export JSON before moving this file or clearing browser data.':'Local storage is unavailable. Export JSON before closing this page.';
+ $('storage').textContent=persist?(android?'Choices and favorites save automatically on this device. Use Updates → Back up before uninstalling.':'Saved profiles live in this browser. Export JSON before moving this file or clearing browser data.'):'Local storage is unavailable. Export JSON before closing.';
 }
 try{
  const data=JSON.parse(localStorage.getItem('mistfall-1')||'{}');
+ if(android&&data.active){
+   try{const saved=Mist.readProfile(data.active);s=saved.settings;mods=saved.mods}catch{toast('The last patch set could not be read. Loaded Restored.')}
+ }
  if(Array.isArray(data.stars))stars=data.stars.filter(x=>typeof x==='string');
  if(Array.isArray(data.profiles))profiles=data.profiles.filter(p=>{
     try{Mist.readProfile(p.raw);return typeof p.name==='string'&&p.name.length<=40}catch{return false}
@@ -821,6 +869,7 @@ function renderControls(){
  $('extras').innerHTML=Mist.groups.filter(g=>g.caution).map(template).join('');
 }
 function renderSummary(){
+ if(android)store();
  const {entries,errors}=Mist.plan(s,mods);
  const n=entries.length,t=n+' patch'+(n===1?'':'es');
  $('total').textContent=n+' selected';
@@ -831,6 +880,16 @@ function renderSummary(){
  $('mobileTitle').textContent=errors.length?'Conflict found':t;
  $('mobileSub').textContent=errors.length?'Review your set':'SCUS-94254 · USA';
  $('review').disabled=$('mobileReview').disabled=!n;
+ if(android){
+   const quick=!!n&&!errors.length&&s.ap==='stock'&&!mods.some(m=>m.enabled)&&!Mist.groups.some(g=>g.caution&&s[g.id]!=='stock');
+   $('saveNow').hidden=$('mobileSave').hidden=!quick;
+   for(const id of ['review','mobileReview']){
+     const b=$(id);
+     b.classList.toggle('gold',!quick);
+     b.classList.toggle('outline',quick);
+     b.textContent=quick?'Review':errors.length?'View conflicts':'Review & save';
+   }
+ }
  $('modcount').textContent=mods.length?'('+mods.length+')':'';
 }
 function renderMods(){
@@ -877,7 +936,7 @@ function guide(){
  <button class="gold wide" data-action="close">Got it</button>`);
 }
 function sources(){
- modal('Sources & limits',`<p>Mistfall Solo 0.1.0 is an independent offline editor for the US PlayStation release. It builds runtime codes. It does not open CHDs, install mods into DuckStation, edit saves, change graphics or replace the game engine.</p><p>Test the codes with a spare save. Device and in-game behavior still need verification. Spirit AP requires the A0 comparison instruction. If your version rejects a code, remove that entry and export again.</p>
+ modal('Sources & limits',`<p>Mistfall Solo 0.2.0 is an independent offline editor for the US PlayStation release. It builds runtime codes. It does not open CHDs, install mods into DuckStation, edit saves, change graphics or replace the game engine.</p><p>Test the codes with a spare save. Device and in-game behavior still need verification. Spirit AP requires the A0 comparison instruction. If your version rejects a code, remove that entry and export again.</p>
  <h3>References</h3>
  <ul>
  <li><a href="https://github.com/Albeoris/Memoria" target="_blank" rel="noreferrer">Memoria</a> inspired the individual settings and mod profiles.</li>
@@ -889,7 +948,7 @@ function sources(){
 }
 function preview(){
  $('out').value=Mist.output(s,mods,format,single||null);
- $('exportLabel').textContent=format==='cht'?'Download .cht':'Download .txt';
+ $('exportLabel').textContent=(android?'Save .':'Download .')+format;
  $('modalmsg').textContent='';
 }
 function review(){
@@ -913,6 +972,7 @@ function review(){
 }
 async function copy(){
  const out=$('out');let ok=false;
+ if(android){android.copy(out.value);return}
  try{await navigator.clipboard.writeText(out.value);ok=true}catch{
    out.focus();out.select();out.setSelectionRange(0,out.value.length);
    try{ok=document.execCommand('copy')}catch{}
@@ -941,8 +1001,11 @@ function saveProfile(){
 function preset(name){
  s={...Mist.presets[name]};mods.forEach(m=>m.enabled=false);render()
 }
-Object.assign(actions,{updates,backup,restore:()=>$('backupFile').click(),lower:()=>{switchTab('arts');focusMode(true)},quickArts,returnEditor,pinned,guide,sources,review,copy,saveProfile,close:()=>$('modal').close(),reset:()=>preset('Original'),
- download:()=>{download($('out').value,'Mistfall-SCUS-94254'+(single?'-'+single:'')+'.'+format);$('modalmsg').textContent='Check Downloads. If no file appears, use Copy.'},
+Object.assign(actions,{
+ saveNow:()=>{if(!$('saveNow').hidden)download(Mist.output(s,mods),'Mistfall-SCUS-94254.cht')},
+ savedArts:()=>{$('modal').close();actions.lower()},
+ updates,backup,restore:()=>$('backupFile').click(),lower:()=>{switchTab('arts');focusMode(true)},quickArts,returnEditor,pinned,guide,sources,review,copy,saveProfile,close:()=>$('modal').close(),reset:()=>preset('Original'),
+ download:()=>{download($('out').value,'Mistfall-SCUS-94254'+(single?'-'+single:'')+'.'+format);if(!android)$('modalmsg').textContent='Check Downloads. If no file appears, use Copy.'},
  importMods:()=>addMods($('modtext').value),openMods:()=>$('modFile').click(),openProfile:()=>$('profileFile').click(),
  downloadProfile:()=>download(Mist.profile(s,mods),'Mistfall-profile.json','application/json'),
  focus:()=>focusMode(!document.body.classList.contains('focus')),clear:()=>{seq='';renderArts()}});
@@ -951,6 +1014,10 @@ for(const [id,limit,fn] of [['backupFile',10000000,restoreLibrary],['modFile',65
  try{if(file.size>limit)throw new Error('That file is too large. Choose a small code file or profile.');fn(await file.text())}catch(e){error(e)}
 };
 document.addEventListener('click',e=>{
+ if(android&&e.isTrusted){
+   const a=e.target.closest('a[href]');
+   if(a){e.preventDefault();android.openLink(a.href);return}
+ }
  const b=e.target.closest('button');if(!b||b.disabled)return;
  const d=b.dataset;
  try{
