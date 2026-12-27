@@ -1,10 +1,29 @@
 // A real PS1 indexed quad and GLES backend. Install using the reported page
 // name, then check actual sub-texel color transitions and transparent fallback.
+#include <EGL/egl.h>
+#include <GLES3/gl3.h>
+#include <dlfcn.h>
+#include <cstring>
+
+// Count only uploads of actual 4× pages in the core's GLES dispatch table.
+// A count based on matching draws alone would miss evictions every frame.
+static unsigned uploads;
+static void countPage(GLenum target, GLint level, GLint internal, GLsizei width,
+                      GLsizei height, GLint border, GLenum format, GLenum type, const void* pixels) {
+    if (width==1024 && height==1024 && internal==GL_RGBA8 && pixels) ++uploads;
+    glTexImage2D(target,level,internal,width,height,border,format,type,pixels);
+}
+template<typename F> static F track(const char* name, F address) {
+    return strcmp(name,"glTexImage2D")==0 ? reinterpret_cast<F>(countPage) : address;
+}
+#define eglGetProcAddress(name) track(name,eglGetProcAddress(name))
+#define dlsym(handle,name) track(name,dlsym(handle,name))
 #include "shim.h"
+#undef dlsym
+#undef eglGetProcAddress
 #include "player.h"
 #include "mistfall_textures.h"
 #include <array>
-#include <cstring>
 #include <filesystem>
 #include <string>
 
@@ -17,26 +36,23 @@ static std::string report() {
     return {bytes.data(),n};
 }
 
-static void checkMatches(const std::string& id, const std::string& other="") {
+static void checkMatches(const std::vector<std::string>& ids) {
     const auto json=report();
     // The probe draws each palette once per redraw in separate single-pass batches.
-    const unsigned pages=other.empty()?1:2;
+    const unsigned pages=ids.size();
     const unsigned total=mistfall_indexed_hits();
-    assert(total>0 && total%pages==0);
+    assert(pages && total>0 && total%pages==0);
     const auto draws=std::to_string(total/pages);
-    auto row=[&](const std::string& key) {
-        return "{\"id\":\""+key+"\",\"matches\":"+draws+",\"batches\":"+draws+"}";
-    };
-    const auto a=row(id);
-    if (other.empty()) assert(json=="["+a+"]");
-    else {
-        const auto b=row(other);
-        assert(json=="["+a+","+b+"]" || json=="["+b+","+a+"]");
+    assert(json.front()=='[' && json.back()==']');
+    assert(std::count(json.begin(),json.end(),'{')==int(pages));
+    for (const auto& key:ids) {
+        const auto row="{\"id\":\""+key+"\",\"matches\":"+draws+",\"batches\":"+draws+"}";
+        assert(json.find(row)!=std::string::npos);
     }
-    printf("Page report %s\n",json.c_str());
+    printf("%u page%s, %s matches and batches each\n",pages,pages==1?"":"s",draws.c_str());
 }
 
-static void sample(bool enhanced) {
+static void sample(bool enhanced, int expectedTransitions) {
     GLint prior;
     glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING,&prior);
     glBindFramebuffer(GL_READ_FRAMEBUFFER,0);
@@ -60,12 +76,14 @@ static void sample(bool enhanced) {
     printf("Indexed %s: %d original red, %d other palette blue, %d green transitions\n",
             enhanced?"HD":"original",red,blue,transitions);
     assert(blue>1500); // The second quad must never inherit the first quad's replacement.
-    if (enhanced) assert(red>=740 && red<=860 && transitions>=38);
+    if (enhanced) assert(red>=740 && red<=860 && transitions>=expectedTransitions-2);
     else assert(red>1500 && !transitions);
 }
 
 int main(int argc, char** argv) {
-    assert(argc==5);
+    assert(argc==6);
+    const int scale=std::stoi(argv[5]);
+    assert(scale==4 || scale==5);
     ANativeWindow screen{1600,1120};
     std::array<int16_t,32768> pcm{};
     auto step=[&]() { assert(player::run(0,pcm.data(),pcm.size())>=0); };
@@ -75,18 +93,20 @@ int main(int argc, char** argv) {
         step(); step();
     };
     std::string page,id,other;
+    std::vector<std::string> keys;
     for (int count : {0,1,2}) {
         const bool installed=count>0;
         mistfall_textures_reset();
         assert(report()=="[]" && !mistfall_indexed_hits());
         assert(video::open(&screen) && player::setAspect(2));
         assert(player::setEffects(0,true,installed,false));
-        assert(player::boot(argv[1],argv[2],argv[2],5));
+        uploads=0;
+        assert(player::boot(argv[1],argv[2],argv[2],scale));
         mistfall_indexed_watch(count<2,1);
         for (int i=0;i<240;++i) step();
         assert(!memcmp(player::ram()+0x20000,"MISTFALL",8));
         redraw();
-        if (count<2) sample(installed);
+        if (count<2) sample(installed,8*scale);
         if (!installed) {
             assert(report()=="[]");
             const size_t length=mistfall_indexed_scene(nullptr,0);
@@ -100,35 +120,54 @@ int main(int argc, char** argv) {
                 memcpy(meta,bytes.data()+i+32,sizeof(meta));
                 if (meta[0]!=512 || meta[1]!=0 || !meta[3]) continue;
                 std::string key(reinterpret_cast<char*>(bytes.data()+i),32);
+                keys.push_back(key);
                 const uint8_t* pixel=bytes.data()+i+48;
                 if (pixel[0]==31 && pixel[1]==0) id=key;
                 if (pixel[0]==0 && pixel[1]==124) other=key;
             }
             assert(!id.empty() && !other.empty() && id!=other);
+            assert(keys.size()==(scale==4?24:2));
             assert(id.find_first_not_of("0123456789abcdef")==std::string::npos);
             page=std::string(argv[3])+"/vram-write-"+id+".png";
             printf("Matching %s\n",id.c_str());
         } else if (count==1) {
-            checkMatches(id);
+            checkMatches({id});
             const auto before=mistfall_indexed_hits();
             for (int filter : {1,2,3,0}) {
                 assert(player::setTexture(filter));
                 step(); step(); redraw();
-                sample(true);
+                sample(true,8*scale);
             }
             assert(mistfall_indexed_hits()>before);
             for (bool enabled : {false,true}) {
                 assert(player::setEffects(0,true,enabled,false));
                 step(); step(); redraw();
-                sample(enabled);
+                sample(enabled,8*scale);
                 const auto snapshot=report();
                 redraw();
                 assert((report()!=snapshot)==enabled);
-                checkMatches(id);
+                checkMatches({id});
+            }
+            if (scale==4) {
+                // The 4× texture remains installed under both Thor presets.
+                // At 3× two adjacent stripes alias, while 5× resolves all four.
+                for (unsigned renderer : {3u,5u}) {
+                    assert(player::setScale(renderer));
+                    step(); step(); redraw();
+                    assert(player::videoInfo().scale==renderer);
+                    printf("4× texture at %u× internal resolution\n",renderer);
+                    sample(true,renderer==3 ? 16 : 32);
+                }
             }
         } else {
             assert(!mistfall_indexed_scene(nullptr,0));
-            checkMatches(id,other);
+            checkMatches(keys);
+            if (scale==4) {
+                for (int i=0;i<4;++i) redraw();
+                checkMatches(keys);
+                printf("4× pack GPU uploads after repeated draws: %u\n",uploads);
+                assert(uploads==keys.size());
+            }
             // With no capture, disabling HD can bypass page matching. The
             // upload mirror must still support re-enabling without a new scan.
             assert(player::setEffects(0,true,false,false));
@@ -139,12 +178,13 @@ int main(int argc, char** argv) {
             assert(player::setEffects(0,true,true,false));
             step(); step(); redraw();
             assert(report()!=off);
-            checkMatches(id,other);
+            checkMatches(keys);
         }
         player::stop();
         video::close();
         if (!installed) assert(!std::rename(argv[4],page.c_str()));
-        if (count==1) assert(std::filesystem::copy_file(page,std::string(argv[3])+"/vram-write-"+other+".png"));
+        if (count==1) for (const auto& key:keys) if (key!=id)
+            assert(std::filesystem::copy_file(page,std::string(argv[3])+"/vram-write-"+key+".png"));
     }
     mistfall_indexed_watch(0,0);
     assert(report()=="[]");

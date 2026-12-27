@@ -1,6 +1,6 @@
 # Archived editions
 
-These are the last standalone HTML builds and the last Android release named Mistfall Play. All three files match [Alpha 8](https://github.com/whostolemymfname/legaia-patcher/tree/c3a51bed6665ef821dfab0fab12cfc40c8d230f0/dist) byte for byte.
+These are the last standalone HTML builds and the last Android release named Mistfall Play. All three files match [Alpha 8](https://github.com/whostolemymfname/mistfall-legaia-patcher/tree/c3a51bed6665ef821dfab0fab12cfc40c8d230f0/dist) byte for byte.
 
 - [Mistfall Play APK](alpha-8/Mistfall-Play.apk) · Android version code 13
 - [Thor HTML editor](alpha-8/Mistfall-Thor.html)

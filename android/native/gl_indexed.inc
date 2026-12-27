@@ -7,7 +7,10 @@ typedef struct {
    uint64_t hash[2], last_use;
 } mistfall_page_t;
 
-enum { MIST_PAGE_SLOTS = 32, MIST_MAX_TEXELS = 8 * 1024 * 1024 };
+/* The full Rim Elm set uses 24 palette variants at 1024². Keep one copy
+ * of each resident if needed. Allocating on first use preserves the cost
+ * of smaller packs, and the existing LRU bounds larger user imports. */
+enum { MIST_PAGE_SLOTS = 32, MIST_MAX_TEXELS = 24 * 1024 * 1024 };
 static struct {
    mistfall_page_t page[MIST_PAGE_SLOTS];
    mistfall_page_t *batch;
@@ -23,7 +26,7 @@ static void mistfall_release_pages(void)
    memset(&s_indexed, 0, sizeof(s_indexed));
 }
 
-/* Only run after a batch boundary. At most 32 MiB on the GL side. */
+/* Only run after a batch boundary. At most 96 MiB of RGBA8 on the GL side. */
 static mistfall_page_t *mistfall_select_page(const texture_replacement_t *page)
 {
    const uint32_t texels=page->width * page->height;

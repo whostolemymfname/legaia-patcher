@@ -912,3 +912,52 @@ body.focus[data-companion=true] .companionBar button:not([aria-pressed=true]){co
  .gallery .sheetInfo .quiet{margin:1px 0 3px}
  .gallery .sheets{gap:6px;margin:5px 0}
 }
+
+/* Rim Elm palette groups and the draggable original / 4× inspection view */
+.packSheet .rimCard{border-color:#80704b;background:linear-gradient(121deg,#24332f,#101f28 85%)}
+.rimGroups,.rimButtons{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.rimGroups{margin:9px 0 12px}
+.rimGroups button{display:flex;align-items:center;justify-content:space-between;gap:3px;min-height:42px;padding:6px 11px;font-size:14px}
+.rimGroups button span{font-variant-numeric:tabular-nums;font-size:12px}
+.rimGroups button[aria-pressed=true]{border-color:#589480;color:var(--mint);background:#1a3c38}
+.rimGroups button[aria-pressed=true] span:before{content:"✓ ";font-weight:bold}
+.rimButtons button:only-child{grid-column:1/-1}
+.rimButtons button{min-height:44px;padding-inline:6px}
+dialog:has(.rimCompare){width:min(94vw,calc(91dvh + 120px),806px)}
+.rimCompare{display:grid;grid-template-columns:minmax(0,1fr) 177px;align-items:center;gap:16px}
+.rimFrame{position:relative;isolation:isolate;aspect-ratio:1;overflow:hidden;border-radius:10px;user-select:none;background:repeating-conic-gradient(#07121a 0 25%,#152634 0 50%) 0 0 / 16px 16px}
+.rimFrame span{position:absolute;top:9px;left:9px;padding:4px 10px;color:#fff;border-radius:8px;font-size:12px;font-weight:650;background:#08141ed9}
+.rimFrame span+span{left:auto;right:9px;color:var(--gold)}
+.rimLayer{position:absolute;inset:0;overflow:hidden}
+.rimLayer img{position:absolute;display:block;width:100%;max-width:none;height:auto;image-rendering:pixelated;color:transparent}
+.rimFrame[data-detail=true] img{width:400%;left:var(--cx);top:var(--cy)}
+.rimAfter{clip-path:inset(0 0 0 var(--cut))}
+.rimAfter img{image-rendering:auto}
+.rimHandle{position:absolute;top:0;height:100%;width:2px;background:#ffe6ad;box-shadow:0 0 5px #000b;left:var(--cut);transform:translateX(-50%)}
+.rimHandle:before{content:"‹  ›";white-space:pre;display:grid;place-items:center;position:absolute;top:50%;width:37px;height:37px;transform:translate(-47%,-50%);border-radius:50%;border:1px solid var(--gold);background:#0a1725de;color:#ffe6ad;font:bold 20px Georgia,serif}
+.rimFrame #rimSlider{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;border:0;opacity:0;touch-action:pan-y;cursor:ew-resize}
+.rimFrame:focus-within{outline:2px solid var(--mint);outline-offset:3px}
+.rimControls{display:grid;gap:9px;align-items:center}
+.rimControls select{font-size:14px;padding:8px}
+.rimControls .quiet{color:var(--mint);margin:0}
+.rimControls .between button{min-width:44px;padding:5px;font-size:22px;line-height:1}
+.rimControls .wide{padding-inline:6px}
+@media(max-width:480px){
+ .rimCompare{grid-template-columns:minmax(0,1fr);gap:10px}
+ .rimFrame{width:min(100%,max(185px,91dvh - 278px));margin:auto}
+ .rimControls{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:7px}
+ .rimControls .quiet{grid-column:1/-1}
+ .rimControls select{font-size:12px;padding:5px}
+ .rimControls .between{gap:2px}
+ .rimControls .between button{min-width:32px}
+ .rimControls .between span{font-size:12px}
+}
+@media(max-width:380px){
+ .rimGroups button{font-size:12px;padding:5px}
+ .rimButtons button{font-size:13px}
+}
+@media(max-height:440px) and (min-width:481px){
+ .rimControls{gap:5px}
+ .rimControls .between button,.rimControls select,.rimControls .wide{min-height:36px;padding-block:4px}
+ dialog:has(.rimCompare){width:min(94vw,calc(91dvh + 133px))}
+}

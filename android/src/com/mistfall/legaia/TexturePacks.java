@@ -12,6 +12,7 @@ import java.util.Enumeration;
 import java.util.Locale;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.function.IntConsumer;
 import java.util.regex.Pattern;
 import java.util.zip.CRC32;
 import java.util.zip.ZipEntry;
@@ -65,16 +66,31 @@ final class TexturePacks {
                 && !Files.isSymbolicLink(active.toPath()) && !Files.isSymbolicLink(previous.toPath());
     }
 
-    // Do not rely on cached state across activities. The list is bounded and no images are opened.
-    int count() { return inventory(null); }
+    // Count without opening images. Only the gallery asks for known 4× page headers.
+    int count() { return inventory(null,null); }
 
-    Set<String> installedIds() {
+    Set<String> installedIds() { return installedIds(null); }
+    Set<String> installedIds(Set<String> rimElm) {
         Set<String> ids=new TreeSet<>();
-        inventory(ids);
+        inventory(ids,rimElm);
         return ids;
     }
 
-    private int inventory(Set<String> ids) {
+    private static boolean is4xPage(File page) {
+        // Imports are validated before publishing. Read only the PNG signature and IHDR.
+        try (DataInputStream in=new DataInputStream(new FileInputStream(page))) {
+            if (in.readLong()!=0x89504e470d0a1a0aL || in.readInt()!=13) return false;
+            byte[] chunk=new byte[17];
+            in.readFully(chunk);
+            CRC32 crc=new CRC32();
+            crc.update(chunk);
+            ByteBuffer header=ByteBuffer.wrap(chunk);
+            return (int)crc.getValue()==in.readInt() && header.getInt()==0x49484452 &&
+                    header.getInt()==1024 && header.getInt()==1024;
+        } catch (IOException | SecurityException e) { return false; }
+    }
+
+    private int inventory(Set<String> ids,Set<String> rimElm) {
         synchronized (SWAP) {
             if (!safeFolder()) return 0;
             try { recover(); } catch (IOException e) { return 0; }
@@ -83,7 +99,10 @@ final class TexturePacks {
             if (names!=null) for (String name:names) if (NAME.matcher(name).matches() &&
                     Files.isRegularFile(new File(active,name).toPath(),java.nio.file.LinkOption.NOFOLLOW_LINKS)) {
                 count++;
-                if (ids!=null) ids.add(name.substring("vram-write-".length(),name.length()-4));
+                if (ids==null && rimElm==null) continue;
+                String id=name.substring("vram-write-".length(),name.length()-4);
+                if (ids!=null) ids.add(id);
+                if (rimElm!=null && RimElmPages.group(id)!=0 && is4xPage(new File(active,name))) rimElm.add(id);
             }
             return count;
         }
@@ -139,6 +158,10 @@ final class TexturePacks {
 
     /** Call on the file worker. A loose PNG needs its original hash-bearing display name. */
     String install(InputStream stream,String displayName) throws IOException {
+        return install(stream,displayName,null);
+    }
+
+    String install(InputStream stream,String displayName,IntConsumer decoded) throws IOException {
         File source=null,staged=null;
         try {
             try (InputStream in=stream) {
@@ -166,7 +189,7 @@ final class TexturePacks {
                     if (!NAME.matcher(name).matches())
                         throw new IOException("Keep the original vram-write-<32 hex digits>.png filename.");
                     pack.image(name,in,source.length(),-1);
-                } else if (signature==0x504b0304) pack.archive(source);
+                } else if (signature==0x504b0304) pack.archive(source,decoded);
                 else throw new IOException(INVALID);
             }
             if (pack.images==0) throw new IOException("No vram-write PNGs found for US Legaia.");
@@ -217,7 +240,7 @@ final class TexturePacks {
             if ((output+=dest.length())>512L*MIB) throw new IOException(TOO_LARGE);
         }
 
-        void archive(File source) throws IOException {
+        void archive(File source,IntConsumer decoded) throws IOException {
             int count=entryCount(source);
             try (ZipFile zip=new ZipFile(source)) {
                 if (zip.size()!=count) throw new IOException(INVALID);
@@ -233,6 +256,7 @@ final class TexturePacks {
                     try (DataInputStream in=new DataInputStream(zip.getInputStream(entry))) {
                         image(name,in,size,entry.getCrc());
                     }
+                    if (decoded!=null) decoded.accept(images);
                 }
             }
         }

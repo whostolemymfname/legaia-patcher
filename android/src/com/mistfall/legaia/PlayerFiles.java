@@ -21,6 +21,14 @@ final class PlayerFiles {
 
     PlayerFiles(Context context) {
         this(context.getApplicationContext(),new File(context.getFilesDir(),"player"));
+        useMaterials(app);
+    }
+    private static void useMaterials(final Context application) {
+        RimElm.setSource(new RimElm.Source() {
+            @Override public InputStream open() throws IOException {
+                return application.getAssets().open("rim-elm.luma");
+            }
+        });
     }
     PlayerFiles(Context context, File directory) {
         app=context;

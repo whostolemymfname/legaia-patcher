@@ -9,7 +9,7 @@ document.querySelectorAll('[data-icon]').forEach(el=>{
 });
 let s={...Mist.presets.Restored},mods=[],page='patches',format='cht',single='',hero='Vahn',seq='',stars=[],profiles=[],persist=true;
 const edition='@EDITION@',version='@VERSION@';
-const project='https://github.com/whostolemymfname/legaia-patcher';
+const project='https://github.com/whostolemymfname/mistfall-legaia-patcher';
 const stable=project+'/blob/@BRANCH@/';
 const raw=project+'/raw/refs/heads/@BRANCH@/dist/';
 const android=window.MistfallAndroid;
@@ -693,7 +693,7 @@ function drawLaunch(){
  $('importQuick').disabled=!!importing;
  $('homeUpdate').disabled=!!importing||launchPending;
  $('playProgress').hidden=!importing&&!launchPending;
- $('progressLabel').textContent=launchPending?'Starting SwanStation…':importing===6?'Building 2× pilot pack…':'Waiting for file…';
+ $('progressLabel').textContent=launchPending?'Starting SwanStation…':importing===6?packProgress+'…':'Waiting for file…';
  $('loadProgress').value=0;
 }
 function playerTransfer(kind){
@@ -890,12 +890,12 @@ function readGallery(){
  if(!integrated||typeof android.galleryInfo!=='function')return [];
  try{return JSON.parse(android.galleryInfo()).filter(p=>/^[0-9a-f]{32}$/.test(p.id)).slice(0,48)}catch{return []}
 }
-function hdReportPanel(total){
+function hdReportPanel(total,installed4x){
  if(typeof android.exportHdReport!=='function')return '';
  const help=reporting?'Preparing your ZIP…':total?`${total} original + 2× preview ${total===1?'pair':'pairs'} · ${live?'live matches and settings':'export during play for live matches'}`:
     'No saved previews. Save a scene first or export just the stats.';
  return `<div class="hdReport">
- <p class="quiet" id="hdReportNote" role="status">${help}</p>
+ <p class="quiet" id="hdReportNote" role="status">${help}${total&&installed4x?' · includes matching 4× previews':''}</p>
  <button class="outline" id="hdReportButton" data-action="exportHdReport" ${reporting||scenePending?'disabled':''}>
  ${icon('download')} ${reporting?'Saving ZIP…':'Export HD report'}</button></div>`;
 }
@@ -908,7 +908,7 @@ function exportHdReport(){
    requested:{preset:targets[quality][0],scale:selectedScale,aspect:aspects[aspect],
      filter:textureLabels[texture],output:screenNames[outputMode()],adaptive:adaptive&&selectedScale>=3,
      pgxp:['Auto','Off','On','Precise'][geometry],smoothMovies:movies,hd,originalPreview:baseView},
-   savedPages:pages.length,installedPages:gameInfo.textures||0,gallery:pages};
+   savedPages:pages.length,installedPages:gameInfo.textures||0,rimElm4x:android.rimElmCount?.()||0,gallery:pages};
  reporting=true;
  $('hdReportButton').disabled=true;
  $('hdReportButton').textContent='Saving ZIP…';
@@ -933,20 +933,85 @@ window.mistfallReportSaved=(status,pairs)=>{
    if(live&&capturing)$('captureNow').disabled=false;
  }else toast(message);
 };
+// Native code verifies the exact page + palette IDs again before every build.
+const rimGroups={1:'Ground',2:'Buildings',4:'Foliage',8:'Stone'};
+let rimMask=15,rimPages=[],rimIndex=0,rimDetail=true,rimSplit=50,packProgress='';
+const rimMatches=pages=>pages.filter(p=>[1,2,4,8].includes(p.group));
+function rimPanel(pages,installed){
+ if(typeof android.buildRimElm!=='function')return '';
+ const matches=rimMatches(pages),n=matches.length;
+ const selected=matches.filter(p=>p.group&rimMask).length;
+ const counts=Object.keys(rimGroups).map(Number).map(bit=>[bit,matches.filter(p=>p.group===bit).length]);
+ const hint=!n?(pages.length?'No matches in this gallery. Save a scene outside a house in Rim Elm.':
+   'Save a scene outside in Rim Elm to unlock the 4× pack.'):
+   live?'Preview your saved pages here. Save and quit to build a pack.':'Add grass, gravel, wood grain and stone detail to your saved pages.';
+ return `<section class="rimCard">
+ <div class="between flow"><strong>Rim Elm 4×</strong><span class="pill">${installed?installed+' installed':n?n+' matched':'Local pack'}</span></div>
+ <p class="quiet">${hint}</p>
+ ${n&&!live?`<div class="rimGroups">${counts.map(([bit,count])=>`<button class="ghost" data-rim-group="${bit}" aria-pressed="${!!(count&&rimMask&bit)}" ${count?'':'disabled'}>${rimGroups[bit]} <span>${count}</span></button>`).join('')}</div>`:''}
+ ${n?`<div class="inline flow rimButtons">
+ <button class="outline" data-action="compareRim">Compare</button>
+ ${live?'':`<button class="gold" data-action="buildRim" ${!selected?'disabled':''}>Build 4× · ${selected}</button>`}</div>`:''}
+ </section>`;
+}
+function buildRim(){
+ if(reporting)return toast('Finishing the HD report…');
+ if(live||launchPending||importing||!android.buildRimElm)return;
+ const matches=rimMatches(readGallery()).filter(p=>p.group&rimMask);
+ if(!matches.length)return;
+ if(gameInfo.textures&&!confirm('Replace your installed pack with Rim Elm 4×? Keep any imported pack file to switch back.'))return;
+ packProgress='Building Rim Elm 4×';
+ $('modal').close();example=false;importing=6;switchTab('party');
+ android.buildRimElm(matches.reduce((mask,p)=>mask|p.group,0));
+}
+// The two streams use different tickets so slow 4× work cannot overwrite a new page.
+function compareRim(){
+ rimPages=rimMatches(readGallery());
+ if(!rimPages.length||!android.previewRimElm)return;
+ showRim(0);
+}
+function showRim(i){
+ const p=rimPages[i];
+ if(!p)return;
+ rimIndex=i;
+ const ticket=previewTicket+=2;
+ const group=rimGroups[p.group];
+ const crop={1:[0,0],2:[64,0],4:[32,0],8:[48,128]}[p.group];
+ modal('Rim Elm 4×',`<div class="sessionPanel rimCompare">
+ <div class="rimFrame" id="rimFrame" style="--cut:${rimSplit}%;--cx:${-crop[0]*100/64}%;--cy:${-crop[1]*100/64}%" data-detail="${rimDetail}">
+ <div class="rimLayer"><img id="rimBefore" alt="Original page"></div>
+ <div class="rimLayer rimAfter"><img id="rimAfter" alt="Rim Elm 4× page"></div>
+ <div class="rimHandle" aria-hidden="true"></div><span>Original</span><span>4×</span>
+ <input type="range" aria-label="Original and 4× split" id="rimSlider" value="${rimSplit}" min="0" max="100"></div>
+ <div class="rimControls"><select id="rimSelect" aria-label="Texture and palette">${rimPages.map((q,k)=>`<option value="${k}" ${i===k?'selected':''}>${rimGroups[q.group]} ${rimPages.slice(0,k+1).filter(a=>a.group===q.group).length}</option>`).join('')}</select>
+ <div class="between"><button class="ghost" data-action="rimPrev" aria-label="Previous texture" ${i?'':'disabled'}>‹</button>
+ <span>${i+1}/${rimPages.length}</span><button class="ghost" data-action="rimNext" aria-label="Next texture" ${i+1<rimPages.length?'':'disabled'}>›</button></div>
+ <p class="quiet" id="rimStatus" role="status">Preparing ${group.toLowerCase()}…</p>
+ <button data-action="rimZoom" class="outline wide" id="rimZoom">${rimDetail?'Full page':'Detail'}</button>
+ <button class="gold wide" data-action="hdPanel">HD textures</button></div></div>`);
+ $('rimFrame').dataset.page=p.id;
+ $('rimSelect').onchange=()=>showRim(+$('rimSelect').value);
+ $('rimSlider').oninput=()=>{
+   rimSplit=+$('rimSlider').value;
+   $('rimFrame').style.setProperty('--cut',rimSplit+'%');
+ };
+ android.previewPage(p.id,false,ticket-1);
+ android.previewRimElm(p.id,ticket);
+}
 function scenePanel(){
  if(typeof android.galleryInfo!=='function')return '';
- const total=readGallery().length;
+ const pages=readGallery(),total=pages.length,installed4x=gameInfo.textures?android.rimElmCount?.()||0:0;
  const description=live?(capturing?'Save the current view to browse its palette pages.':total?'Showing the last saved scene.':'Enable capture in Visuals before Play.'):
-   armScene?'On for one launch. In Rim Elm, open Settings → HD textures → Save scene.':'Capture a scene from your game. Preview textures and build a local 2× pack.';
- return `<section class="sceneCard">
- <div class="between flow"><strong>Rim Elm pilot</strong><span class="pill">${total?total+' saved':'4 & 8 bit'}</span></div>
+   armScene?'On for one launch. In Rim Elm, open Settings → HD textures → Save scene.':total?'Open Gallery for manual 2× packs. Saving a new scene replaces this gallery.':'Enable capture, then use Settings → HD textures → Save scene during play.';
+ return `${rimPanel(pages,installed4x)}<section class="sceneCard">
+ <div class="between flow"><strong>Scene capture</strong><span class="pill">${total?total+' saved':'4 & 8 bit'}</span></div>
  <p class="quiet">${description}</p>
  <div class="inline flow switchRow">
  ${live?(capturing?`<button class="gold" data-action="saveScene" id="captureNow" ${scenePending||reporting?'disabled':''}>${scenePending?'Saving…':'Save scene'}</button>`:''):
  `<button class="${armScene?'outline':'gold'}" data-action="armScene" aria-pressed="${armScene}">${armScene?'Capture enabled':'Capture on next Play'}</button>`}
  ${total?'<button class="ghost" data-action="gallery">Gallery</button>':''}
  </div>
- <div role="status" id="sceneNotice"></div>${hdReportPanel(total)}</section>`;
+ <div role="status" id="sceneNotice"></div>${hdReportPanel(total,installed4x)}</section>`;
 }
 function saveScene(){
  if(!live||!capturing||scenePending||reporting)return;
@@ -960,7 +1025,10 @@ window.mistfallScene=error=>{
  scenePending=false;
  const visible=$('modal').open&&$('modaltitle').textContent==='HD textures';
  if(!error){
-   if(visible)openGallery();
+   if(visible){
+     if(android.buildRimElm&&rimMatches(readGallery()).length)hdPanel();
+     else openGallery();
+   }
    else toast('Scene saved. Open HD textures → Gallery.');
  }else if(visible){
    hdPanel();
@@ -975,7 +1043,21 @@ function openGallery(){
  showGrid(0);
 }
 window.mistfallPreview=(ticket,id,png)=>{
- if(ticket!==previewTicket||!$('modal').open)return;
+ if(!$('modal').open)return;
+ if($('modaltitle').textContent==='Rim Elm 4×'){
+   if((ticket!==previewTicket&&ticket!==previewTicket-1)||$('rimFrame').dataset.page!==id)return;
+   const status=$('rimStatus'),img=$(ticket===previewTicket?'rimAfter':'rimBefore');
+   const fail=()=>{status.textContent='Preview unavailable. Reopen the gallery and try again.'};
+   if(!png)return fail();
+   img.onerror=fail;
+   const before=$('rimBefore'),after=$('rimAfter');
+   img.onload=()=>{
+     if(before.naturalWidth&&after.naturalWidth)status.textContent='Drag to compare';
+   };
+   img.src='data:image/png;base64,'+png;
+   return;
+ }
+ if(ticket!==previewTicket)return;
  const slot=$('tex-'+id);
  if(!slot)return;
  if(!png){slot.alt='Unavailable';return}
@@ -1037,10 +1119,17 @@ function buildPilot(){
  if(reporting)return toast('Finishing the HD report…');
  if(live||launchPending||importing||!marked.size||marked.size>16)return;
  if(gameInfo.textures&&!confirm('Replace your installed pack with the selected pages? Keep the original pack file to switch back.'))return;
+ packProgress='Building 2× pilot pack';
  $('modal').close();example=false;importing=6;switchTab('party');
  android.buildPilot([...marked].join(','));
 }
 Object.assign(actions,{
+ buildRim,compareRim,rimPrev:()=>showRim(rimIndex-1),rimNext:()=>showRim(rimIndex+1),
+ rimZoom:()=>{
+   rimDetail=!rimDetail;
+   $('rimFrame').dataset.detail=String(rimDetail);
+   $('rimZoom').textContent=rimDetail?'Full page':'Detail';
+ },
  armScene:()=>{armScene=!armScene;drawLaunch();hdPanel()},saveScene,exportHdReport,gallery:openGallery,
  gridPrev:()=>showGrid(galleryStart-6),gridNext:()=>showGrid(galleryStart+6),
  prevPage:()=>showPage(currentPage-1),nextPage:()=>showPage(currentPage+1),
@@ -1106,7 +1195,7 @@ function hdPanel(){
  `<p class="quiet">Use a SwanStation VRAM replacement ZIP or a single PNG named with its texture ID. Each import replaces the pack.</p>
  <button class="outline" data-action="chooseTextures">${icon('upload')} ${count?'Replace':'Import'} pack</button>`}
  ${enabled?'':'<p class="quiet">Scanning works in software mode. Use a GPU preset to display replacements.</p>'}</section>`;
- modal('HD textures',`<div class="sessionPanel packSheet">${scenePanel()}${live&&!count?scan+pack:pack+scan}
+ modal('HD textures',`<div class="sessionPanel packSheet">${live&&count?pack:''}${scenePanel()}${live?(count?scan:scan+pack):pack+scan}
  <button class="ghost wide" data-action="${live?'liveSettings':'close'}">${live?'Back to settings':'Done'}</button></div>`);
  if(live){$('scanStatus').dataset.phase='';refreshScan()}
 }
@@ -1248,7 +1337,7 @@ function control(action){
 }
 window.mistfallDialog=()=>{if(!$('modal').open)return false;$('modal').close();return true};
 window.mistfallProgress=percent=>{
- $('progressLabel').textContent=(importing===4?'Exporting':'Copying')+' · '+percent+'%';
+ $('progressLabel').textContent=(importing===6?packProgress:importing===4?'Exporting':'Copying')+' · '+percent+'%';
  $('loadProgress').value=percent;
 };
 window.mistfallHome=(message,newPack=false)=>{
@@ -1523,6 +1612,7 @@ document.addEventListener('click',e=>{
    if(d.load){loadProfile(profiles[+d.load].raw,false);return}
    if(d.delete){if(confirm('Delete this saved profile?')){profiles.splice(+d.delete,1);store();renderProfiles()}return}
    if(d.format){format=d.format;document.querySelectorAll('[data-format]').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.format===format)));preview();return}
+   if(integrated&&d.rimGroup){rimMask^=+d.rimGroup;hdPanel();return}
    if(integrated&&d.galleryPage!==undefined){showPage(+d.galleryPage);return}
    if(integrated&&['0','1'].includes(d.padGroup)){padGroup=+d.padGroup;padSettings();return}
    if(integrated&&d.physical!==undefined){chooseAction(+d.physical);return}

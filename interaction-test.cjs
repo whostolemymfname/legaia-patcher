@@ -24,7 +24,7 @@ function el(name){
  };return out;
 }
 for(const match of html.split('<script>')[0].matchAll(/\bid="([^"]+)"/g))all[match[1]]=el(match[1]);
-for(const id of ['out','scope','modalmsg','exportLabel','gameName','activeVideo','videoNote','matchStatus','scanStatus','scanDetails','scanToggle','scanExport','updateMessage','updateMeter','getUpdate','captureNow','sceneNotice','hdReportButton','hdReportNote','pageTag','pickPage','galleryReturn'])all[id]=el(id);
+for(const id of ['out','scope','modalmsg','exportLabel','gameName','activeVideo','videoNote','matchStatus','scanStatus','scanDetails','scanToggle','scanExport','updateMessage','updateMeter','getUpdate','captureNow','sceneNotice','hdReportButton','hdReportNote','pageTag','pickPage','galleryReturn','rimSelect','rimSlider','rimBefore','rimAfter','rimStatus','rimFrame','rimZoom'])all[id]=el(id);
 const get=id=>{assert.ok(all[id],'Missing element '+id);return all[id]};
 const tabs=['patches','mods','profiles','arts','party','visuals'].map(tab=>Object.assign(el(tab),{dataset:{tab}}));
 const body=el('body');
@@ -147,7 +147,7 @@ events.keydown({key:'Escape'});assert(!body.classList.contains('focus'));
 click({tab:'patches'});action('guide');assert.match(get('modalbody').innerHTML,/SCUS-94254/);
 action('close');action('updates');
 if(native){
- const href='https://github.com/whostolemymfname/legaia-patcher/raw/refs/heads/thor-native/dist/Mistfall.apk';
+ const href='https://github.com/whostolemymfname/mistfall-legaia-patcher/raw/refs/heads/thor-native/dist/Mistfall.apk';
  assert(get('modalbody').innerHTML.includes(href));
  events.click({isTrusted:true,target:{closest:q=>q==='a[href]'?{href}:null},preventDefault:dummy});
  assert.equal(platform.href,href);
@@ -209,9 +209,10 @@ if(native){
  action('forgetCard');assert.equal(calls.at(-1),'clear');platform.window.mistfallCard('cleared');
  const info={ready:false,bios:false,card:false,name:'Legaia.chd'},boots=[],controls=[],preferences=[];
  const videoPrefs=[],maps=[],ra={status:'off'},accounts=[];
- const reports=[],requests=[],screens=[],previewed=[],installs=[],dimming=[];
+ const reports=[],requests=[],screens=[],previewed=[],installs=[],dimming=[],builds=[];
  const update={state:'idle',message:'Ready'};
  Object.assign(bridge,{companionDim:v=>dimming.push(v),updateInfo:()=>JSON.stringify(update),updateAction:value=>requests.push(value),
+   rimElmCount:()=>builds.length,buildRimElm:mask=>builds.push(mask),previewRimElm:(...a)=>previewed.push(a),
    galleryInfo:()=>JSON.stringify(screens),exportHdReport:meta=>reports.push(JSON.parse(meta)),previewPage:(...a)=>previewed.push(a),buildPilot:id=>installs.push(id)});
  Object.assign(bridge,{controllerMap:csv=>maps.push(csv),activityReady:()=>!!info.activityReady,exportActivity:()=>calls.push('activity'),scanReady:()=>!!info.scanReady,exportScan:()=>calls.push("csv"),videoOptions:(...a)=>videoPrefs.push(a),achievementInfo:()=>JSON.stringify(ra),
    achievementAccount:action=>accounts.push(action),playerInfo:()=>JSON.stringify(info),fileForGame:n=>calls.push(n),
@@ -451,6 +452,19 @@ if(native){
  assert.match(get('modalbody').innerHTML,/export during play/);
  platform.window.mistfallReportSaved('saved',2);action('gallery');action('buildPilot');
  assert.deepEqual(installs,[id]);platform.window.mistfallHome('Installed',true);
+ action('buildRim');assert.equal(builds.length,0);
+ screens[0].group=1;screens[1].group=4;
+ action('hdPanel');assert.match(get('modalbody').innerHTML,/Build 4× · 2/);
+ action('compareRim');const [pageId,ticket]=previewed.at(-1);assert.equal(pageId,id);
+ platform.window.mistfallPreview(ticket-1,id,'A');platform.window.mistfallPreview(ticket,id,'B');
+ assert.equal(get('rimBefore').src,'data:image/png;base64,A');assert.equal(get('rimAfter').src,'data:image/png;base64,B');
+ action('rimNext');platform.window.mistfallPreview(ticket,id,'late');assert.equal(get('rimAfter').src,'data:image/png;base64,B');
+ action('rimZoom');assert.equal(get('rimZoom').textContent,'Detail');
+ action('hdPanel');click({rimGroup:'4'});assert.match(get('modalbody').innerHTML,/Build 4× · 1/);
+ click({rimGroup:'1'});action('buildRim');assert.equal(builds.length,0);
+ click({rimGroup:'1'});action('buildRim');action('buildRim');assert.deepEqual(builds,[1]);
+ platform.window.mistfallProgress(45);assert.match(get('progressLabel').textContent,/Building Rim Elm 4× · 45%/);
+ platform.window.mistfallHome('Installed',true);assert.match(get('modalbody').innerHTML,/1 installed/);
  assert.equal(videoPrefs.at(-1)[8],true);action('close');action('playNow');
  assert.deepEqual(boots.at(-1).slice(-2),[false,false]);
 }

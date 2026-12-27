@@ -14,6 +14,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 APP = ROOT / 'dist/Mistfall.apk'
 EDITOR = HERE / 'build/ui/Mistfall.html'
+MATERIALS = HERE / 'materials/rim-elm.luma'
 MANIFEST = HERE / 'AndroidManifest.xml'
 LAUNCHER = HERE / 'res/drawable-nodpi/mistfall_play.webp'
 ANDROID = '{http://schemas.android.com/apk/res/android}'
@@ -71,6 +72,8 @@ def verify(path, tool, official=True):
         for name in (b'OpenBIOS', b'SwanStation', b'GNU GENERAL PUBLIC LICENSE', b'libretro API', b'rcheevos'):
             check(name in notices, 'Incomplete third-party notices')
         check(package.testzip() is None, 'APK archive error')
+        check(MATERIALS.stat().st_size == 1024*1024 and
+              package.read('assets/rim-elm.luma') == MATERIALS.read_bytes(), 'Incorrect Rim Elm detail atlas')
         editor = package.read('assets/Mistfall.html')
         check(editor == EDITOR.read_bytes(), 'Editor mismatch')
         check(version.encode('utf-8') in editor, 'Stale Thor interface. Rebuild with python3 build.py.')
@@ -78,7 +81,7 @@ def verify(path, tool, official=True):
         check(package.getinfo('resources.arsc').compress_type == ZIP_STORED, 'Compressed resources')
         check(len(package.namelist()) == len(set(package.namelist())), 'Duplicate files')
         check(all(n in NATIVE or n in ('assets/ThirdParty.txt', 'AndroidManifest.xml', 'classes.dex', 'resources.arsc',
-                        'assets/Mistfall.html', icon, adaptive)
+                        'assets/Mistfall.html', 'assets/rim-elm.luma', icon, adaptive)
                   or n == icon.replace(LAUNCHER.name,WORDMARK.name) or n.startswith('META-INF/') for n in package.namelist()), 'Unexpected file in APK')
     run(*tool('zipalign'), '-c', '4', path)
     report = run(*tool('apksigner'), 'verify', '--verbose', '--print-certs', path, capture=True)
@@ -133,15 +136,16 @@ def main():
         assets.mkdir()
         classes.mkdir()
         build_native(ndk, HERE/'build/swan', stage)
+        (assets/MATERIALS.name).write_bytes(MATERIALS.read_bytes())
         (assets/EDITOR.name).write_bytes(EDITOR.read_bytes())
         run('javac', '-parameters', '-source', '8', '-target', '8', '-encoding', 'UTF-8',
             '-bootclasspath', jar, '-d', classes, *sorted((HERE/'src').rglob('*.java')))
         run('javac', '-parameters', '-source', '8', '-target', '8', '-encoding', 'UTF-8', '-bootclasspath', jar,
             '-classpath', classes, '-d', tests, *sorted((HERE/'tests').glob('*.java')))
         for probe in ('LiveLinkProbe', 'ManagedProfileTest', 'PlayerPadTest', 'StorageTest', 'PlaybackTest', 'TexturePackTest',
-                      'TextureGalleryTest', 'TextureReportTest', 'PlayUpdateTest', 'BatteryStatusTest',
+                      'TextureGalleryTest', 'RimElmTest', 'TextureReportTest', 'PlayUpdateTest', 'BatteryStatusTest',
                       'FrameTimingTest', 'CompanionDimTest', 'AdaptiveScaleTest'):
-            run('java', '-cp', os.pathsep.join(map(str, (tests, classes, jar))), 'com.mistfall.legaia.'+probe)
+            run('java', '-cp', os.pathsep.join(map(str, (tests, classes, jar, HERE))), 'com.mistfall.legaia.'+probe)
         run(*tool('d8'), '--min-api', '26', '--lib', jar, '--output', stage,
             *sorted(classes.rglob('*.class')))
         raw, aligned, signed = stage/'raw.apk', stage/'aligned.apk', stage/'signed.apk'

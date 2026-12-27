@@ -7,6 +7,7 @@ import android.view.View;
 import org.json.JSONException;
 import org.json.JSONObject;
 import java.util.function.BiConsumer;
+import java.util.function.IntConsumer;
 import android.content.BroadcastReceiver;
 import android.content.ClipData;
 import android.content.ClipboardManager;
@@ -131,6 +132,23 @@ public final class MainActivity extends Activity {
         editor.evaluateJavascript("window.mistfallAchievements?.()",null);
     }
 
+    // Keep each WebView script small. Submit one preview's parts in order in a single UI task,
+    // then discard the temporary list before calling the same handler as the smaller previews.
+    static String[] previewScripts(int ticket,String id,String png,boolean rim) {
+        final int part=192*1024;
+        String callback="window.mistfallPreview("+ticket+",'"+id+"',";
+        if (!rim || png.length()<=part) return new String[]{callback+"'"+png+"')"};
+        String[] scripts=new String[(png.length()+part-1)/part];
+        for (int i=0;i<scripts.length;i++) {
+            String data="'"+png.substring(i*part,Math.min(png.length(),(i+1)*part))+"'";
+            if (i==0) scripts[i]="void(window.__mistfallParts=["+data+"])";
+            else if (i+1<scripts.length) scripts[i]="void window.__mistfallParts.push("+data+")";
+            else scripts[i]="(function(parts){delete window.__mistfallParts;parts.push("+data+");"+
+                    callback+"parts.join(''))})(window.__mistfallParts)";
+        }
+        return scripts;
+    }
+
     public final class Documents {
         @JavascriptInterface public String updateInfo() { return updater.info(); }
         @JavascriptInterface public void updateAction(final String action) {
@@ -160,24 +178,44 @@ public final class MainActivity extends Activity {
                     ",\"textures\":"+files.textureCount()+"}";
         }
         @JavascriptInterface public String galleryInfo() { return files.gallery.info(); }
+        @JavascriptInterface public int rimElmCount() { return files.gallery.rimElmCount(); }
+
         // Compress previews on the file worker, never on the emulator or UI thread.
         @JavascriptInterface public void previewPage(final String id,final boolean enhanced,final int ticket) {
+            queuePreview(id,enhanced,false,ticket);
+        }
+        private volatile int latestRimTicket;
+        @JavascriptInterface public void previewRimElm(final String id,final int ticket) {
+            latestRimTicket=ticket;
+            queuePreview(id,false,true,ticket);
+        }
+        private void queuePreview(final String id,final boolean enhanced,final boolean rim,final int ticket) {
             if (id==null || !id.matches("[0-9a-f]{32}")) return;
             CARD_WORKER.execute(new Runnable() {
                 @Override public void run() {
-                    String image;
-                    try { image=files.gallery.preview(id,enhanced); }
-                    catch (IOException | RuntimeException | OutOfMemoryError e) { image=""; }
-                    final String png=image;
+                    if (rim && ticket!=latestRimTicket) return;
+                    String[] scripts;
+                    try {
+                        String png=rim?files.gallery.previewRimElm(id):files.gallery.preview(id,enhanced);
+                        scripts=previewScripts(ticket,id,png,rim);
+                    } catch (IOException | RuntimeException | OutOfMemoryError e) { scripts=previewScripts(ticket,id,"",rim); }
+                    final String[] result=scripts;
                     runOnUiThread(new Runnable() {
                         @Override public void run() {
-                            if (editor!=null) editor.evaluateJavascript("window.mistfallPreview("+ticket+",'"+id+"','"+png+"')",null);
+                            if (editor==null || (rim && ticket!=latestRimTicket)) return;
+                            for (String script:result) editor.evaluateJavascript(script,null);
                         }
                     });
                 }
             });
         }
         @JavascriptInterface public void buildPilot(final String ids) {
+            buildPack(ids,null);
+        }
+        @JavascriptInterface public void buildRimElm(final int mask) {
+            buildPack(null,mask);
+        }
+        private void buildPack(final String ids,final Integer mask) {
             runOnUiThread(new Runnable() {
                 @Override public void run() {
                     if (editor==null || importing || reporting || screen.running()) return;
@@ -185,15 +223,25 @@ public final class MainActivity extends Activity {
                     importing=true;
                     CARD_WORKER.execute(new Runnable() {
                         @Override public void run() {
-                            String error="";
-                            try { files.gallery.install(ids); }
-                            catch (IOException e) { error=e.getMessage()==null?"Could not build the pack.":e.getMessage(); }
-                            catch (RuntimeException | OutOfMemoryError e) { error="Could not build the pack. Try fewer pages."; }
-                            final String result=error;
+                            String error=null,success="2× pilot installed. Return to Rim Elm on a GPU preset.";
+                            try {
+                                if (mask==null) files.gallery.install(ids);
+                                else {
+                                    int count=files.gallery.installRimElm(mask,new IntConsumer() {
+                                        @Override public void accept(int percent) { transferProgress(percent); }
+                                    });
+                                    success="Rim Elm 4× installed · "+count+(count==1?" page.":" pages.")+
+                                            " Return to Rim Elm on a GPU preset.";
+                                }
+                            } catch (IOException e) {
+                                error=e.getMessage();
+                                if (error==null || error.isEmpty()) error="Could not build the pack.";
+                            } catch (RuntimeException | OutOfMemoryError e) { error="Could not build the pack. Try fewer pages."; }
+                            final boolean ok=error==null;
+                            final String result=ok?success:error;
                             runOnUiThread(new Runnable() {
                                 @Override public void run() {
-                                    boolean ok=result.isEmpty();
-                                    transferDone(ok?"2× pilot installed. Return to Rim Elm on a GPU preset.":result,ok);
+                                    transferDone(result,ok);
                                 }
                             });
                         }
@@ -410,13 +458,7 @@ public final class MainActivity extends Activity {
                     boolean installed=false;
                     try {
                         status=files.transfer(kind,url,new PlayerFiles.Progress() {
-                            @Override public void update(final int percent) {
-                                runOnUiThread(new Runnable() {
-                                    @Override public void run() {
-                                        if (editor!=null) editor.evaluateJavascript("window.mistfallProgress("+percent+")",null);
-                                    }
-                                });
-                            }
+                            @Override public void update(int percent) { transferProgress(percent); }
                         });
                         installed=kind==PlayerFiles.PACK;
                     } catch (IOException ex) { status=ex.getMessage(); }
@@ -459,6 +501,14 @@ public final class MainActivity extends Activity {
                 }
             }, "Mistfall export").start();
         }
+    }
+
+    private void transferProgress(final int percent) {
+        runOnUiThread(new Runnable() {
+            @Override public void run() {
+                if (editor!=null) editor.evaluateJavascript("window.mistfallProgress("+percent+")",null);
+            }
+        });
     }
 
     void transferDone(String message) { transferDone(message,false); }

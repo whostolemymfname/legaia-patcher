@@ -1,5 +1,12 @@
 # Mistfall releases
 
+## 0.5.0-alpha.10 · Rim Elm 4×
+
+- [Install Mistfall.apk](https://github.com/whostolemymfname/mistfall-legaia-patcher/raw/refs/heads/thor-native/dist/Mistfall.apk) over the previous player. The updater, downloads and help links now point at `mistfall-legaia-patcher`. Older installations may need this direct download once.
+- [Build a local 4× pack](PLAY.md#rim-elm-4x) from a saved Rim Elm gallery. Choose ground, buildings, foliage or stone. Compare 256 × 256 originals with 1024 × 1024 pages using the draggable divider. The existing 2× builder is still available.
+- During play, the HD switch and match count appear first when a pack is installed. Reports add matching regenerated 4× previews to the same ZIP.
+- The on-demand GPU cache now fits 24 full 4× pages. See the [Thor test checklist](TESTING.md#alpha-10-quick-check) for the hardware checks still needed.
+
 ## 0.5.0-alpha.9 · Smart scaling
 
 - Switch between Crisp and Smart at the same resolution. Smart scales the two axes independently and offers optional mild sharpening. Your existing screen filter carries over.
@@ -92,14 +99,14 @@
 ## 0.4.0-preview.1 · Thor companion
 
 - Separate preview APK with a sample battle, swiping between Party, Arts and Visuals, and AP-aware Arts costs.
-- Experimental local RetroArch link for field HP, MP, AP, gold and playtime, plus battle-specific party and enemy gauges. [Setup and device test](https://github.com/whostolemymfname/legaia-patcher/blob/companion-preview/COMPANION.md).
+- Experimental local RetroArch link for field HP, MP, AP, gold and playtime, plus battle-specific party and enemy gauges. [Setup and device test](https://github.com/whostolemymfname/mistfall-legaia-patcher/blob/companion-preview/COMPANION.md).
 - SwanStation 2×, 3× and 5× per-game graphics presets. Test performance on the handheld.
 - Optional read-only US memory-card view. The Android preview can remember one card and check for saves while visible.
 - Update links point to preview downloads. Stable v0.3 remains separate.
 
 ## 0.3.0 · Link DuckStation Beta
 
-- [Update the Thor app](https://github.com/whostolemymfname/legaia-patcher/blob/main/dist/Mistfall.apk?raw=true) over v0.2.0. Back up DuckStation and [link the same Cheats folder](https://github.com/whostolemymfname/legaia-patcher/blob/main/README.md#link-duckstation-beta-on-the-thor) in both apps.
+- [Update the Thor app](https://github.com/whostolemymfname/mistfall-legaia-patcher/blob/main/dist/Mistfall.apk?raw=true) over v0.2.0. Back up DuckStation and [link the same Cheats folder](https://github.com/whostolemymfname/mistfall-legaia-patcher/blob/main/README.md#link-duckstation-beta-on-the-thor) in both apps.
 - **Apply & launch** writes the selected codes as one **Mistfall → Active profile** entry, verifies the file and opens DuckStation. Enable that entry on first use. **Apply only** leaves the emulator where it is.
 - **Turn off Mistfall** clears the linked codes. **Unlink** releases folder access and leaves the file alone.
 - The app checks for file ownership and external edits, blocks conflicting code sets, and attempts to restore the previous contents if writing fails.
@@ -108,7 +115,7 @@
 
 ## 0.2.0 · Android for the AYN Thor
 
-- [Install Mistfall.apk](https://github.com/whostolemymfname/legaia-patcher/blob/main/dist/Mistfall.apk?raw=true) and open it from the launcher, including offline. Tap Lower screen to use the Arts guide.
+- [Install Mistfall.apk](https://github.com/whostolemymfname/mistfall-legaia-patcher/blob/main/dist/Mistfall.apk?raw=true) and open it from the launcher, including offline. Tap Lower screen to use the Arts guide.
 - Save a standard .cht directly with Android's file picker. Review individual entries or copy text codes when needed. Advanced options keep the review step.
 - Active choices now persist in the app. Back closes a dialog, exits Focus or returns to Patches before closing the app.
 - Move browser settings into the app with Updates → Back up and Restore. Get future APKs from Updates. Both standalone browser versions remain available.
@@ -116,8 +123,8 @@
 
 ## 0.1.0 · First preview
 
-- [Thor edition](https://github.com/whostolemymfname/legaia-patcher/blob/main/dist/Mistfall-Thor.html?raw=true) with a lower-screen shortcut, direction filtering and 60 Arts.
-- [Solo edition](https://github.com/whostolemymfname/legaia-patcher/blob/main/dist/Mistfall-Solo.html?raw=true) with a compact editor, starred Arts filter and quick return.
+- [Thor edition](https://github.com/whostolemymfname/mistfall-legaia-patcher/blob/main/dist/Mistfall-Thor.html?raw=true) with a lower-screen shortcut, direction filtering and 60 Arts.
+- [Solo edition](https://github.com/whostolemymfname/mistfall-legaia-patcher/blob/main/dist/Mistfall-Solo.html?raw=true) with a compact editor, starred Arts filter and quick return.
 - DuckStation exports in native .cht and # text formats for SCUS-94254. Original CHDs stay untouched.
 - Four presets, eight configurable options, per-entry export, named profiles and simple custom mods with overlapping-write checks.
 - Manual updates from the private repository. Backup and restore works across editions.

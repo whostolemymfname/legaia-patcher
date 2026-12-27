@@ -1,10 +1,10 @@
 # Mistfall · AYN Thor
 
-[Download Mistfall.apk](https://github.com/whostolemymfname/legaia-patcher/raw/refs/heads/thor-native/dist/Mistfall.apk) · [Changes](CHANGELOG.md) · [Device checks](TESTING.md)
+[Download Mistfall.apk](https://github.com/whostolemymfname/mistfall-legaia-patcher/raw/refs/heads/thor-native/dist/Mistfall.apk) · [Changes](CHANGELOG.md) · [Device checks](TESTING.md)
 
-This is **0.5.0-alpha.9** for ARM64 Android. The integrated player updates in place. Mistfall includes SwanStation, the PS1 emulator, and OpenBIOS. Supply your own US Legend of Legaia disc image. No separate emulator, network commands, folder link or cheat import is needed.
+This is **0.5.0-alpha.10** for ARM64 Android. The integrated player updates in place. Mistfall includes SwanStation, the PS1 emulator, and OpenBIOS. Supply your own US Legend of Legaia disc image. No separate emulator, network commands, folder link or cheat import is needed.
 
-**Updating from Alpha 8.x** — Back up your card, quit the game, then tap **Update → Download update → Install update**. Approve the Android update. Keep the installed app and its data. The new icon has gold lettering on the globe. If you still have the original DuckStation helper named Mistfall, use the icon that opens the **Play** button and shows **v0.5.0-alpha.9**.
+**Updating from Alpha 9 or earlier** — Back up your card and quit the game. Your updater uses the previous repository name. Install the APK linked above over the built-in player so Android keeps your saves and gallery. Confirm **v0.5.0-alpha.10** on Play. Future checks use **Update → Download update → Install update** at the new repository.
 
 ## First launch
 
@@ -83,9 +83,22 @@ On the Thor, try **Visuals → 5× Clarity** with **Sharp** textures, **Smart** 
 
 ## HD textures
 
+### Rim Elm 4x
+
+**Already have an outdoor Rim Elm gallery?** Open **Visuals → HD textures** at home. If you have matches, use your existing capture. If you have none, follow steps 1 and 2 of [scene capture](#rim-elm-pilot), save your progress and quit to the main screen.
+
+1. Under **Rim Elm 4×**, tap **Compare**. Drag the divider to reveal more of the original on the left or the 4× rendering on the right. Use the arrows or the list for another palette. **Full page** shows the whole sheet. **Detail** zooms back in. You can preview before installing.
+2. Return to **HD textures**. Choose **Ground** (3 known pages), **Buildings** (9), **Foliage** (5) and **Stone** (7) in any combination. All available groups start selected. A page can contain multiple objects. Only exact page and palette matches from the saved gallery qualify.
+3. At home, tap **Build 4×** and confirm. Keep the app open until the installed count appears. Each build replaces your active pack, so keep the source file of any custom pack. Your gallery, disc and memory card stay intact. A failed build keeps the old pack.
+4. Try **5× Clarity**, **Fixed**, **Sharp** and **Smart**. During play open **Settings → HD textures**. Use **Off / On** while looking at the same path, then walk a few steps so the game draws it again. Leave the other settings alone. The **Original 1×** button changes the resolution and filters too.
+
+Mistfall blends new material detail into the original colors at 1024 × 1024 and retains the transparency mask. Rising indexed matches during play mean the game has requested replacement pages. A page can match outside Rim Elm if it is reused there. Texture dimensions and GPU resolution are independent.
+
+A full set can use about 96 MiB of decoded images plus up to 96 MiB of GPU copies. If entering town stutters, try a **Ground**-only build. Turn HD off during play to restore original textures.
+
 ### Rim Elm pilot
 
-This experiment builds a 2× pack locally from the palette pages your copy of Legaia uses. Scale2x smooths pixel edges. It cannot recreate missing detail. Mistfall includes no extracted Legaia artwork or hand-painted town pack.
+Steps 1 and 2 capture a gallery for either pack. For [Rim Elm 4×](#rim-elm-4x), return to that section after capturing. Steps 3–5 build the older manual 2× pack with Scale2x edge smoothing.
 
 1. Choose **Visuals → 3× Balanced** or **5× Clarity**. Under **HD textures**, tap **Capture on next Play**. This one-launch option is separate from CSV scanning.
 2. Return to Play, load a save, and walk to a house in Rim Elm. Stay outside with a roof and grass in view. On the companion, open **Settings → HD textures → Save scene**. On a single screen, swipe across the game to reach Settings. The game can be paused.
@@ -103,13 +116,13 @@ A page match depends on the page contents and its palette. A changing palette, a
 2. While the game is open, tap **Settings → HD textures → Export HD report**. On a single display, swipe to the companion first. The game can be paused.
 3. Pick **Downloads** and tap **Save**. Wait for **ZIP saved** and the number of preview pairs. Share just `Mistfall-HD-report.zip` privately if you want help. Mistfall never sends the report automatically.
 
-Every saved page has a matching filename in `original/` (256 × 256) and `enhanced/` (512 × 512). The enhanced version is the same Scale2x preview you can inspect in Gallery. These images show the decoded page and the pilot’s smoothing. An imported pack may contain different artwork. The report includes its IDs only.
+Every saved page has a matching filename in `original/` (256 × 256) and `enhanced/` (512 × 512). The enhanced version is the same Scale2x preview you can inspect in Gallery. These images show the decoded page and the pilot’s smoothing. The `rim-elm-4x/` folder adds regenerated 1024 × 1024 previews for known saved pages with an installed 4× match. The ZIP can reach around 61 MiB with all 24 pages. Imported artwork stays private even if its ID and size match. A regenerated image can differ from your custom file.
 
 To measure a filter, walk for at least five seconds at normal speed after switching. The ZIP records up to 300 recent frame intervals, the median, the 95th percentile and how many intervals exceeded 1.5 times the target. Pause and fast-forward gaps are excluded. These measurements describe emulation timing. They do not measure GPU utilization.
 
 The ZIP also includes selections, categories, installed IDs, measured resolution, graphics settings and recent counters. It distinguishes replacement matches from GPU batches that used them. A batch can be hidden or offscreen. The report leaves out screenshots, CHD, BIOS, memory card, account information and file paths.
 
-**Visuals → HD textures** also exports the gallery from home. Live counters are available only during play. If you see a stats-only warning, cancel and use **Capture on next Play → Save scene** to get previews. The ZIP is meant for review. Use **Build 2× pack** to install textures.
+**Visuals → HD textures** also exports the gallery from home. Live counters are available only during play. If you see a stats-only warning, cancel and use **Capture on next Play → Save scene** to get previews. The ZIP is meant for review. Use **Build 4×** or **Build 2× pack** to install textures.
 
 ### Scan Rim Elm
 

@@ -42,7 +42,7 @@ Smart uses a single GLES 3 pass. The shader integrates pixel coverage independen
 
 [The indexed tracker](native/mistfall_indexed.inc) runs when a pack is present or scene capture is armed. A private upload mirror records PS1 words, known coverage and palette rows. It conservatively invalidates unsupported writes. A domain-separated page ID includes packed data, coverage, bit depth and palette. A 256 × 256 page may contain multiple objects. Recent palette draws are eligible for capture for 90 emulated frames. Only a user request persists up to 48 decoded pages to the [gallery](src/com/mistfall/legaia/TextureGallery.java). It creates 512 × 512 Scale2x PNGs for up to 16 selected IDs.
 
-[GL hooks](native/patch_indexed_gl.py) switch batches when the indexed replacement changes. [GPU copies](native/gl_indexed.inc) have a 32 MiB cache. The shader samples the full-color page with fractional UVs and preserves original PS1 transparency and mask behavior. Transparent PNG pixels retain the original sample. Use the filename copied from a gallery preview for a custom square PNG up to 2048 × 2048. CSV filenames still describe raw uploads. Render-to-texture effects, partially changing pages and wrapped or masked writes may have missing or unstable matches. This is a pilot for testing on the device.
+[GL hooks](native/patch_indexed_gl.py) switch batches when the indexed replacement changes. [GPU copies](native/gl_indexed.inc) have a 96 MiB on-demand cache. At 1024 × 1024, this allows all 24 known Rim Elm pages to stay resident. The decoder can separately retain 96 MiB of pixel data. The shader samples the full-color page with fractional UVs and preserves original PS1 transparency and mask behavior. Transparent PNG pixels retain the original sample. Use the filename copied from a gallery preview for a custom square PNG up to 2048 × 2048. CSV filenames still describe raw uploads. Render-to-texture effects, partially changing pages and wrapped or masked writes may have missing or unstable matches. This is a pilot for testing on the device.
 
 The pinned rcheevos build skips an outstanding mastery notification if the game has already unloaded. The offline test ends a session immediately after its final unlock response.
 
@@ -52,6 +52,10 @@ Do not add game images, user cards, commercial firmware, passwords or signing ke
 
 The checked-in alpha used the native build helper, Android API 34, JDK 21 targeting Java 8, D8, aapt, zipalign and apksigner. The build enables parameter names to avoid a D8 8.2.2 failure reading unnamed parameters from JDK 21. Signature, metadata, embedded UI, DEX, ARM64 library identities and file integrity were checked on the actual APK. See the [test record](../TESTING.md).
 
+### Rim Elm detail materials
+
+[RimElmPages](src/com/mistfall/legaia/RimElmPages.java) recognizes only 24 exact 4-bit page and palette IDs. [RimElm](src/com/mistfall/legaia/RimElm.java) uses an original generated art atlas stored as 1024 × 1024 unsigned 8-bit row-major Rec. 709 luma in `materials/rim-elm.luma`. Its 512-pixel quadrants are grass and gravel above oak and stone. The worker removes broad lighting, smooths local palette noise, interpolates edges and adds material detail while retaining the source alpha mask. It processes one page at a time. Previews and local installs use the same renderer. The APK includes the material samples and exact IDs. The gallery supplies the original pixels on the device.
+
 ### HD report
 
 `session.video.smart` and `session.video.sharpen` describe the last frame presented. `session.timing` summarizes up to 300 normal-speed frame intervals in microseconds. Worker time includes audio and swap waits and excludes the pacing sleep. Slow intervals exceed 1.5 times the target. Pauses and fast-forward interrupt sampling. A graphics change resets the window.
@@ -60,4 +64,4 @@ The checked-in alpha used the native build helper, Android API 34, JDK 21 target
 
 `matches.json` tracks decoded indexed replacements by ID for the current launch, up to the 2,048-image pack limit. `matches` counts PS1 draw commands. `batches` counts OpenGL batches using that replacement and its shader. Commands can be grouped, repeated or obscured. `gallery.csv` records earlier capture activity. `installed.csv` includes every installed ID. These three counts can differ.
 
-The file worker reads each saved page from the same open gallery snapshot and streams both PNGs to a ZIP. It never copies imported artwork or raw game files. [TextureReportTest](tests/TextureReportTest.java) checks full and empty galleries, installation status, isolation, output failures and byte equality with previews. [Device steps](../PLAY.md#export-one-hd-report).
+The file worker reads each saved page from the same open gallery snapshot and streams the original, 2× preview and any applicable regenerated 4× preview to a ZIP. It never copies imported artwork or raw game files. [TextureReportTest](tests/TextureReportTest.java) checks full and empty galleries, installation status, isolation, output failures and byte equality with previews. [Device steps](../PLAY.md#export-one-hd-report).

@@ -1,8 +1,18 @@
-# Mistfall 0.5.0-alpha.9
+# Mistfall 0.5.0-alpha.10
+
+## Alpha 10 quick check
+
+1. Back up your memory card and install [Mistfall.apk](https://github.com/whostolemymfname/mistfall-legaia-patcher/raw/refs/heads/thor-native/dist/Mistfall.apk) over Alpha 9. Confirm **v0.5.0-alpha.10**, the existing gallery and card, then try **Update** at the new repository address.
+2. Open **Visuals → HD textures → Compare** on a [saved Rim Elm scene](PLAY.md#rim-elm-pilot). Check **Detail** and **Full page**, switch palettes quickly and drag the split in both directions. Check small single-screen windows too.
+3. Try **Ground** alone, then all matched groups. Confirm the installed count follows the build count and HD starts enabled. Cancelling a replacement must preserve the old pack.
+4. At Fixed 5× with Sharp and Smart, revisit the exterior. Switch HD off and on in **Settings → HD textures**. Check grass, paths, roofs and doors for color leaks, shimmering, seams or pauses when moving. Keep the scale unchanged. Watch indexed matches. Enter a house and return, then test a battle and menus.
+5. Export the HD report while playing. Check `rim-elm-4x/` for relevant 1024² pages, `matches.json` for use and `report.json` for timing. Rebuild a legacy 2× selection and verify the 4× installed count clears.
+
+Desktop verification used a 39-page capture with 24 matches, including 3 ground, 9 building, 5 foliage and 7 stone palettes. The JVM test checked transparency and report contents with a passthrough PNG encoder. Mesa GLES resolved all 32 stripes on an eight-texel quad at 4× internal scale and kept all 24 pages resident across six redraws. Chromium exercised comparison, selection and live switching with a simulated Android bridge. Physical device performance and Android bitmap encoding still need a Thor check.
 
 ## Alpha 9 quick check
 
-1. Back up your card and install over the built-in player. Confirm **v0.5.0-alpha.9** on Play and check your previous filter, patches, card and HD pack.
+1. Back up your card and install over the built-in player. Confirm **v0.5.0-alpha.10** on Play and check your previous filter, patches, card and HD pack.
 2. In **Visuals**, use **5× Clarity**, **Sharp**, **16:9** and **Fixed 5×**. Walk past a fence in Rim Elm. In the companion’s **Settings → Screen filter**, switch between **Crisp** and **Smart** and repeat the walk. Compare motion, fine lines and text. Try **Sharpen → Mild** and look for **Smart+** beside the frame size.
 3. Try **Original 1×**, then **Enhanced**. Quit and relaunch to check the filter persists. Try the same controls on a single screen. Check movies, menus, battle HUDs and transitions for stale pixels or new borders.
 4. Turn on **Adaptive** and play a demanding area at normal speed. The scale should hold on brief dips and change in single steps after sustained slowdowns. Fast-forward must not trigger a change. Return to Fixed before comparing filters.
@@ -25,7 +35,7 @@
 
 ## Earlier feature checks
 
-1. Export a card backup, then update over the existing app. Confirm the globe icon opens Mistfall and the home screen says **v0.5.0-alpha.9**. Focus Settings with the controller. There should be space above its border on both displays.
+1. Export a card backup, then update over the existing app. Confirm the globe icon opens Mistfall and the home screen says **v0.5.0-alpha.10**. Focus Settings with the controller. There should be space above its border on both displays.
 2. Tap **Update**. When this is the current release, expect a current-version message. Check offline behavior and retry. Once a newer signed version exists, verify the download, Android confirmation and cancellation. Back out of the installer to test that your game and card stay available.
 3. Try the [Rim Elm pilot](PLAY.md#rim-elm-pilot). Capture one exterior, compare a page in both modes, assign a category and select it. Save normally and quit. Confirm that your selection remains and build the pack. Return to the same position at 3× or 5×. Look for an increasing **indexed draws matched** counter and compare the roofline or wall with the pack enabled and disabled.
 4. Repeat on one screen. Check that opening the gallery leaves the game paused, that the capture option resets next session and that an empty capture preserves the previous gallery. Check text, transparency, speed and color. Export an HD report while still in the game. Keep disc, saves and BIOS private.

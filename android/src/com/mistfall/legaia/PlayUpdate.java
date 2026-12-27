@@ -32,7 +32,7 @@ import javax.net.ssl.HttpsURLConnection;
 public final class PlayUpdate {
     interface Gate { boolean allowed(); }
 
-    private static final String BASE="https://raw.githubusercontent.com/whostolemymfname/legaia-patcher/thor-native/";
+    private static final String BASE="https://raw.githubusercontent.com/whostolemymfname/mistfall-legaia-patcher/thor-native/";
     private static final String INSTALL_ID="com.mistfall.legaia.play.UPDATE_SESSION";
     private static final Executor IO=Executors.newSingleThreadExecutor();
     private static WeakReference<PlayUpdate> active=new WeakReference<>(null);

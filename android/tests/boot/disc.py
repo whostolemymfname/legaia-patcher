@@ -32,6 +32,13 @@ if '--indexed' in sys.argv[2:]:
     picture+=(0xa0000000, 0x00000280, 0x00020000|(1<<depth), *palette,
               0xa0000000, 0x00000200, 0x00080008, *([texels]*32), 0xe1000400|mode,
               *indexed_quad(160,0x28), *indexed_quad(172,0x68))
+    if '--rim' in sys.argv[2:]:
+        # Exercise a 24-page pack without game data. Add distinct green
+        # palettes to the left of the two quads used for pixel readback.
+        assert depth==4
+        for row in range(2,24):
+            picture+=(0xa0000000, 0x280|(row<<16), 0x00010010,
+                      row<<21, *([0]*7), *indexed_quad(4+6*row,0x28+64*row))
 if '--textures' in sys.argv[2:]:
     # Each redraw uploads an 8x8 red direct-color texture and uses it on a
     # quad centered near (160,120). The desktop test replaces just this upload.

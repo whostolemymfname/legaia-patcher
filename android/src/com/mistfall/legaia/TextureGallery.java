@@ -7,6 +7,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
 import java.util.*;
+import java.util.function.IntConsumer;
 import java.util.regex.Pattern;
 import java.util.zip.*;
 
@@ -18,6 +19,7 @@ final class TextureGallery {
     private static final Pattern ID=Pattern.compile("[0-9a-f]{32}");
     private static final String INVALID="Incomplete texture capture. Scan the area again.";
     private static final String CHOOSE="Choose 1 to 16 different pages from the current gallery.";
+    private static final String NO_MATCH="No matching pages. Save a scene in Rim Elm and try again.";
     private final File gallery;
     private final TexturePacks packs;
 
@@ -28,7 +30,7 @@ final class TextureGallery {
 
     private static final class Page implements Comparable<Page> {
         final String id;
-        final int x,y,bpp,offset;
+        final int x,y,bpp,offset,group;
         final long draws;
 
         Page(byte[] header,int offset) throws IOException {
@@ -41,6 +43,7 @@ final class TextureGallery {
             draws=fields.getInt(44)&0xffffffffL;
             if (!ID.matcher(id).matches() || x<0 || x>=1024 || y<0 || y>=512 ||
                     (bpp!=4 && bpp!=8)) throw new IOException(INVALID);
+            group=bpp==4?RimElmPages.group(id):0;
         }
         @Override public int compareTo(Page other) { return Long.compare(other.draws,draws); }
     }
@@ -89,16 +92,28 @@ final class TextureGallery {
                 if (result.length()>1) result.append(',');
                 result.append("{\"id\":\"").append(p.id).append("\",\"x\":").append(p.x)
                         .append(",\"y\":").append(p.y).append(",\"bpp\":").append(p.bpp)
-                        .append(",\"draws\":").append(p.draws).append('}');
+                        .append(",\"draws\":").append(p.draws).append(",\"group\":").append(p.group).append('}');
             }
             return result.append(']').toString();
         } catch (IOException | SecurityException e) { return "[]"; }
     }
 
     String preview(String id,boolean enhanced) throws IOException {
+        return preview(id,enhanced?2:1);
+    }
+
+    String previewRimElm(String id) throws IOException { return preview(id,4); }
+
+    private String preview(String id,int scale) throws IOException {
         try (RandomAccessFile file=open()) {
-            return Base64.getEncoder().encodeToString(image(file,index(file).get(id),enhanced));
+            return Base64.getEncoder().encodeToString(image(file,index(file).get(id),scale));
         }
+    }
+
+    int rimElmCount() {
+        Set<String> rimElm=new HashSet<>();
+        packs.installedIds(rimElm);
+        return rimElm.size();
     }
 
     private static void entry(ZipOutputStream zip,String name,byte[] bytes) throws IOException {
@@ -119,10 +134,11 @@ final class TextureGallery {
     }
 
     // Snapshot one saved scene, even if a newer capture replaces it during the export.
-    // Only regenerate gallery previews. Never read image contents from an imported pack.
+    // Derive previews from the gallery, never from imported pixels.
     int writeReport(OutputStream out,String reportJson,String matchesJson) throws IOException {
         if (out==null || reportJson==null || matchesJson==null) throw new IOException("Missing report data.");
-        Set<String> installed=packs.installedIds();
+        Set<String> rimElm=new HashSet<>();
+        Set<String> installed=packs.installedIds(rimElm);
         try (RandomAccessFile file=Files.notExists(gallery.toPath(),java.nio.file.LinkOption.NOFOLLOW_LINKS)?null:open();
              ZipOutputStream zip=new ZipOutputStream(new BufferedOutputStream(out))) {
             List<Page> pages=file==null?new ArrayList<>():new ArrayList<>(index(file).values());
@@ -137,7 +153,8 @@ final class TextureGallery {
             String notes="Mistfall HD report for SCUS-94254\n\n"+
                     pages.size()+" preview pairs from the last saved scene. "+installed.size()+" installed IDs.\n"+
                     "Match each filename in original/ (256 x 256) with enhanced/ (512 x 512 Scale2x).\n"+
-                    "Mistfall generates both previews from saved pixels. Imported images and screen captures are excluded.\n"+
+                    "rim-elm-4x/ adds 1024 x 1024 previews for saved Rim Elm pages with matching 4x replacements.\n"+
+                    "Mistfall generates all previews from saved pixels. Imported images and screen captures are excluded.\n"+
                     (pages.isEmpty()?"No saved gallery. Save a scene and export again to include previews.\n":"")+
                     "\ngallery.csv lists page IDs, VRAM coordinates, bit depth, capture draws and installation by ID.\n"+
                     "installed.csv lists all installed IDs, even those outside this scene. Installation alone does not prove use.\n"+
@@ -157,8 +174,9 @@ final class TextureGallery {
             entry(zip,"installed.csv",inventory.toString().getBytes(StandardCharsets.UTF_8));
             for (Page p:pages) {
                 String name="vram-write-"+p.id+".png";
-                entry(zip,"original/"+name,image(file,p,false));
-                entry(zip,"enhanced/"+name,image(file,p,true));
+                entry(zip,"original/"+name,image(file,p,1));
+                entry(zip,"enhanced/"+name,image(file,p,2));
+                if (p.group!=0 && rimElm.contains(p.id)) entry(zip,"rim-elm-4x/"+name,image(file,p,4));
             }
             return pages.size();
         }
@@ -168,21 +186,42 @@ final class TextureGallery {
         if (ids==null || ids.length()>MAX_SELECTED*33-1) throw new IOException(CHOOSE);
         String[] selected=ids.split(",",-1);
         if (selected.length>MAX_SELECTED) throw new IOException(CHOOSE);
-        File archive=File.createTempFile("pilot-",".zip",gallery.getParentFile());
+        build(selected,0,null);
+    }
+
+    int installRimElm(int mask) throws IOException { return installRimElm(mask,null); }
+    int installRimElm(int mask,IntConsumer progress) throws IOException {
+        if (mask==0 || (mask&~RimElmPages.ALL)!=0) throw new IOException("Select Rim Elm materials first.");
+        return build(null,mask,progress);
+    }
+
+    // The automatic pack can only include known hashes. Keep the manual 2x selection limit independent.
+    private int build(String[] selected,int mask,IntConsumer progress) throws IOException {
+        File archive=File.createTempFile("gallery-",".zip",gallery.getParentFile());
         try {
+            List<Page> chosen=new ArrayList<>();
             try (RandomAccessFile file=open();
                  ZipOutputStream zip=new ZipOutputStream(new BufferedOutputStream(new FileOutputStream(archive)))) {
                 Map<String,Page> pages=index(file);
-                List<Page> chosen=new ArrayList<>();
-                for (String id:selected) {
+                if (mask!=0) {
+                    for (Page page:pages.values()) if ((page.group&mask)!=0) chosen.add(page);
+                    if (chosen.isEmpty()) throw new IOException(NO_MATCH);
+                } else for (String id:selected) {
                     Page page=pages.remove(id);
                     if (page==null) throw new IOException(CHOOSE);
                     chosen.add(page);
                 }
-                for (Page page:chosen) entry(zip,"vram-write-"+page.id+".png",image(file,page,true));
+                for (int i=0;i<chosen.size();i++) {
+                    Page page=chosen.get(i);
+                    entry(zip,"vram-write-"+page.id+".png",image(file,page,mask!=0?4:2));
+                    if (progress!=null) progress.accept(75*(i+1)/chosen.size());
+                }
             }
             // Reuse the normal decoder, limits and atomic pack swap. A failed build keeps the old pack.
-            packs.install(new FileInputStream(archive));
+            packs.install(new FileInputStream(archive),null,progress==null?null:new IntConsumer() {
+                @Override public void accept(int n) { progress.accept(75+24*n/chosen.size()); }
+            });
+            return chosen.size();
         } finally { archive.delete(); }
     }
 
@@ -191,8 +230,9 @@ final class TextureGallery {
         return (c<<3)|(c>>2);
     }
 
-    private static byte[] image(RandomAccessFile file,Page page,boolean enhanced) throws IOException {
+    private static byte[] image(RandomAccessFile file,Page page,int scale) throws IOException {
         if (page==null) throw new IOException(CHOOSE);
+        if (scale==4 && page.group==0) throw new IOException(NO_MATCH);
         file.seek(page.offset);
         byte[] data=new byte[2*PIXELS];
         file.readFully(data);
@@ -202,7 +242,8 @@ final class TextureGallery {
             // Only zero is transparent. 0x8000 is visible black.
             if (word!=0) colors[i]=(channel(word)<<24)|(channel(word>>5)<<16)|(channel(word>>10)<<8)|255;
         }
-        return enhanced?png(scale2x(colors),SIDE*2):png(colors,SIDE);
+        if (scale==4) return png(RimElm.enhance(colors,page.group),SIDE*4);
+        return scale==2?png(scale2x(colors),SIDE*2):png(colors,SIDE);
     }
 
     // Scale2x follows diagonal edges using the four adjacent colors. Clamp the outermost samples.
@@ -236,14 +277,15 @@ final class TextureGallery {
     // Encode the same RGBA pixels for the preview and the pack. Each scanline uses PNG filter 0.
     private static byte[] png(int[] colors,int size) throws IOException {
         ByteArrayOutputStream pixels=new ByteArrayOutputStream(),image=new ByteArrayOutputStream();
-        try (DeflaterOutputStream compressed=new DeflaterOutputStream(pixels)) {
+        Deflater deflater=new Deflater(size==SIDE*4?Deflater.BEST_SPEED:Deflater.DEFAULT_COMPRESSION);
+        try (DeflaterOutputStream compressed=new DeflaterOutputStream(pixels,deflater,16384)) {
             ByteBuffer row=ByteBuffer.allocate(1+4*size);
             for (int y=0;y<size;y++) {
                 row.position(1);
                 row.asIntBuffer().put(colors,y*size,size);
                 compressed.write(row.array());
             }
-        }
+        } finally { deflater.end(); }
         try (DataOutputStream out=new DataOutputStream(image)) {
             out.writeLong(0x89504e470d0a1a0aL);
             chunk(out,"IHDR",ByteBuffer.allocate(13).putInt(size).putInt(size).put((byte)8).put((byte)6).array());
