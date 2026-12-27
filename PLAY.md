@@ -2,7 +2,9 @@
 
 [Download Mistfall.apk](https://github.com/whostolemymfname/legaia-patcher/raw/refs/heads/thor-native/dist/Mistfall.apk) · [Changes](CHANGELOG.md) · [Device checks](TESTING.md)
 
-This is **0.5.0-alpha.1** for ARM64 Android. It installs beside Mistfall and Mistfall Preview. Keep your working setup and a separate copy of your save while testing. Mistfall Play includes SwanStation, the PS1 emulator, and OpenBIOS. Supply your own US Legend of Legaia disc image. No separate emulator, network commands, folder link or cheat import is needed.
+This is **0.5.0-alpha.2** for ARM64 Android. It installs beside Mistfall and Mistfall Preview. Keep your working setup and a separate copy of your save while testing. Mistfall Play includes SwanStation, the PS1 emulator, and OpenBIOS. Supply your own US Legend of Legaia disc image. No separate emulator, network commands, folder link or cheat import is needed.
+
+**Updating from alpha 1** — Export your card, then install this APK over Mistfall Play. Keep the existing installation and its storage. You should be able to go straight to Play.
 
 ## First launch
 
@@ -16,7 +18,8 @@ This is **0.5.0-alpha.1** for ARM64 Android. It installs beside Mistfall and Mis
 
 - Use the D-pad or left stick, Start, Select and the shoulder buttons. Android A, B, X and Y map to Cross, Circle, Square and Triangle. Button labels can differ with the Thor's controller layout. Turn on the touch pad in Settings if needed.
 - On a usable second display, **Party** and **Arts** appear below the game. Tap a hero's Arts to see AP costs. Swipe between the two views. **Pause** stops the game. **Single** brings the companion back to the game display.
-- On one screen, swipe horizontally on the game or tap **Menu** to pause and view Party. Swipe right on Party or tap **Back to game** to resume. You can select **Settings → Single screen** before launching.
+- The top-screen Menu/Pause button starts hidden. Turn on **Floating button** in Settings to restore it. On one screen, swipe horizontally across the game or use Android Back to pause and view Party. Swipe right on Party or tap **Back to game** to resume. You can select **Settings → Single screen** before launching.
+- Click the right stick (**R3**) or tap **≫** on the companion to toggle fast-forward. Tap **≫ Normal** or click R3 again to stop. **Settings** saves the target (1.5×, 2× by default, 3× or 4×), R3 shortcut and floating button. Sound mutes during fast-forward. The actual speed depends on the scene and device. Switching away from the app or starting another session resets playback to normal.
 - If the lower panel is unavailable, use the single-screen controls. Open Mistfall from the top screen with the lower screen turned on before starting a dual session. Other connected displays may affect which display Android exposes.
 - **Waiting for your party** is expected during boot, menus, transitions and unsupported scenes. Compare the first field and battle readings against the game. The numbers need verification on retail hardware. See [companion details](COMPANION.md).
 
@@ -29,7 +32,11 @@ This is **0.5.0-alpha.1** for ARM64 Android. It installs beside Mistfall and Mis
 | Clarity | 5× GPU with PGXP | Try after a smooth battle and town at 3×. |
 | Compatibility | 1× software | First fallback for a graphics glitch or black screen. |
 
-Settings take effect at boot. These are internal resolution choices. They do not change the game's frame cap or replace textures. Check the live speed and renderer label. A fallback to software means the requested GPU mode did not take effect.
+Choose a preset before launch. With a GPU preset running, tap **Settings → 3D resolution** on the companion for 1×, 2×, 3× or 5×, or **Texture filter** for Sharp or Smooth. A graphics change resumes play if paused and lasts until you quit. The preset determines PGXP for the session. Live 1× keeps GPU rendering. To use the software renderer, launch with Compatibility.
+
+**To check 3×**, stand still in Rim Elm or watch a battle. Switch between 1× and 3× and compare the edges of 3D models. The companion reports the active renderer and frame size before the image is fitted to the display. Settings also shows the base dimensions and PGXP. For example, 320 × 224 becomes 960 × 672 at 3×. A software fallback means the chosen GPU mode did not take effect.
+
+24-bit movies display at native detail. Title artwork and other flat textures can still look pixelated. Resolution scaling changes the 3D raster size and leaves the game's frame cap alone.
 
 For a boot problem, try **Original** and **1× Compatibility** first. If OpenBIOS struggles, use **Settings → Add BIOS** with your own 512 KiB US PlayStation BIOS dump. Keep that file private. If the serial fails, check the disc region and CHD. The importer accepts v5 CD CHDs with 2448-byte units. Renaming another format is insufficient.
 
@@ -41,4 +48,4 @@ Finish saving at a normal save point. Wait until the game has finished writing b
 
 ## Source and credits
 
-The [Android source and build guide](android/README.md) and [patch references](README.md#sources) are in this branch. The build uses [SwanStation at da9ec3d](https://github.com/libretro/swanstation/tree/da9ec3dfb4a286a55344b85914b94a56d5b501dd) under [GPLv3](https://github.com/libretro/swanstation/blob/da9ec3dfb4a286a55344b85914b94a56d5b501dd/LICENSE), [PCSX-Redux OpenBIOS](https://github.com/libretro/swanstation/blob/da9ec3dfb4a286a55344b85914b94a56d5b501dd/dep/openbios/LICENSE.txt) under MIT and the libretro API. [Build changes](android/native/prepare_core.py) expose the running disc identifier and rename the library. [Notices](android/native/ThirdParty.txt) are also packaged in the APK. No retail disc, commercial BIOS or user saves are included.
+The [Android source and build guide](android/README.md) and [patch references](README.md#sources) are in this branch. The build uses [SwanStation at da9ec3d](https://github.com/libretro/swanstation/tree/da9ec3dfb4a286a55344b85914b94a56d5b501dd) under [GPLv3](https://github.com/libretro/swanstation/blob/da9ec3dfb4a286a55344b85914b94a56d5b501dd/LICENSE), [PCSX-Redux OpenBIOS](https://github.com/libretro/swanstation/blob/da9ec3dfb4a286a55344b85914b94a56d5b501dd/dep/openbios/LICENSE.txt) under MIT and the libretro API. [Build changes](android/native/prepare_core.py) expose the running disc identifier and renderer state, preserve the image during resolution changes and rename the library. [Notices](android/native/ThirdParty.txt) are also packaged in the APK. No retail disc, commercial BIOS or user saves are included.

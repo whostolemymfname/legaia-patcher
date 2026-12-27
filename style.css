@@ -490,7 +490,7 @@ body.focus[data-tab=party] .hero:before{z-index:0;background:linear-gradient(95d
 #playProgress{display:flex;align-items:center;margin:10px 0;font-size:13px;color:var(--gold);gap:16px}
 #loadProgress{height:9px;accent-color:var(--mint);flex:1}
 .playPrefs{margin:12px 0}
-.playPrefs [aria-pressed=true],#inputToggle[aria-pressed=true]{background:#254444;border-color:var(--mint);color:var(--mint)}
+.playPrefs [aria-pressed=true],#fastToggle[aria-pressed=true]{background:#254444;border-color:var(--mint);color:var(--mint)}
 #runBar{display:flex;align-items:center;gap:6px;margin:0 0 7px}
 #runBar button{font-size:13px;padding:6px 12px;min-height:40px}
 #gameStatus{font-size:12px;color:var(--mint);flex:1;font-variant-numeric:tabular-nums}
@@ -543,4 +543,29 @@ body.focus[data-tab=party] .hero:before{z-index:0;background:linear-gradient(95d
  .companionBar:has(+ #runBar:not([hidden])){padding-block:3px!important}
  body[data-player=true].focus[data-tab=party] #runBar:not([hidden])+.hero{height:58px;margin-bottom:7px}
  [data-player=true] #runBar:not([hidden])+.hero #scene{font-size:23px}
+}
+#runBar #gameStatus{flex:1;align-items:flex-start;flex-direction:column;gap:2px;text-align:left;line-height:1.2;font-size:12px;padding:3px 0;color:var(--mint);white-space:normal}
+#runBar #gameStatus.fallback{color:var(--gold)}
+#gameStatus:after{content:attr(data-size);color:var(--sub);font-size:11px}
+#gameStatus[data-size=""]:after{display:none}
+#runBar #fastToggle{min-width:64px;font-variant-numeric:tabular-nums}
+#runBar #fastToggle[aria-pressed=true]{background:#26443f;color:var(--mint);border-color:var(--mint)}
+#runSettings .ic{display:inline-block;width:16px;height:16px}
+.sessionPanel{font-size:14px}
+.sessionPanel .quiet{font-size:13px;line-height:1.4;margin:7px 0 11px}
+.liveRow{display:grid;grid-template-columns:1fr 1.7fr;align-items:center;gap:8px;margin:8px 0}
+.liveRow button{padding-inline:4px}
+.liveReadout{color:var(--mint);font-variant-numeric:tabular-nums}
+.sessionPanel .switchRow{margin:7px 0;gap:6px}
+.switchRow button{flex:auto;min-height:38px;font-size:13px;padding:6px 8px}
+@media(max-width:535px){
+ #runBar #runSettings{font-size:0;min-width:36px;gap:0}
+ #runBar #gameStatus{min-width:94px}
+ #runBar{gap:4px}
+ #runBar #fastToggle{min-width:48px}
+ .liveRow{grid-template-columns:1fr;gap:5px}
+}
+@media(max-width:395px){
+ #runBar #gameStatus{flex-basis:100%;flex-direction:row;align-items:center;gap:10px;min-height:24px;justify-content:flex-start}
+ #runBar button{flex:auto}
 }

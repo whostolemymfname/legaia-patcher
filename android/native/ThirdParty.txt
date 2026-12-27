@@ -1,7 +1,7 @@
 SwanStation and DuckStation contributors
 GNU General Public License, version 3
 https://github.com/libretro/swanstation/tree/da9ec3dfb4a286a55344b85914b94a56d5b501dd
-Mistfall changes, 2026-12-26: expose the running disc identifier and name the shared library libswancore.so. See android/native/prepare_core.py in Mistfall.
+Mistfall changes, 2026-12-26: report the disc and active renderer, fix VRAM readback when switching scales, and name the shared library libswancore.so. See android/native/prepare_core.py in Mistfall.
 
 GNU GENERAL PUBLIC LICENSE
                        Version 3, 29 June 2007

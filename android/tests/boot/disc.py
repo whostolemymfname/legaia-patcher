@@ -4,7 +4,21 @@ import io, struct, pycdlib
 import sys
 root=Path(sys.argv[1])
 root.mkdir(exist_ok=True,parents=True)
-code = [
+code = [0x3c0bbf80]  # lui t3,0xbf80 (uncached device registers)
+
+def gpu(port, *words):
+    for word in words:
+        # lui t4,hi ; ori t4,t4,lo ; sw t4,port(t3)
+        code.extend([0x3c0c0000 | (word >> 16), 0x358c0000 | (word & 0xffff), 0xad6c0000 | port])
+
+# Generate a real 320x240 NTSC frame with an untextured triangle. This leaves a
+# known picture for measuring VRAM resolution after the boot screens disappear.
+gpu(0x1814, 0, 0x08000001, 0x05000000, 0x06c60260, 0x07042018, 0x03000000)
+gpu(0x1810, 0xe1000400, 0xe3000000, 0xe403bd3f, 0xe5000000,
+    0x02201008, 0, 0x00f00140,
+    0x20ffe888, 0x00200020, 0x00d00020, 0x00200120)
+
+code += [
     0x3c088002, # lui t0,0x8002
     0x3c095453, # lui t1,0x5453
     0x3529494d, # ori t1,t1,0x494d
@@ -13,9 +27,16 @@ code = [
     0x35294146, # ori t1,t1,0x4146
     0xad090004, # sw t1,4(t0)
     0x240a0000, # addiu t2,zero,0
+    0xad000020, # sw zero,32(t0)  - GP1 display command mailbox
     0x254a0001, # loop: addiu t2,t2,1
     0xad0a0008, # sw t2,8(t0)
-    0x1000fffd, # beq zero,zero,loop
+    0x8d0d0020, # lw t5,32(t0)
+    0x00000000, # load delay
+    0x11a0fffb, # beq t5,zero,loop
+    0x00000000, # nop
+    0xad6d1814, # sw t5,0x1814(t3) - change display depth
+    0xad000020, # sw zero,32(t0) - acknowledge
+    0x1000fff7, # beq zero,zero,loop
     0x00000000, # nop
 ]
 exe=bytearray(4096)

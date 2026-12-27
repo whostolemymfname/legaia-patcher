@@ -1,10 +1,10 @@
 # Mistfall Play for Legend of Legaia
 
-[Download the Android APK](https://github.com/whostolemymfname/legaia-patcher/raw/refs/heads/thor-native/dist/Mistfall.apk) · [First launch](PLAY.md) · [Testing](TESTING.md) · [Build](android/README.md)
+[Download the Android APK](https://github.com/whostolemymfname/legaia-patcher/raw/refs/heads/thor-native/dist/Mistfall.apk) · [First launch](PLAY.md) · [Testing](TESTING.md) · [Build](android/README.md) · [Artist brief](ARTWORK.md)
 
 Open one app on the Thor's top screen. Choose your own US **SCUS-94254** CHD once, optionally import a copy of a DuckStation memory card, then tap **Play**. SwanStation runs inside Mistfall. The companion follows the game on the lower screen, with a swipe menu on one screen.
 
-**0.5.0-alpha.1** installs as **Mistfall Play**. The Android build targets ARM64. Its default is 3× Balanced with original game rules. Back up your card before testing. The core ran a synthetic test CD on desktop. Retail gameplay and physical Thor behavior still need [device testing](TESTING.md).
+**0.5.0-alpha.2** installs as **Mistfall Play**. The Android build targets ARM64. Its default is 3× Balanced with original game rules. Back up your card before testing. During a game, use **Settings** on the companion to adjust resolution and filtering. Click the right stick to toggle fast-forward. The floating Menu/Pause button starts hidden. [Tests and Thor checklist](TESTING.md).
 
 ## Editions
 

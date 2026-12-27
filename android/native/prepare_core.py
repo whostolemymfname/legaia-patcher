@@ -24,13 +24,24 @@ def prepare(cache):
         shutil.rmtree(root)
     with tarfile.open(archive) as src:
         src.extractall(cache, filter='data')
-    # Mistfall changes, 2026-12-26. No emulation or game code changes.
-    # Expose the disc identifier already decoded by the core before using US offsets.
-    with (root/'src/libretro/libretro_host_interface.c').open('a') as f:
-        f.write('\n/* Mistfall: expose the detected serial to the local player. */\n'
-                'RETRO_API const char *mistfall_disc_id(void) { return g_running_game.code; }\n')
+    # Mistfall changes, 2026-12-26. Read-only status hooks and OpenGL scale switching.
+    here = Path(__file__).resolve().parent
+    dest = root/'src/libretro'
+    shutil.copyfile(here/'mistfall_video.h', dest/'mistfall_video.h')
+    with (dest/'libretro_host_interface.c').open('a', encoding='utf-8') as f:
+        f.write('\n' + (here/'core_report.inc').read_text(encoding='utf-8'))
     with (root/'src/libretro/CMakeLists.txt').open('a') as f:
         f.write('\nset_target_properties(swanstation_libretro PROPERTIES OUTPUT_NAME "libswancore")\n')
+    # The core updates its nominal scale before copying out the old VRAM.
+    # Decode the old texture with its own dimensions during a live scale change.
+    gl = root/'src/core/gpu_hw_opengl.c'
+    code = gl.read_text(encoding='utf-8')
+    before = 'uniforms.resolution_scale = g_gpu_hw.resolution_scale;\n   uniforms.average'
+    after = ('/* Mistfall: read the scale of the still-bound VRAM texture. */\n'
+             '   uniforms.resolution_scale = s_gl.vram.width / VRAM_WIDTH;\n   uniforms.average')
+    if code.count(before) != 1:
+        raise ValueError("Unexpected SwanStation OpenGL readback implementation")
+    gl.write_text(code.replace(before, after), encoding='utf-8')
     return root
 
 

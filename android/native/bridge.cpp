@@ -1,6 +1,7 @@
 #include <jni.h>
 #include <android/native_window_jni.h>
 #include <cstring>
+#include <cstdio>
 
 #include "player.h"
 #include "video.h"
@@ -45,9 +46,9 @@ extern "C" JNIEXPORT jint JNICALL JNI(launch)(JNIEnv* env, jclass, jobject targe
 extern "C" JNIEXPORT jboolean JNICALL JNI(display)(JNIEnv* env, jclass, jobject target) {
     return surface(env,target,false);
 }
-extern "C" JNIEXPORT jint JNICALL JNI(step)(JNIEnv* env,jclass,jint pad,jshortArray pcm) {
+extern "C" JNIEXPORT jint JNICALL JNI(step)(JNIEnv* env,jclass,jint pad,jshortArray pcm,jboolean present) {
     if (env->GetArrayLength(pcm) < kSamples) return -1;
-    int n = player::run(pad,scratch,kSamples);
+    int n = player::run(pad,scratch,kSamples,present);
     if (n > 0) env->SetShortArrayRegion(pcm,0,n,scratch);
     return n;
 }
@@ -56,7 +57,21 @@ extern "C" JNIEXPORT jobject JNICALL JNI(memory)(JNIEnv* env,jclass,jboolean car
     return data ? env->NewDirectByteBuffer(data,card ? kCard : 2097152) : nullptr;
 }
 extern "C" JNIEXPORT jdouble JNICALL JNI(rate)(JNIEnv*,jclass) { return player::fps(); }
-extern "C" JNIEXPORT jboolean JNICALL JNI(accelerated)(JNIEnv*,jclass) { return player::accelerated(); }
+extern "C" JNIEXPORT jstring JNICALL JNI(videoInfo)(JNIEnv* env,jclass) {
+    const auto v = player::videoInfo();
+    char info[384];
+    std::snprintf(info,sizeof(info),"{\"gpu\":%u,\"scale\":%u,\"rgb24\":%u,\"pgxp\":%u,"
+        "\"downsample\":%u,\"baseWidth\":%u,\"baseHeight\":%u,\"width\":%u,\"height\":%u,\"smooth\":%u}",
+        v.gpu,v.scale,v.rgb24,v.pgxp,v.downsample,v.baseWidth,v.baseHeight,v.width,v.height,
+        v.smooth);
+    return env->NewStringUTF(info);
+}
+extern "C" JNIEXPORT jboolean JNICALL JNI(setScale)(JNIEnv*,jclass,jint scale) {
+    return player::setScale(scale);
+}
+extern "C" JNIEXPORT jboolean JNICALL JNI(setFilter)(JNIEnv*,jclass,jboolean smooth) {
+    return player::setFilter(smooth);
+}
 extern "C" JNIEXPORT void JNICALL JNI(close)(JNIEnv*,jclass) {
     player::stop();
     video::close();

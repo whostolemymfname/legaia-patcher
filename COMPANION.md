@@ -2,10 +2,12 @@
 
 [Install Mistfall Play](PLAY.md). The embedded player reads small sections of PS1 memory between frames, about four times a second, after SwanStation identifies the US disc. No external connection is needed. The companion only reads. Selected gameplay patches run separately.
 
+- On a fresh game, the [initial party table](https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/formats/new-game-table.md) already contains three records. Mistfall checks the [opening scenes](https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/cutscene/opening.md) and story flags to show Vahn alone while that table is still prefilled. Party and Arts then use the active roster. Between readings, Arts keeps the last known names without guessing AP.
 - Field readings show level, HP, MP, AP when valid, gold and play time. Battle readings switch to active actor records and include up to five enemy health bars.
 - Invalid modes, incomplete actor tables or an unfamiliar layout bring back the waiting screen. AI guests do not have Arts lists. Enemy labels use battle slots.
 - Tap **Arts** on a party member to filter moves by direction and compare costs with current AP. Stars save favorites locally. AP alone cannot determine unlocks, equipment effects or input space.
 - The top screen runs the game. Mistfall tries a second Android presentation or a private second activity. If neither is available, swipe across the game to pause and open Party. A right swipe on Party resumes the game.
+- **Settings** shows the current SwanStation renderer, frame size, texture filter and speed controls. See the [controls and graphics guide](PLAY.md#controls-and-screens).
 - To see the layout before importing a disc, choose **Settings → Sample party**. This is simulated data. Tap **Play** in the top navigation to return.
 
 ## Implementation

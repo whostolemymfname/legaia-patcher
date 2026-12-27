@@ -18,15 +18,17 @@ final class Swan implements Runnable {
     private static native int launch(Surface target, String game, String system, String saves,
                                      int scale, String codes, byte[] card);
     private static native boolean display(Surface target);
-    private static native int step(int buttons, short[] audio);
+    private static native int step(int buttons, short[] audio, boolean present);
     private static native ByteBuffer memory(boolean card);
     private static native double rate();
-    private static native boolean accelerated();
+    private static native String videoInfo();
+    private static native boolean setScale(int n);
+    private static native boolean setFilter(boolean smooth);
     private static native void close();
     private static final Executor WORKER = Executors.newSingleThreadExecutor();
 
     interface Listener {
-        void status(String values, int speed, boolean hardware);
+        void status(String values, int speed, String video);
         void finished(String error);
         void problem(String message);
     }
@@ -43,7 +45,8 @@ final class Swan implements Runnable {
     private volatile boolean closing;
     private long nextFrame, lastStats, lastCheck, speedStart;
     private int frames, speed;
-    private String previous = "";
+    private String previous = "", lastVideo = "";
+    private final Playback clock = new Playback();
 
     Swan(PlayerFiles files, PlayerPad pad, int scale, String codes, Listener listener) {
         this.files = files;
@@ -136,9 +139,11 @@ final class Swan implements Runnable {
 
     private void stats(boolean pause) {
         String current = LiveParty.read(memory(false),pause);
-        if (!current.equals(previous) || frames == 0 || pause) {
+        String video=videoInfo();
+        if (!current.equals(previous) || !video.equals(lastVideo) || frames == 0 || pause) {
             previous = current;
-            listener.status(current, pause ? 0 : speed, accelerated());
+            lastVideo = video;
+            listener.status(current, pause ? 0 : speed, video);
         }
     }
 
@@ -147,9 +152,9 @@ final class Swan implements Runnable {
         if (!playing || !started || !bound || ended || closing) return;
         try {
             long start = System.nanoTime();
-            int samples = step(pad.buttons(),pcm);
+            int samples = step(pad.buttons(),pcm,clock.present());
             if (samples < 0) { finish("The display stopped. Try 1× compatibility mode."); return; }
-            if (speaker != null && samples > 0) {
+            if (!clock.fast() && speaker != null && samples > 0) {
                 try {
                     if (speaker.getPlayState() != AudioTrack.PLAYSTATE_PLAYING) speaker.play();
                     if (speaker.write(pcm,0,samples) < 0) audioLost();
@@ -166,7 +171,7 @@ final class Swan implements Runnable {
             }
             if (now-lastStats >= 250) { stats(false); lastStats = now; }
             if (now-lastCheck >= 250) { save(now,false); lastCheck = now; }
-            long interval = (long)(1e9 / rate());
+            long interval = clock.interval(rate());
             if (nextFrame < start-interval*3) nextFrame = start;
             nextFrame += interval;
             long wait = nextFrame-System.nanoTime();
@@ -175,12 +180,47 @@ final class Swan implements Runnable {
         } catch (RuntimeException ex) { finish("Emulation stopped unexpectedly."); }
     }
 
-    private void suspend() {
-        if (!started) return;
+    void speed(final int percent) {
+        WORKER.execute(new Runnable() {
+            @Override public void run() {
+                if (!ended && !closing && clock.change(percent)) {
+                    resetTiming();
+                    lastStats = 0;
+                }
+            }
+        });
+    }
+
+    void graphics(final String request) {
+        WORKER.execute(new Runnable() {
+            @Override public void run() {
+                if (!started || ended || closing) return;
+                boolean ok;
+                switch (request) {
+                    case "nearest": ok=setFilter(false); break;
+                    case "smooth": ok=setFilter(true); break;
+                    case "scale1": ok=setScale(1); break;
+                    case "scale2": ok=setScale(2); break;
+                    case "scale3": ok=setScale(3); break;
+                    case "scale5": ok=setScale(5); break;
+                    default: return;
+                }
+                if (!ok) listener.problem("Choose a GPU preset before launching to change graphics live.");
+                lastStats=0;
+            }
+        });
+    }
+
+    private void resetTiming() {
         if (speaker != null) {
             try { speaker.pause(); speaker.flush(); } catch (RuntimeException ex) { audioLost(); }
         }
         nextFrame = speedStart = frames = speed = 0;
+    }
+
+    private void suspend() {
+        if (!started) return;
+        resetTiming();
         save(SystemClock.elapsedRealtime(),true);
         stats(true);
     }

@@ -67,6 +67,7 @@ final class PlayerScreen implements SurfaceHolder.Callback, Swan.Listener {
         game.addView(panel);
         game.addView(pad.touchView());
         menu = new Button(owner);
+        menu.setVisibility(View.GONE);
         menu.setText("Menu");
         menu.setAllCaps(false);
         menu.setTextSize(13);
@@ -107,7 +108,21 @@ final class PlayerScreen implements SurfaceHolder.Callback, Swan.Listener {
         call("mistfallMode("+dual()+","+pause+","+padOn+")");
         if (!pause) immersive();
     }
-    private boolean padOn;
+    private boolean padOn, boosted, shortcut=true;
+    private int boost=200;
+
+    void options(boolean floating, int rate, boolean r3) {
+        menu.setVisibility(floating ? View.VISIBLE : View.GONE);
+        shortcut=r3;
+        if (Playback.validBoost(rate)) boost=rate;
+        if (boosted && running()) core.speed(boost);
+    }
+
+    private void fastForward(boolean on) {
+        boosted=on;
+        core.speed(on ? boost : 100);
+        call("mistfallFast("+on+")");
+    }
     private void immersive() {
         main.getWindow().getDecorView().setSystemUiVisibility(FULL);
     }
@@ -119,7 +134,7 @@ final class PlayerScreen implements SurfaceHolder.Callback, Swan.Listener {
                 !validCodes(codes)) {
             main.transferDone("Recheck the selected patches or scale."); return;
         }
-        paused = menuUp = closing = false;
+        paused = menuUp = closing = boosted = false;
         padOn=touch;
         core=new Swan(files,pad,scale,codes,this);
         main.getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
@@ -231,6 +246,7 @@ final class PlayerScreen implements SurfaceHolder.Callback, Swan.Listener {
         }
     }
     void foreground(boolean visible) {
+        if (!visible && running() && boosted) fastForward(false);
         foreground=visible;
         sync();
     }
@@ -243,13 +259,29 @@ final class PlayerScreen implements SurfaceHolder.Callback, Swan.Listener {
     void control(String what) {
         if (!running() || closing) return;
         if ("stop".equals(what)) { closing=true; sync(); core.stop(); return; }
+        if ("forward".equals(what)) {
+            fastForward(!boosted);
+            if (menuUp || paused) toggle();
+            return;
+        }
         if ("touch".equals(what)) padOn=!padOn;
         else if ("single".equals(what)) { fold(); paused=false; menuUp=false; }
-        else { toggle(); return; }
+        else if ("toggle".equals(what)) { toggle(); return; }
+        else if (what!=null && what.matches("scale[1235]|smooth|nearest")) {
+            core.graphics(what);
+            if (menuUp || paused) toggle();
+            return;
+        } else return;
         sync();
     }
     boolean key(KeyEvent event) {
-        return running() && !menuUp && !paused && pad.key(event);
+        if (!running() || closing || !foreground || menuUp || paused) return false;
+        if (shortcut && event.getKeyCode()==KeyEvent.KEYCODE_BUTTON_THUMBR) {
+            if (event.getAction()==KeyEvent.ACTION_DOWN && event.getRepeatCount()==0)
+                fastForward(!boosted);
+            return true;
+        }
+        return pad.key(event);
     }
     boolean motion(MotionEvent event) {
         return running() && !menuUp && !paused && pad.motion(event);
@@ -262,11 +294,11 @@ final class PlayerScreen implements SurfaceHolder.Callback, Swan.Listener {
         if (running()) core.bind(null);
     }
 
-    @Override public void status(final String value,final int speed,final boolean gpu) {
+    @Override public void status(final String value,final int speed,final String video) {
         main.runOnUiThread(new Runnable() {
             @Override public void run() {
                 if (running() && !closing)
-                    call("mistfallStats("+JSONObject.quote(value)+","+speed+","+gpu+")");
+                    call("mistfallStats("+JSONObject.quote(value)+","+speed+","+video+")");
             }
         });
     }
@@ -281,6 +313,7 @@ final class PlayerScreen implements SurfaceHolder.Callback, Swan.Listener {
         main.runOnUiThread(new Runnable() {
             @Override public void run() {
                 if (dead) return;
+                boosted=false;
                 core=null;
                 pad.clear();
                 fold();

@@ -14,9 +14,9 @@ extern "C" const char* mistfall_disc_id(void);
 namespace player {
 namespace {
 struct Session {
-    bool initialized = false, loaded = false, quitting = false, hardware = false;
+    bool initialized = false, loaded = false, quitting = false, smooth = false, optionsChanged = false, present = true;
     std::string system, save, path;
-    int scale = 3;
+    int scale = 3, bootScale = 3;
     uint16_t buttons = 0;
     double frequency = 60.0;
     int16_t* samples = nullptr;
@@ -38,7 +38,7 @@ void RETRO_CALLCONV log(enum retro_log_level level, const char* format, ...) {
 const char* option(const char* key) {
     if (!key || strncmp(key,"swanstation_",12) != 0) return nullptr;
     key += 12;
-    if (!strcmp(key,"GPU_Renderer")) return s.scale == 1 ? "Software" : "OpenGL";
+    if (!strcmp(key,"GPU_Renderer")) return s.bootScale == 1 ? "Software" : "OpenGL";
     if (!strcmp(key,"GPU_ResolutionScale")) {
         switch (s.scale) {
             case 2: return "2";
@@ -48,8 +48,10 @@ const char* option(const char* key) {
         }
     }
     if (!strcmp(key,"GPU_PGXPEnable") || !strcmp(key,"GPU_PGXPTextureCorrection"))
-        return s.scale >= 3 ? "true" : "false";
-    if (!strcmp(key,"GPU_TrueColor")) return s.scale > 1 ? "true" : "false";
+        return s.bootScale >= 3 ? "true" : "false";
+    if (!strcmp(key,"GPU_TextureFilter")) return s.smooth ? "BilinearBinAlpha" : "Nearest";
+    if (!strcmp(key,"GPU_DownsampleMode")) return "Disabled";
+    if (!strcmp(key,"GPU_TrueColor")) return s.bootScale > 1 ? "true" : "false";
     if (!strcmp(key,"CPU_ExecutionMode")) return "Recompiler";
     if (!strcmp(key,"MemoryCards_Card1Type")) return "Libretro";
     if (!strcmp(key,"MemoryCards_Card2Type")) return "None";
@@ -75,8 +77,13 @@ bool RETRO_CALLCONV environment(unsigned cmd, void* data) {
             auto* v = static_cast<retro_variable*>(data);
             v->value = option(v->key); return v->value != nullptr;
         }
+        case RETRO_ENVIRONMENT_GET_AUDIO_VIDEO_ENABLE:
+            *static_cast<int*>(data) = RETRO_AV_ENABLE_AUDIO | (s.present ? RETRO_AV_ENABLE_VIDEO : 0);
+            return true;
         case RETRO_ENVIRONMENT_GET_VARIABLE_UPDATE:
-            *static_cast<bool*>(data) = false; return true;
+            *static_cast<bool*>(data) = s.optionsChanged;
+            s.optionsChanged = false;
+            return true;
         case RETRO_ENVIRONMENT_GET_CORE_OPTIONS_VERSION:
             *static_cast<unsigned*>(data) = 2; return true;
         case RETRO_ENVIRONMENT_SET_CORE_OPTIONS_V2_INTL:
@@ -108,8 +115,7 @@ bool RETRO_CALLCONV environment(unsigned cmd, void* data) {
     }
 }
 void RETRO_CALLCONV frame(const void* data, unsigned w, unsigned h, size_t pitch) {
-    if (data) s.hardware = data == RETRO_HW_FRAME_BUFFER_VALID;
-    video::refresh(data, w, h, pitch);
+    if (s.present) video::refresh(data, w, h, pitch);
 }
 size_t RETRO_CALLCONV audio(const int16_t* src, size_t frames) {
     size_t available = (s.capacity - s.length) / 2;
@@ -141,7 +147,7 @@ bool boot(const char* path, const char* system, const char* save, int scale) {
     s.system = system;
     s.save = save;
     s.path = path ? path : "";
-    s.scale = scale;
+    s.bootScale = s.scale = scale;
     retro_set_environment(environment);
     retro_set_video_refresh(frame);
     retro_set_audio_sample(single);
@@ -167,7 +173,8 @@ void patches(const char* code) {
     retro_cheat_reset();
     if (code && *code) retro_cheat_set(0, true, code);
 }
-int run(int buttons, int16_t* samples, int capacity) {
+int run(int buttons, int16_t* samples, int capacity, bool present) {
+    s.present = present;
     if (!s.loaded || s.quitting) return -1;
     s.buttons = static_cast<uint16_t>(buttons);
     s.length = 0;
@@ -181,7 +188,29 @@ int run(int buttons, int16_t* samples, int capacity) {
 uint8_t* ram() { return memory(RETRO_MEMORY_SYSTEM_RAM, 2097152); }
 uint8_t* card() { return memory(RETRO_MEMORY_SAVE_RAM, 131072); }
 double fps() { return s.frequency; }
-bool accelerated() { return s.hardware; }
+MistfallVideo videoInfo() {
+    MistfallVideo v{};
+    if (s.loaded) mistfall_video_info(&v);
+    return v;
+}
+// Only resolution and texture sampling are live options. Keep the same renderer,
+// PGXP, game, memory card and codes across the switch.
+bool setScale(unsigned n) {
+    if ((n!=1 && n!=2 && n!=3 && n!=5) || !videoInfo().gpu) return false;
+    if (s.scale != static_cast<int>(n)) {
+        s.scale = static_cast<int>(n);
+        s.optionsChanged = true;
+    }
+    return true;
+}
+bool setFilter(bool smooth) {
+    if (!videoInfo().gpu) return false;
+    if (s.smooth != smooth) {
+        s.smooth = smooth;
+        s.optionsChanged = true;
+    }
+    return true;
+}
 
 void stop() {
     if (s.initialized) {

@@ -423,7 +423,8 @@ function drawParty(){
  $('cardIntro').textContent='Open a 128 KiB DuckStation memory card to see your saved party. Live play requires the Mistfall Play APK.';
  $('noCard').hidden=has||live||linkedCard;
  $('firstCard').textContent=cardBridge?'Link card':'Open card';
- $('saveLabel').textContent=live?(has?(data.paused?'Paused':data.battle?'Live · Battle':'Live · Field'):'SwanStation · Starting'):example?'Sample battle · Simulated':has?'Memory card · Saved party':'Mistfall · SCUS-94254';
+ const waiting=video?.scale?(video.rgb24?'Live · 24-bit video':'Waiting for party'):'SwanStation · Starting';
+ $('saveLabel').textContent=live?(has?(data.paused?'Paused':data.battle?'Live · Battle':'Live · Field'):waiting):example?'Sample battle · Simulated':has?'Memory card · Saved party':'Mistfall · SCUS-94254';
  $('scene').textContent=live?(has?data.battle?'Battle status':'Field party':'Live companion'):has?data.location:'Party companion';
  $('resources').hidden=!has;
  const team=has?data.party.map(member).join(''):'';
@@ -532,14 +533,18 @@ if(integrated)targets.push(['Compatibility',1,false,'Software rendering at origi
 let quality=1;
 // Native sessions own the disc and card. The page gets display fields only.
 let gameInfo={}, importing=0, launchPending=false, two=true, touch=false, split=false, stopped=false;
-let selectedScale=3,gameSpeed=0,hardware=false;
+let selectedScale=3,gameSpeed=0,video=null,liveHeroes=[];
+let boost=200,boosted=false,shortcut=true,floating=false;
 if(integrated){
  document.body.dataset.player='true';
  try{
    const options=JSON.parse(localStorage.getItem('mistfall-play')||'{}');
    two=options.two!==false;touch=!!options.touch;
+   shortcut=options.shortcut!==false;floating=options.floating===true;
+   if([150,200,300,400].includes(options.boost))boost=options.boost;
    if([1,2,3,5].includes(options.scale))selectedScale=options.scale;
  }catch{}
+ syncPlayerOptions();
  quality=targets.findIndex(t=>t[1]===selectedScale);
  gameInfo=JSON.parse(android.playerInfo());
  $('graphicsCaption').textContent='Built-in SwanStation';
@@ -552,7 +557,7 @@ if(integrated){
  $('editorCaption').textContent='Mistfall Play · SwanStation';
 }
 function keepOptions(){
- try{localStorage.setItem('mistfall-play',JSON.stringify({two,touch,scale:selectedScale}))}catch{}
+ try{localStorage.setItem('mistfall-play',JSON.stringify({two,touch,scale:selectedScale,boost,shortcut,floating}))}catch{}
 }
 function drawLaunch(){
  if(!integrated)return;
@@ -571,10 +576,17 @@ function drawLaunch(){
  $('playerTitle').textContent='Mistfall Play';
  if(live){
     $('emptyLive').hidden=!!frame;
-    $('gameStatus').textContent=(stopped?'Paused':gameSpeed>0?gameSpeed+'% speed':'Starting')+' · '+(hardware?selectedScale+'× GPU':'Software');
+    const pace=stopped?'Paused':gameSpeed>0?gameSpeed+'% speed':'Starting';
+    $('gameStatus').textContent=pace+' · '+frameLabel();
+    $('gameStatus').dataset.size=frameSize();
+    $('gameStatus').classList.toggle('fallback',!!video?.scale&&!video.gpu&&selectedScale>1);
+    $('fastToggle').textContent=boosted?'≫ Normal':'≫ '+speedLabel();
+    $('fastToggle').setAttribute('aria-pressed',String(boosted));
     $('returnGame').textContent=split?(stopped?'Resume':'Pause'):'Back to game';
-    $('inputToggle').setAttribute('aria-pressed',String(touch));
-    $('toSingle').hidden=!split;
+    if($('modal').open){
+      const detail=$('activeVideo');
+      if(detail){detail.textContent=videoSummary();$('videoNote').textContent=videoNote()}
+    }
     return;
  }
  $('emptyLive').hidden=true;
@@ -624,13 +636,86 @@ function boot(patched){
  $('modal').close();launchPending=true;drawLaunch();
  try{android.launchGame(selectedScale,codes,two,touch)}catch{window.mistfallHome('Could not start the player.')}
 }
+// The active source is measured before Android scales the picture to fit the screen.
+const speedLabel=()=>boost/100+'×';
+function frameLabel(){
+ const v=video;
+ if(!v?.scale)return 'Checking video';
+ if(!v.gpu)return selectedScale>1?'1× software fallback':'1× software';
+ if(v.rgb24)return '1× · 24-bit video';
+ if(v.downsample)return v.scale+'× GPU · downsampled';
+ return v.scale+'× GPU';
+}
+function frameSize(){
+ const v=video;
+ if(!v?.width||!v?.height)return '';
+ return v.width+'×'+v.height;
+}
+function videoSummary(){
+ const v=video;
+ if(!v?.scale)return 'Waiting for SwanStation';
+ const base=v.baseWidth&&v.baseHeight?v.baseWidth+'×'+v.baseHeight:'';
+ const pixels=frameSize();
+ return frameLabel()+(base&&pixels?' · '+base+(base===pixels?'':' → '+pixels):'')+' · PGXP '+(v.pgxp?'on':'off');
+}
+function videoNote(){
+ if(!video?.scale)return 'Waiting for the first frames.';
+ if(!video.gpu)return selectedScale>1?'SwanStation fell back to software. Quit and try Performance at 2×.':'Compatibility uses software rendering. Start with a GPU preset to change resolution here.';
+ if(video.rgb24)return '24-bit video stays at native detail. Check 3D models in town or in battle to compare scales.';
+ return 'Compare 3D edges in the same scene. Flat artwork and movies keep their original detail.';
+}
+function syncPlayerOptions(){
+ if(integrated)android.playerOptions(floating,boost,shortcut);
+}
+function speedControls(){
+ return `<div class="liveRow"><strong>Fast-forward</strong><div class="choice">
+ ${[150,200,300,400].map(n=>`<button data-rate="${n}" aria-pressed="${n===boost}">${n/100}×</button>`).join('')}</div></div>
+ <p class="quiet">Tap ≫${shortcut?' or click the right stick (R3)':''} to toggle. Sound mutes while fast-forwarding. Speed depends on the scene.</p>
+ <div class="inline flow playPrefs switchRow">
+ <button class="ghost" data-action="toggleR3" aria-pressed="${shortcut}">R3 shortcut ${shortcut?'on':'off'}</button>
+ <button class="ghost" data-action="toggleMenu" aria-pressed="${floating}">Floating button ${floating?'on':'off'}</button></div>`;
+}
+function liveSettings(){
+ if(!live)return;
+ const gpu=!!video?.gpu;
+ modal('SwanStation settings',`<div class="sessionPanel">
+ <strong class="liveReadout" id="activeVideo">${esc(videoSummary())}</strong>
+ <p id="videoNote" class="quiet">${esc(videoNote())}</p>
+ ${gpu?`<div class="liveRow"><strong>3D resolution</strong><div class="choice">
+ ${[1,2,3,5].map(n=>`<button data-scale="${n}" aria-pressed="${video.scale===n}">${n}×</button>`).join('')}</div></div>
+ <div class="liveRow"><strong>Texture filter</strong><div class="choice">
+ <button data-filter="nearest" aria-pressed="${!video.smooth}">Sharp</button><button data-filter="smooth" aria-pressed="${!!video.smooth}">Smooth</button></div></div>
+ <p class="quiet">Changes ${stopped?'resume play and ':''}last for this session. Launch preset stays at ${selectedScale}×.</p>`:''}
+ ${speedControls()}
+ <div class="inline flow playPrefs switchRow">
+ <button class="ghost" data-action="padGame" aria-pressed="${touch}">Touch pad ${touch?'on':'off'}</button>
+ ${split?'<button class="ghost" data-action="singleGame">Single screen</button>':''}
+ <button class="gold" data-action="close">Done</button></div></div>`);
+}
+function updatePrefs(){
+ const scroll=$('modal').scrollTop;
+ keepOptions();syncPlayerOptions();drawLaunch();
+ if(live)liveSettings();else gameSettings();
+ $('modal').scrollTop=scroll;
+}
+function playSetting(command){
+ $('modal').close();
+ control(command);
+}
+window.mistfallFast=enabled=>{
+ if(!live)return;
+ boosted=enabled;
+ drawLaunch();
+};
+
 function gameSettings(){
  if(importing||launchPending||live)return;
  modal('Game & controls',`<h3>Display</h3>
  <div class="inline flow playPrefs"><button class="ghost" aria-pressed="${two}" data-action="dualOn">Thor · Dual</button>
  <button class="ghost" aria-pressed="${!two}" data-action="dualOff">Single screen</button>
  <button class="ghost" aria-pressed="${touch}" data-action="toggleTouch">Touch pad ${touch?'on':'off'}</button></div>
- <p>Open Mistfall on the top screen. When a second display is available, the party view opens there. On one screen, swipe across the game to pause and open Party. Swipe right on Party to resume.</p>
+ <p>Open Mistfall on the top screen. When a second display is available, the party view opens there. On one screen, swipe across the game to pause and open Party. Swipe right on Party to resume. Android Back also works with the floating button hidden.</p>
+ <div class="sessionPanel">${speedControls()}</div>
  <h3>Game files</h3><p>${gameInfo.ready?esc(gameInfo.name):'One US Legend of Legaia CHD'} · ${gameInfo.bios?'Your BIOS':'Bundled OpenBIOS'}</p>
  <div class="inline flow"><button class="outline" data-action="gameFile">${gameInfo.ready?'Replace CHD':'Add CHD'}</button>
  <button class="ghost" data-action="biosFile">${gameInfo.bios?'Replace':'Add'} BIOS</button>
@@ -654,7 +739,7 @@ window.mistfallProgress=percent=>{
  $('loadProgress').value=percent;
 };
 window.mistfallHome=message=>{
- live=example=launchPending=stopped=split=hardware=false;frame=null;gameSpeed=importing=0;
+ live=example=launchPending=stopped=split=boosted=false;frame=video=null;liveHeroes=[];gameSpeed=importing=0;
  gameInfo=JSON.parse(android.playerInfo());
  if($('modal').open)$('modal').close();
  switchTab('party');
@@ -665,18 +750,30 @@ window.mistfallMode=(dual,paused,pad)=>{
  if(page!=='arts'&&page!=='party')switchTab('party');
  else drawParty();
 };
-window.mistfallStats=(raw,speed,gpu)=>{
+window.mistfallStats=(raw,speed,info)=>{
  if(!live)return;
- gameSpeed=speed;hardware=gpu;
+ const graphicsChanged=!!video?.gpu!==!!info?.gpu || video?.scale!==info?.scale || video?.smooth!==info?.smooth;
+ gameSpeed=speed;video=info;
+ // The panel can open before the first GPU frame or while a setting is pending.
+ if(graphicsChanged&&$('modal').open&&$('activeVideo')){
+   const scroll=$('modal').scrollTop;
+   liveSettings();
+   $('modal').scrollTop=scroll;
+ }
  try{frame=raw.startsWith('{')?JSON.parse(raw):null}catch{frame=null}
- if(page==='party')drawParty();else {drawLaunch();updateBudget()}
+ const roster=frame?.party?.map(m=>m.hero).filter(n=>Object.prototype.hasOwnProperty.call(Arts,n))||[];
+ const changed=roster.length>0&&roster.join()!==liveHeroes.join();
+ if(changed)liveHeroes=roster;
+ if(page==='party')drawParty();else {drawLaunch();if(changed)renderArts();else updateBudget()}
 };
 Object.assign(actions,{
  gameSettings,playNow,bootMods:()=>boot(true),bootOriginal:()=>boot(false),patchEdit:()=>{$('modal').close();openEditor()},
  gameFile:()=>playerTransfer(1),biosFile:()=>playerTransfer(2),importSave:()=>playerTransfer(3),exportSave:()=>playerTransfer(4),
  dualOn:()=>preferences(true,touch),dualOff:()=>preferences(false,touch),toggleTouch:()=>preferences(two,!touch),
  tryParty:()=>{$('modal').close();sampleParty()},
- resumeGame:()=>control('toggle'),padGame:()=>control('touch'),singleGame:()=>control('single'),
+ liveSettings,fastGame:()=>control('forward'),
+ toggleMenu:()=>{floating=!floating;updatePrefs()},toggleR3:()=>{shortcut=!shortcut;updatePrefs()},
+ resumeGame:()=>control('toggle'),padGame:()=>playSetting('touch'),singleGame:()=>playSetting('single'),
  stopGame:()=>modal('Close the game?',`<p>Save at an in-game save point first. Unsaved progress will be lost.</p>
  <div class="inline flow"><button class="gold" data-action="endGame">Quit game</button><button class="ghost" data-action="close">Cancel</button></div>`),
  endGame:()=>{$('modal').close();control('stop')}
@@ -709,7 +806,7 @@ function writeOpt(){
  download(settingsText(),name+'.opt');
 }
 function visualHelp(){
- if(integrated)return modal('Rendering options',`<p>Balanced uses 3× resolution and PGXP to reduce polygon wobble. Switch to Performance if audio breaks up or emulation falls below 100% speed. Choose Compatibility for native-resolution software rendering.</p>
+ if(integrated)return modal('Rendering options',`<p>Balanced uses 3× resolution and PGXP to reduce polygon wobble. Movies and title art keep their original detail. Open Settings during play to see actual dimensions or compare 3D scales in the same scene. Switch to Performance if audio breaks up or emulation falls below 100% speed. Choose Compatibility for native-resolution software rendering.</p>
  <p>Settings are remembered and take effect at launch. Speed measures the emulator against original timing, not game frames per second.</p>
  <button class="gold" data-action="close">Done</button>`);
  modal('Graphics and speed',`<p><b>RetroArch</b> · Use the SwanStation core with a hardware renderer. Select a preset and save the game-specific file. Reload the CHD and check Quick Menu → Core Options → Internal Resolution Scale.</p>
@@ -741,7 +838,14 @@ document.addEventListener('touchcancel',()=>{startTouch=null},{passive:true});
 const arrows={U:'↑',D:'↓',L:'←',R:'→'};
 const digits=(s,n=0)=>Array.from(s,(c,i)=>`<span class="arrow${i<n?' found':''}">${arrows[c]}</span>`).join('');
 function renderArts(){
- $('heroChoice').innerHTML=Object.keys(Arts).map(n=>`<button data-hero="${n}" aria-pressed="${n===hero}">${esc(n)}</button>`).join('');
+ const heroes=live?liveHeroes:Object.keys(Arts);
+ $('artTools').hidden=$('heroChoice').hidden=$('artslist').hidden=!heroes.length;
+ if(!heroes.length){
+   $('heroChoice').innerHTML=$('artslist').innerHTML='';
+   $('seq').textContent='Waiting for your party…';$('budget').hidden=true;return;
+ }
+ if(!heroes.includes(hero)){hero=heroes[0];seq=''}
+ $('heroChoice').innerHTML=heroes.map(n=>`<button data-hero="${n}" aria-pressed="${n===hero}">${esc(n)}</button>`).join('');
  $('pad').innerHTML=Object.entries({...arrows,X:'⌫'}).map(([d,a])=>`<button class="ghost" aria-label="${({U:'Up',D:'Down',L:'Left',R:'Right',X:'Backspace'})[d]}" data-dir="${d}">${a}</button>`).join('');
  const items=Arts[hero].map(([name,combo,ap,kind],i)=>({name,combo,ap,kind,i,fav:stars.includes(hero+':'+combo)})).filter(a=>a.combo.startsWith(seq)&&(!pinnedOnly||a.fav)).sort((a,b)=>Number(b.fav)-Number(a.fav));
  $('seq').innerHTML=digits(seq,seq.length)+' '+items.length+' matching Arts';
@@ -869,6 +973,9 @@ document.addEventListener('click',e=>{
    if(d.load){loadProfile(profiles[+d.load].raw,false);return}
    if(d.delete){if(confirm('Delete this saved profile?')){profiles.splice(+d.delete,1);store();renderProfiles()}return}
    if(d.format){format=d.format;document.querySelectorAll('[data-format]').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.format===format)));preview();return}
+   if(d.rate&&[150,200,300,400].includes(+d.rate)){boost=+d.rate;updatePrefs();return}
+   if(live&&d.scale&&[1,2,3,5].includes(+d.scale)){playSetting('scale'+d.scale);return}
+   if(live&&['nearest','smooth'].includes(d.filter)){playSetting(d.filter);return}
    if(d.quality){quality=Number(d.quality);if(integrated){selectedScale=targets[quality][1];keepOptions()}drawVisuals();return}
    if(d.artsFor){hero=d.artsFor;seq='';if(pinnedOnly)pinned();actions.lower();return}
    if(d.hero){hero=d.hero;seq='';renderArts();return}

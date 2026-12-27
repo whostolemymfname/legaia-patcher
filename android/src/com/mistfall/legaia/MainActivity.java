@@ -107,6 +107,12 @@ public final class MainActivity extends Activity {
                 }
             });
         }
+        @JavascriptInterface public void playerOptions(final boolean floating, final int boost,
+                                                      final boolean shortcut) {
+            runOnUiThread(new Runnable() {
+                @Override public void run() { if (editor!=null) screen.options(floating,boost,shortcut); }
+            });
+        }
         @JavascriptInterface public void playerControl(final String action) {
             runOnUiThread(new Runnable() {
                 @Override public void run() { if (editor!=null) screen.control(action); }

@@ -1,5 +1,12 @@
 # Mistfall releases
 
+## 0.5.0-alpha.2 · SwanStation controls
+
+- Install [Mistfall Play](PLAY.md) over alpha 1. The upper screen starts clear. Swipe or use Android Back to access controls, or restore the floating button in Settings.
+- Choose a 1.5×, 2×, 3× or 4× fast-forward target. Click R3 or tap ≫ to toggle. Audio returns at normal speed.
+- Switch GPU scale and texture filtering for the running session. The companion shows the renderer and measured source size, including 24-bit video. Fixed a blank picture during live scale changes on the test disc.
+- Party and Arts now share a roster that accounts for the prefilled opening records and battle seats. [Thor checklist](TESTING.md) and [artist brief](ARTWORK.md).
+
 ## 0.5.0-alpha.1 · Mistfall Play
 
 - [One ARM64 APK](PLAY.md) with SwanStation, OpenBIOS, CHD import, audio, gamepad and optional touch controls.
