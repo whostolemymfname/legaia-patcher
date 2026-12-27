@@ -1,5 +1,13 @@
 # Mistfall releases
 
+## 0.5.0-alpha.14 · Victory and idle portraits
+
+- **Victory** shows EXP, gold, level changes and newly learned Arts with their directions. Check **Last win** on Party until the next fight. Try **Settings → Preview battle → Victory** without a save.
+- Tap the timer to see damage dealt, damage taken and in-game time. Only observed HP loss counts. An alert appears when a hero learns a tracked Art.
+- **Settings → Bestiary** remembers named enemies, their observed maximum HP, sightings and wins across saves on this device. Single-screen play also tracks battles while the companion is hidden.
+- Lone enemies get a larger portrait. Tap an enemy and tap its picture to zoom. **Idle loop** samples a few poses during normal-speed command selection on the Thor. Choose **Settings → Companion layout → Enemy portraits → Still** to turn it off. Groups and unavailable animations keep a static picture or icon.
+- Reports now include battle totals, victory readings, model pose counts and animation steps for visible Party views. No model images are saved. Real movement and capture costs still need a Thor check.
+
 ## 0.5.0-alpha.13.1 · Learned Arts and compact combat
 
 - Check **✓ Learned** and **Unlearned** in Live Arts and the full guide. Each hero has a separate count out of 15. Super Arts and unavailable readings have no badge.

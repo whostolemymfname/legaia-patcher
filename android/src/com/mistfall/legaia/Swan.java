@@ -39,6 +39,10 @@ final class Swan implements Runnable {
     private static native void portraitWatch(int mask);
     private static native int[] portraitPixels(int slot);
     private final int[] models=new int[8];
+    private final boolean[] idle=new boolean[1];
+    private boolean followBattle;
+    private volatile boolean motion=true;
+    void portraitMotion(boolean enabled) { motion=enabled; }
     private final PortraitSession portraits=new PortraitSession(new PortraitSession.Renderer() {
         @Override public void watch(int slots) { portraitWatch(slots); }
         @Override public String capture(int slot) {
@@ -70,6 +74,7 @@ final class Swan implements Runnable {
     static final ScheduledExecutorService WORKER = Executors.newSingleThreadScheduledExecutor();
 
     interface Listener {
+        void observe(String values);
         void status(String values, int speed, String video, int sampleId, String images);
         void finished(String error);
         void problem(String message);
@@ -232,8 +237,11 @@ final class Swan implements Runnable {
         Arrays.fill(models,0);
         int sampleId=0;
         String current=null;
-        if (companionVisible || recordingBattle || LiveParty.inBattle(ram)) {
-            current=LiveParty.read(ram,pause,models);
+        boolean inBattle=LiveParty.inBattle(ram);
+        if (inBattle) followBattle=true;
+        idle[0]=false;
+        if (companionVisible || recordingBattle || followBattle) {
+            current=LiveParty.read(ram,pause,models,idle);
             if ("loading".equals(current)) Arrays.fill(models,0);
             if (recordingBattle) {
                 try {
@@ -246,9 +254,22 @@ final class Swan implements Runnable {
                 }
             }
         }
+        // Keep result counters separate from active combatants. Once battle
+        // teardown starts it is unsafe to follow the actor pointers.
+        if (inBattle && "loading".equals(current)) {
+            String result=LiveParty.results(ram);
+            if (result!=null) current=result;
+        }
+        if (followBattle) {
+            // Single-screen play has no visible dashboard. Pass just the
+            // observations through the first valid field frame, without
+            // drawing cards, encoding extra poses or recording a UI view.
+            if (!companionVisible) listener.observe(current);
+            if (!inBattle && !"loading".equals(current)) followBattle=false;
+        }
         String images;
         try {
-            images=portraits.update(models,companionVisible,pause);
+            images=portraits.update(models,companionVisible,pause,motion && !clock.fast() && idle[0]);
         } catch (RuntimeException | OutOfMemoryError error) {
             portraits.clear();
             images="{}";
@@ -260,7 +281,7 @@ final class Swan implements Runnable {
             recentVideo.addLast(videoSample(video));
             lastVideoSample=frameNumber;
         }
-        // Hidden single-screen mode can collect a report without waking the WebView.
+        // Hidden single-screen mode skips graphics and UI status updates.
         if (!companionVisible) return;
         if (!scanResult.isEmpty())
             video=video.substring(0,video.length()-1)+",\"scanResult\":\""+scanResult+"\"}";

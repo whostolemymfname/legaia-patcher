@@ -450,26 +450,47 @@ function updateUnit(data){
  const state=unit.hp===0?'KO':unit.turn==='command'?'Choosing a command':unit.turn==='action'?'Acting':'';
  const row=(k,v)=>`<div class="between"><span>${k}</span><b>${esc(v)}</b></div>`;
  const portrait=enemy?MistDashboard.portrait(unit):'';
- const markup=`${portrait?MistDashboard.portraitHTML(unit):''}<h3>${esc(title)}${unit.hero?' · Lv '+unit.level:''}</h3>
+ const entry=live&&enemy?bestiary.lookup(unit.name):null;
+ const count=enemy?MistDashboard.poseCount(unit):0;
+ const detailKey=JSON.stringify([unit,portrait,count,entry?.seen,document.body.dataset.motion]);
+ if(inspected.signature===detailKey)return;
+ inspected.signature=detailKey;
+ const picture=portrait?`<button class="zoomPose" data-action="poseZoom" aria-label="Toggle larger portrait" aria-pressed="${!!inspected.big}">${MistDashboard.portraitHTML(unit)}${icon('expand')}</button>`:'';
+ const markup=`${picture}<div class="unitDetails"><h3>${esc(title)}${unit.hero?' · Lv '+unit.level:''}</h3>
  ${row('HP',fmt(unit.hp)+' / '+fmt(unit.maxHp)+(unit.pct==null?'':' · '+unit.pct+'%'))}
  ${portrait?row('Portrait',portrait==='model'?'In-game model':'Illustration'):''}
+ ${count>1&&document.body.dataset.motion==='true'?row('Idle poses',count):''}
+ ${entry?row('Seen',entry.seen)+row('Battles won',entry.wins):''}
  ${!enemy?row('MP',fmt(unit.mp)+' / '+fmt(unit.maxMp)):''}
  ${unit.ap!=null?row('AP',unit.ap):''}
  ${unit.exp!=null?row('Total EXP',fmt(unit.exp)):''}
  ${unit.nextExp>unit.exp?row('EXP to next level',fmt(unit.nextExp-unit.exp)):''}
  ${state?row('Now',state):''}
- ${tags.length?row('Status',tags.join(' · ')):''}`;
+ ${tags.length?row('Status',tags.join(' · ')):''}</div>`;
  const target=$('unitStats');
- if(target.innerHTML!==markup)target.innerHTML=markup;
+ target.innerHTML=markup;
+}
+actions.poseZoom=()=>{
+ if(!inspected)return;
+ inspected.big=!inspected.big;
+ $('unitStats').querySelector('.zoomPose')?.setAttribute('aria-pressed',String(inspected.big));
+};
+const reduceMotion=window.matchMedia?.('(prefers-reduced-motion: reduce)');
+reduceMotion?.addEventListener?.('change',syncMotion);
+function syncMotion(){
+ const moving=!board.motion&&!reduceMotion?.matches;
+ document.body.dataset.motion=String(moving);
+ if(typeof android?.portraitMotion==='function')android.portraitMotion(moving);
 }
 const boardChoices={
  combat:['Battle view','Live Arts','Party first','Enemy HP'],
  layout:['Party cards','Detailed','Compact'],
  text:['Text size','Normal','Large'],
  changes:['HP changes','Show','Hide'],
+ motion:['Enemy portraits','Idle loop','Still'],
  textures:['Texture stats','Auto','Full','Compact','Hide']
 };
-const board={combat:0,layout:0,text:0,changes:0,textures:0};
+const board={combat:0,layout:0,text:0,changes:0,textures:0,motion:0};
 try{
  const pref=JSON.parse(localStorage.getItem('mistfall-companion')||'{}');
  for(const k of Object.keys(board))if(Number.isInteger(pref[k])&&pref[k]>=0&&pref[k]<boardChoices[k].length-1)board[k]=pref[k];
@@ -479,6 +500,7 @@ function storeBoard(){
 }
 function boardLink(){
  return `<div class="companionActions"><button data-action="boardSettings" class="outline boardLink">${icon('party')} Companion layout</button>
+ ${integrated?`<button data-action="bestiary" class="outline boardLink">${icon('book')} Bestiary</button>`:''}
  ${canRecord?`<button data-action="battlePanel" class="outline boardLink">${icon('swords')} Battle report</button>`:''}</div>`;
 }
 function boardSettings(){
@@ -486,6 +508,7 @@ function boardSettings(){
   `<div class="liveRow"><strong>${label}</strong><div class="choice" role="group" aria-label="${label}">${list.map((name,i)=>`<button data-board="${key}" data-choice="${i}" aria-pressed="${board[key]===i}">${name}</button>`).join('')}</div></div>`).join('');
  modal('Companion layout',`<div class="sessionPanel boardOptions">${rows}
  <p class="quiet">Live Arts follows the fighter choosing a command. It checks AP and the full attack bar, including Spirit. Enemy HP keeps the classic layout. Party first puts your heroes on top. The full Arts guide stays open until you leave it.</p>
+ <p class="quiet">Idle loop uses a few poses from your game while you choose a command against one enemy. Groups, short turns and reduced motion use a still. Tap the enemy for a larger view.</p>
  <p class="quiet">Automatic texture stats show the full row in the field and a short row during battle. Tap the arrow on the row to change it.</p>
  <div class="between flow">${live||example?'':'<button class="outline" data-action="tryParty">Preview battle</button>'}
  <button class="gold" data-action="close">Done</button></div></div>`);
@@ -493,6 +516,7 @@ function boardSettings(){
 function updateBoard(key,n){
  if(!Object.prototype.hasOwnProperty.call(board,key)||!Number.isInteger(n)||n<0||n>=boardChoices[key].length-1)return;
  board[key]=n;storeBoard();
+ if(key==='motion')syncMotion();
  if(page==='party')drawParty();
 }
 function boardState(data){
@@ -503,6 +527,7 @@ function boardState(data){
  state.typeSize=board.text?'large':'normal';
  state.live=String(live);
  state.demo=String(example);
+ state.freezePose=String(!!data?.paused||!!data?.battle&&!data.enemies.some(m=>m.hp>0));
  const compact=board.textures===2||!board.textures&&battle;
  $('textureStrip').dataset.compact=String(compact);
  $('foldStats').setAttribute('aria-expanded',String(!compact));
@@ -510,6 +535,7 @@ function boardState(data){
  $('trialBar').hidden=!example;
  battleTools();
  if(example){
+   for(const id of ['demoMode','demoHit','demoHeal','demoWin'])$(id).hidden=!!demoVictory;
    $('demoMode').textContent=battle?'Field':'Battle';
    $('demoHit').disabled=!data.party.some(m=>m.hp>0)&&!data.enemies.some(m=>m.hp>0);
    $('demoHeal').disabled=!data.party.some(m=>m.hp<m.maxHp);
@@ -536,6 +562,158 @@ const partyDemo={
  enemies:[{name:"Gimard",hp:622,maxHp:1350},{name:"Mist Wisp",hp:148,maxHp:940}],battle:true};
 const clock=frames=>[Math.floor(frames/216000),Math.floor(frames/3600)%60,Math.floor(frames/60)%60].map(n=>String(n).padStart(2,'0')).join(':');
 const fmt=n=>n.toLocaleString('en-US');
+// Session-only battle history. Bestiary totals are the only data written to disk.
+const ledger=MistLedger.create(),bookKey='mistfall-bestiary-us-1';
+let bestiary;
+try{bestiary=MistBestiary.create(localStorage.getItem(bookKey))}catch{bestiary=MistBestiary.create()}
+let battleInfo=ledger.update(null,0),onResults=false,demoVictory=null,noticeTimer,pendingArts=[];
+let bookSaved=true,summaryKey='';
+const duration=seconds=>Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');
+function knownMove({hero,id}){
+ return Arts[hero]?.find(a=>a[4]===id);
+}
+function announce(items){
+ const entries=items.filter(item=>knownMove(item));
+ if(!entries.length)return;
+ clearTimeout(noticeTimer);
+ const n=$('artNotice');
+ n.innerHTML=icon('spark')+`<div><small>New Art learned</small>${entries.map(item=>{
+   const [name]=knownMove(item);
+   return `<strong>${esc(item.hero)} · ${esc(name)}</strong>`;
+ }).join('')}</div>`;
+ n.hidden=false;
+ noticeTimer=setTimeout(()=>{n.hidden=true},3000);
+}
+function observeBattle(raw,shown){
+ if(!live)return;
+ battleInfo=ledger.update(raw,globalThis.performance?.now()??Date.now());
+ if(bestiary.observe(battleInfo)){
+   try{localStorage.setItem(bookKey,bestiary.serialize());bookSaved=true}catch{bookSaved=false}
+ }
+ if(raw?.result)onResults=!!battleInfo.victory;
+ else if(raw?.battle!=null)onResults=false;
+ if(raw?.battle&&battleInfo.learned.length)pendingArts.push(...battleInfo.learned);
+ if(!battleInfo.victory&&!battleInfo.live&&!raw?.battle&&raw)pendingArts=[];
+ if(shown&&pendingArts.length){
+   if(!onResults)announce(pendingArts);
+   pendingArts=[];
+ }
+ if(shown&&onResults)$('artNotice').hidden=true;
+}
+// On one screen the game runs while the companion is hidden. Only update
+// history, with no WebView layout work until the user swipes back.
+window.mistfallObserve=value=>{
+ let raw=null;
+ try{if(value.startsWith('{'))raw=JSON.parse(value)}catch{}
+ observeBattle(raw,false);
+};
+function fightNumbers(info){
+ return `<div class="fightNumbers">
+ <div>${icon('swords')}<span>Dealt</span><b>${fmt(info.dealt)}</b></div>
+ <div>${icon('shield')}<span>Taken</span><b>${fmt(info.taken)}</b></div>
+ <div>${icon('clock')}<span>Time</span><b>${duration(info.seconds)}</b></div></div>`;
+}
+function rewardLabel(n){return n==null?'—':'+'+fmt(n)}
+const directionIcon=d=>`<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 14V2 M3 7L8 2L13 7" transform="rotate(${({U:0,R:90,D:180,L:270})[d]} 8 8)" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+function victoryHTML(win){
+ const count=win.heroes.length,shared=win.heroes.every(m=>m.exp===win.exp);
+ const names=win.foes.length?[...new Set(win.foes)].join(' · '):'Enemies';
+ const team=win.heroes.map(m=>{
+   const up=m.level>m.from;
+   return `<div class="wonHero" data-hero="${esc(m.hero)}"><i class="face"></i>
+    <div><b>${esc(m.hero)}</b><span>Lv ${m.from}${up?' → '+m.level:''}</span></div>
+    ${up?'<strong>Level up</strong>':''}
+    ${!shared?`<small>${rewardLabel(m.exp)} EXP</small>`:''}</div>`;
+ }).join('');
+ const moves=win.learned.map(item=>{
+   const a=knownMove(item);
+   if(!a)return '';
+   return `<div class="wonArt"><strong>${count>1?esc(item.hero)+' · ':''}${esc(a[0])}</strong>
+    <span class="steps" aria-label="${a[1]}">${[...a[1]].map(directionIcon).join('')}</span></div>`;
+ }).join('');
+ return `<div class="spoils">
+ <div class="rewardBar"><div>${icon('spark')}<b>${shared?rewardLabel(win.exp):'Per hero'}</b> EXP${shared&&count>1?' each':''}</div>
+ <div>${icon('coin')}<b>${rewardLabel(win.gold)}</b> G</div></div>
+ <div class="prizes"><div class="winners" data-count="${count}">${team}</div>
+ <div class="wonArts"><h3>${moves?'New Arts':'Defeated'}</h3>${moves||`<strong>${esc(names)}</strong>`}</div></div>
+ ${fightNumbers(win)}</div>`;
+}
+function statsContent(info){
+ return fightNumbers(info)+`<p class="quiet">HP lost between readings. Overkill is excluded. Healing between samples can hide damage. Time follows the game clock until the last enemy falls.</p>`;
+}
+const bestiaryButton=()=>`<button class="outline" data-action="bestiary">${icon('book')} Bestiary</button>`;
+const closeButton='<button class="ghost" data-action="close">Done</button>';
+function openStats(){
+ if(!battleInfo.live)return;
+ modal('Battle statistics',`<div id="runningStats">${statsContent(battleInfo.live)}</div><div class="between">${bestiaryButton()}${closeButton}</div>`);
+}
+function showWin(){
+ const win=battleInfo.victory;
+ if(!win)return;
+ modal('Last victory',`<div class="recapNames">${esc(win.foes.join(' · ')||'Battle won')}</div>${victoryHTML(win)}
+ <div class="between">${bestiaryButton()}${closeButton}</div>`);
+}
+function showBestiary(){
+ const entries=bestiary.list();
+ const label=n=>fmt(n)+' species';
+ const cards=entries.map(m=>{
+   const hp=m.low===m.high?fmt(m.high):fmt(m.low)+'–'+fmt(m.high);
+   return `<div class="beastRow"><div>${icon('beast')}<b>${esc(m.name)}</b></div><strong>${hp}</strong><span>${fmt(m.seen)}</span><span>${fmt(m.wins)}</span></div>`;
+ }).join('');
+ modal('Bestiary',`<div class="between guideHeader"><span>${icon('book')} ${label(entries.length)} recorded</span>
+ ${entries.length>6?'<input id="findBeast" type="search" placeholder="Search enemies" aria-label="Search enemies">':''}</div>
+ ${cards?`<div class="beastRow headers"><div>Enemy</div><span>Max HP</span><span>Seen</span><span>Wins</span></div>
+ <div id="species">${cards}</div>`:''}
+ <p id="noSpecies" ${cards?'hidden':''}>${cards?'No matching enemies.':'Fight a named enemy to start your bestiary.'}</p>
+ <p class="quiet">Seen counts individual foes. Wins counts battles won against that species. Max HP shows the range you’ve encountered.</p>
+ <div class="between"><span class="quiet">${bookSaved?'On this device · All saves':'Storage unavailable · This session only'}</span>${closeButton}</div>`);
+ if(entries.length>6)$('findBeast').oninput=e=>{
+   const needle=e.target.value.trim().toLowerCase();
+   let found=false;
+   Array.from($('species').children).forEach((node,i)=>{
+     node.hidden=!entries[i].name.toLowerCase().includes(needle);
+     if(!node.hidden)found=true;
+   });
+   $('noSpecies').hidden=found;
+ };
+}
+function drawRecap(data){
+ const current=live&&data?.battle?battleInfo.live:null;
+ const win=example?demoVictory:live&&onResults?battleInfo.victory:null;
+ const button=$('fightClock');
+ button.hidden=!current;
+ if(current&&button.textContent!==duration(current.seconds))button.textContent=duration(current.seconds);
+ $('lastWin').hidden=!live||!!win||!battleInfo.victory;
+ $('victory').hidden=!win;
+ $('encounter').hidden=!!win;
+ if(win){
+    document.body.dataset.board='victory';
+    $('saveLabel').textContent=example?'Simulated · Victory':'Victory';
+    $('scene').textContent=win.foes.join(' · ')||'Battle won';
+    $('resources').hidden=true;
+    const key=JSON.stringify(win);
+    if(key!==summaryKey){
+      $('victory').innerHTML=victoryHTML(win)+`<div class="winActions">${example?'<button class="gold" data-action="dismissWin">Back to battle</button>':bestiaryButton()}</div>`;
+      summaryKey=key;
+    }
+ }else summaryKey='';
+ if($('modal').open&&$('modaltitle').textContent==='Battle statistics'){
+   if(current){
+     const html=statsContent(current);
+     if($('runningStats').innerHTML!==html)$('runningStats').innerHTML=html;
+   }else $('modal').close();
+ }
+}
+function previewVictory(){
+ if(!example||live)return;
+ demoVictory={foes:['Gimard'],dealt:99,taken:48,seconds:72,gold:15,exp:42,
+    heroes:[{hero:'Vahn',level:2,from:1,exp:42}],learned:[8,14,13].map(id=>({hero:'Vahn',id}))};
+ drawParty();
+}
+Object.assign(actions,{bestiary:showBestiary,battleStats:openStats,lastWin:showWin,demoWin:previewVictory,
+ dismissWin:()=>{demoVictory=null;drawParty()}});
+
+
 const showSave=()=>records.find(s=>s.block===picked)||records[0];
 const activeParty=()=>live?frame:example?demoFrame:showSave();
 const visible=()=>!document.hidden&&['party','arts'].includes(page);
@@ -566,6 +744,7 @@ function drawParty(){
       shownGold=data.gold;
    }
  }
+ drawRecap(data);
  if(live){drawLaunch();return}
  $('cardTools').hidden=!has&&!linkedCard&&!live;
  $('changeCard').hidden=!!live||!!linkedCard;
@@ -610,11 +789,12 @@ function forgetCard(){
 }
 function sampleParty(){
  if(live||busyCard||linkedCard)return;
- example=true;cardMessage='';demoFrame=Companion.create().update(partyDemo,0);
+ demoVictory=null;example=true;cardMessage='';demoFrame=Companion.create().update(partyDemo,0);
  clearTimeout(deltaTimer);drawParty();
 }
 function sampleChange(action){
  if(live||!example||!demoFrame)return;
+ demoVictory=null;
  const d=demoFrame,t=Companion.create();
  t.update(d,0);
  const toggle=action==='mode',heal=action==='heal';
@@ -790,7 +970,7 @@ function drawLaunch(){
  $('cardTools').hidden=true;
  $('changeCard').hidden=true;
  $('runBar').hidden=!live;
- $('textureStrip').hidden=!live||!canAuto||board.textures===3;
+ $('textureStrip').hidden=!live||!canAuto||board.textures===3||onResults;
  if(live&&canAuto)refreshAutomatic();
  $('goEditor').hidden=live;
  $('focus').hidden=live;
@@ -804,7 +984,7 @@ function drawLaunch(){
  $('playBadge').textContent=live?'Party':'Play';
  $('playerTitle').textContent='Mistfall';
  if(live){
-    $('emptyLive').hidden=!!frame;
+    $('emptyLive').hidden=!!frame||onResults;
     const pace=stopped?'Paused':gameSpeed>0?gameSpeed+'% speed':'Starting';
     $('gameStatus').textContent=pace+' · '+frameLabel();
     $('gameStatus').dataset.size=frameSize()+(video?.smart?' · Smart'+(video.sharpen?'+':''):'');
@@ -930,7 +1110,7 @@ function syncDim(){
 }
 function syncPlayerOptions(){
  if(!integrated)return;
- syncDim();
+ syncDim();syncMotion();
  android.playerOptions(floating,boost,shortcut,aspect);
  if(typeof android.controllerMap==='function')android.controllerMap(mapping.join(','));
  if(typeof android.videoOptions==='function'){
@@ -1637,6 +1817,14 @@ function recordView(id){
    const row=node=>{
      const result={health:node.dataset.health,turn:node.dataset.turn};
      if(node.dataset.portrait!=null)result.portrait=node.dataset.portrait||'icon';
+     // Only sample the animation timeline during an explicit recording.
+     // A pose count alone cannot tell us if Android actually ran the loop.
+     if(result.portrait==='model'&&!$('encounter').hidden){
+       const strip=node.querySelector?.('.poseStrip');
+       const animation=strip?.getAnimations?.().find(a=>a.animationName==='battleIdle'&&a.playState==='running');
+       const progress=animation?.effect?.getComputedTiming?.().progress;
+       if(Number.isFinite(progress))result.poseStep=Math.min(strip.children.length-1,Math.round(progress*strip.children.length));
+     }
      for(const el of node.querySelectorAll('[data-read]'))result[el.dataset.read]=el.textContent;
      return result;
    };
@@ -1644,6 +1832,8 @@ function recordView(id){
      viewport:{width:window.innerWidth,height:window.innerHeight,density:window.devicePixelRatio}};
    if(page==='party')Object.assign(view,{arts:turnInfo,board:document.body.dataset.board,scene:$('scene').textContent,
      label:$('saveLabel').textContent,changes:!board.changes,
+     stats:battleInfo.live,victory:onResults?battleInfo.victory:null,
+     poses:frame?.enemies?.map(MistDashboard.poseCount)||[],motion:document.body.dataset.motion==='true',
      gold:$('resources').hidden||$('wallet').hidden?null:$('wallet').textContent,
      party:Array.from($('partyGrid').children,row),enemies:Array.from($('opponents').children,row)});
    if(page==='arts')Object.assign(view,{hero,budget:$('budget').textContent});
@@ -1741,6 +1931,8 @@ window.mistfallProgress=percent=>{
 };
 window.mistfallHome=(message,newPack=false)=>{
  const packImport=importing===5||importing===6;
+ ledger.reset();battleInfo=ledger.update(null,0);onResults=false;demoVictory=null;
+ clearTimeout(noticeTimer);$('artNotice').hidden=true;pendingArts=[];
  tracker.reset();MistDashboard.setPortraits(null);clearTimeout(deltaTimer);demoFrame=inspected=null;
  baseView=false;scanPending=null;scenePending=capturing=false;
  turnHero='';live=example=launchPending=stopped=split=boosted=false;frame=video=null;liveHeroes=[];gameSpeed=importing=0;
@@ -1773,7 +1965,8 @@ window.mistfallStats=(raw,speed,info,sampleId=0,images=null)=>{
  }
  let parsed=null;
  try{if(raw.startsWith('{'))parsed=JSON.parse(raw)}catch{}
- frame=tracker.update(parsed,globalThis.performance?.now()??Date.now());
+ observeBattle(parsed,true);
+ frame=tracker.update(parsed?.result?null:parsed,globalThis.performance?.now()??Date.now());
  if(!frame?.battle||images)MistDashboard.setPortraits(frame?.battle?images:null);
  turnHero=MistCombat.fighter(frame,turnHero)?.hero||'';
  expireChanges();
@@ -1884,7 +2077,7 @@ document.addEventListener('touchcancel',()=>{releaseControl();startTouch=null},{
 
 
 const arrows={U:'↑',D:'↓',L:'←',R:'→'};
-const digits=(s,n=0)=>Array.from(s,(c,i)=>`<span class="arrow${i<n?' found':''}">${arrows[c]}</span>`).join('');
+const digits=(s,n=0)=>Array.from(s,(c,i)=>`<span class="arrow${i<n?' found':''}" aria-label="${arrows[c]}">${directionIcon(c)}</span>`).join('');
 function renderArts(){
  const heroes=live?liveHeroes:Object.keys(Arts);
  $('artTools').hidden=$('heroChoice').hidden=$('artslist').hidden=!heroes.length;

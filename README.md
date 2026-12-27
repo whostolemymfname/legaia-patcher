@@ -11,15 +11,25 @@
 3. To continue an existing save, use **Import card** before starting a new game. See [memory card setup](PLAY.md#first-launch).
 4. Tap **Play** for the original rules at 3× Balanced. To change the rules, choose **Patches → Back to Play → Play**, then review the selection. Mistfall applies enabled patches at launch. Your original CHD stays intact.
 
-**Updating from Alpha 10 through 13?** Back up your card and quit the game. From home, choose **Update → Download update → Install update**. From Alpha 9 or earlier, use the APK link above once because the repository moved. Install over the existing player to keep your saves and gallery.
+**Updating from Alpha 10 through 13.1?** Back up your card and quit the game. From home, choose **Update → Download update → Install update**. From Alpha 9 or earlier, use the APK link above once because the repository moved. Install over the existing player to keep your saves and gallery.
 
-## Alpha 13.1 combat companion
+## Alpha 14 · Victory and the bestiary
+
+Tap the battle timer for damage dealt and taken. Watch for a **New Art learned** alert, then check the arrows again on **Victory**. The recap shows EXP, gold, level changes and battle time. Missed it during fast-forward? Tap **Last win** on Party before the next battle.
+
+![Victory preview with EXP, gold, a level-up and three new Arts](docs/victory-alpha14.jpg)
+
+*Simulated battle on a 538 × 469 display. Open Settings → Preview battle → Victory to try it.*
+
+**Settings → Bestiary** keeps a local record of the enemies you’ve seen, their maximum HP and your wins across saves. Preview battles never count.
+
+## Live Arts and enemy portraits
 
 Keep **Party** open on the lower screen. **Live Arts** shows moves that fit the current fighter’s AP and attack bar. Use Spirit, then check the extra space on the next turn. Enter a direction to narrow the list. Enemy HP stays in view as you scroll. Tap **All Arts** to browse freely.
 
 Look for **✓ Learned** or **Unlearned** alongside the arrows. A new regular Art can still fit the bar. Open **All Arts** to check how many of that hero’s 15 tracked Arts you know. Super Arts have no badge.
 
-Tap an enemy to enlarge its portrait. Mistfall tries to render one pose from the model SwanStation is drawing in your game. This is experimental. If a pose is unavailable, Gimard has an illustration and other foes keep their icon. HP works independently. The model stays on your device.
+Tap an enemy, then tap its picture to zoom. Against a lone enemy on the Thor, leave the command menu open for a few seconds at normal speed. **Idle loop** tries to capture 3–6 different poses from your running game. When there aren’t enough, Mistfall keeps a still, the Gimard illustration or a generic icon. Choose **Settings → Companion layout → Enemy portraits → Still** to turn off the loop.
 
 ![Vahn beside the move list with a Learned badge for Hyper Elbow](docs/companion-solo.jpg)
 
@@ -35,7 +45,7 @@ Tap an enemy to enlarge its portrait. Mistfall tries to render one pose from the
 
 ## Battle dashboard
 
-**Settings → Preview battle** lets you try the dashboard without starting a game. Tap **Damage**, **Heal** or **Field**. Tap a portrait or an enemy for details. Choose **Play** to go home.
+**Settings → Preview battle** lets you try the dashboard without starting a game. Tap **Damage**, **Heal**, **Victory** or **Field**. Tap a portrait or an enemy for details. Choose **Play** to go home.
 
 On the Thor, leave **Party** open below the game. When a fight starts, up to five enemy HP bars appear above your heroes. Gold marks the combatant choosing a command or acting when Mistfall can identify them. Red and green numbers show recent HP changes. In the field, check how much EXP each hero needs. If you're reading **Arts**, your move list stays open when combat starts.
 

@@ -1,0 +1,150 @@
+/* Each step is a separate pose captured by the emulator. No interpolation. */
+.poseStrip{display:flex;height:100%;width:100%}
+.foePortrait.model .poseStrip img{flex:0 0 100%;min-width:0;transform:none}
+@keyframes battleIdle{to{transform:translateX(calc(-100% * var(--poses)))}}
+@media(prefers-reduced-motion:no-preference){
+ body[data-motion=true][data-freeze-pose=false] .foe:not([data-health=out]) .poseStrip,
+ body[data-motion=true][data-freeze-pose=false] #unitStats .poseStrip{
+  animation:battleIdle var(--cycle) steps(var(--poses),end) infinite}
+}
+#unitStats .foePortrait{width:100%;margin:0}
+#unitStats .zoomPose{display:block;width:min(74vw,50vh,300px);position:relative;overflow:hidden;margin:0 auto 12px;padding:0}
+.zoomPose>.ic{position:absolute;right:7px;bottom:7px;background:#09121ed9;border-radius:5px;padding:3px;width:23px;height:23px}
+#unitStats .zoomPose[aria-pressed=true]{width:min(94%,69vh,415px)}
+@media(orientation:landscape) and (min-width:461px){
+ #unitStats:has(.zoomPose[aria-pressed=false]){display:grid;grid-template-columns:48% minmax(0,1fr);align-items:center;gap:15px}
+ #unitStats .zoomPose[aria-pressed=false]{margin:0;width:100%}
+ .unitDetails .between{font-size:14px}
+ #unitStats .unitDetails .between{padding-block:5px}
+}
+.arrow svg{width:76%;height:76%;display:block}
+#opponents[data-count="1"] .foe:not([data-portrait=""]){
+ --side:clamp(78px,20vh,148px);padding-left:calc(var(--side) + 20px)}
+#opponents[data-count="1"] .foe>.foePortrait{border-radius:13px}
+#opponents[data-count="1"] .foePortrait.model{
+ background:radial-gradient(ellipse at 50% 78%,#a9685159 0%,#352332 50%,#140e1e 95%);border-color:#d29f7694}
+#opponents[data-count="1"] .foePortrait.model img{filter:brightness(1.12)}
+#battleTools #fightClock,#battleTools #lastWin{color:var(--mint);font-variant-numeric:tabular-nums;background:#0b242cde}
+#battleTools #fightClock{min-width:52px}
+#battleTools #fightClock:before{content:"";border:1.5px solid currentColor;border-radius:50%;width:10px;height:10px;
+ background:linear-gradient(currentColor,currentColor) center 2px/1px 4px no-repeat,linear-gradient(currentColor,currentColor) 5px center/3px 1px no-repeat}
+@media(max-width:525px){#battleTools #fightClock:before{display:none}}
+#artNotice{
+ display:flex;position:fixed;bottom:max(6px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);
+ width:max-content;max-width:92vw;align-items:center;gap:10px;z-index:7;pointer-events:none;
+ color:#fff2d2;line-height:1.24;background:linear-gradient(120deg,#153e3f,#102431 80%);border:1px solid #cfa764;
+ box-shadow:0 4px 14px #030a10b3,inset 0 0 14px #98f6ed12;border-radius:12px;padding:7px 18px}
+#artNotice .ic{width:27px;height:27px}
+#artNotice small{display:block;color:var(--mint);font-size:10px;letter-spacing:.12em;text-transform:uppercase;font-weight:700}
+#artNotice strong{display:block;font:19px/1.22 Georgia,serif}
+
+body.focus[data-companion=true][data-tab=party][data-board=victory]:before{
+ background:linear-gradient(180deg,#081319bd 0%,#1328293d 27%,#081925 95%),
+ linear-gradient(90deg,#071421e8,transparent 78%),var(--art-genesis) center 41%/cover}
+body.focus[data-companion=true][data-tab=party][data-board=victory] .hero{flex-basis:68px}
+body.focus[data-companion=true][data-tab=party][data-board=victory] #saveLabel{
+ font-size:clamp(16px,3.75vh,33px);color:#ffdc8d;letter-spacing:.16em;line-height:1.2;font-family:Georgia,serif}
+body.focus[data-companion=true][data-tab=party][data-board=victory] #scene{
+ font-size:clamp(18px,4.4vh,34px);color:#fffae8;line-height:1.2;margin-top:2px}
+#victory{position:relative;padding-bottom:6px}
+.spoils{--edge:clamp(12px,2.3vh,20px);overflow:hidden;border-radius:16px;background:linear-gradient(125deg,#152c38f7,#0b1b2afc);
+ border:1px solid #947e55;box-shadow:0 7px 17px #02081470;font-variant-numeric:tabular-nums}
+.rewardBar,.fightNumbers,.prizes{display:grid;align-items:stretch}
+.rewardBar{grid-template-columns:1fr 1fr;border-bottom:1px solid #746443;
+ background:linear-gradient(110deg,#2c4e4cd9,#1d373978 58%,#4c392099);padding:var(--edge) 0;color:#e8eada}
+.rewardBar>div{display:flex;align-items:center;justify-content:center;gap:7px;font-weight:650;font-size:14px}
+.rewardBar>div+div{border-left:1px solid #af9f745c}
+.rewardBar b{font:600 clamp(23px,3.8vh,34px)/1 Georgia,serif;color:var(--mint)}
+.rewardBar>div+div b{color:#ffdd93}
+.rewardBar .ic{width:23px;height:23px}
+.prizes{grid-template-columns:45% minmax(0,1fr);min-height:clamp(114px,27vh,216px)}
+.winners,.wonArts{padding:var(--edge);display:flex;flex-direction:column;justify-content:center;gap:7px}
+.winners{background:radial-gradient(ellipse at 15% 100%,#7d54414a,transparent 85%);border-right:1px solid #4c646b6b}
+.wonHero{display:flex;align-items:center;flex-wrap:wrap;gap:3px 9px;line-height:1.25;color:#f2e9da}
+.wonHero .face{--portrait-size:40px}
+.wonHero div{display:grid;gap:3px}
+.wonHero b{font:19px Georgia,serif}
+.wonHero span{font-size:13px;color:#cde0dd}
+.wonHero strong{font-size:11px;color:#ffdb87;background:#66451d63;border:1px solid #926936;
+ padding:3px 6px;border-radius:6px;text-transform:uppercase;letter-spacing:.05em}
+.wonHero small{color:var(--mint)}
+.winners[data-count="1"]{padding:0}
+.winners[data-count="1"] .wonHero{position:relative;display:flex;flex-direction:column;justify-content:center;align-items:start;
+ isolation:isolate;padding:var(--edge);height:100%;min-height:96px;gap:8px;background:linear-gradient(100deg,#141c2c80,#75493277)}
+.winners[data-count="1"] .face{position:absolute;inset:0 0 0 auto;height:100%;width:64%;z-index:-1;border-radius:0;
+ background:var(--face) 53% 15%/auto 115% no-repeat;box-shadow:none;mask-image:linear-gradient(90deg,transparent,#000 36%)}
+.winners[data-count="1"] b{font-size:clamp(22px,4.3vh,33px)}
+.winners[data-count="1"] .wonHero>div{text-shadow:0 1px 6px #000,0 0 10px #07121f}
+.winners[data-count="1"] .wonHero strong{background:#3c301f}
+.wonArts h3{color:#91dfd0;letter-spacing:.13em;text-transform:uppercase;font-size:12px}
+.wonArts>strong{overflow-wrap:anywhere;font:20px Georgia,serif}
+.wonArt{display:flex;align-items:center;gap:4px 10px;flex-wrap:wrap;justify-content:space-between;line-height:1.25}
+.wonArt strong{font-size:clamp(13px,2.1vh,17px);font-weight:600}
+.wonArt .steps{display:flex;gap:2px;color:#ffd789;font-size:16px}
+.wonArt .steps svg{width:.93em;height:.93em}
+.fightNumbers{grid-template-columns:repeat(3,minmax(0,1fr));padding:var(--edge,12px) 0;background:#05131d99;border-top:1px solid #50677082}
+.fightNumbers>div{display:grid;grid-template-columns:auto auto;justify-content:center;align-items:center;column-gap:5px;row-gap:3px;
+ font-size:clamp(12px,1.8vh,15px);line-height:1.15;color:#b3c9d1}
+.fightNumbers>div+div{border-left:1px solid #42627377}
+.fightNumbers .ic{width:16px;height:16px}
+.fightNumbers b{grid-column:1/3;text-align:center;color:#eff5ff;font:600 clamp(18px,3.2vh,26px)/1.15 system-ui,sans-serif}
+.winActions{display:flex;gap:7px;justify-content:flex-end;margin-top:8px}
+.winActions button{font-size:14px;min-height:38px;background:#112932e8;padding:6px 14px}
+.winActions .gold{background:var(--gold)}
+.recapNames{color:#ffe9b9;font:22px Georgia,serif;margin:2px 0 12px}
+dialog .spoils{margin-bottom:15px;--edge:12px}
+dialog .prizes{min-height:125px}
+.guideHeader{margin:0 0 14px;color:var(--mint);font-size:14px}
+.guideHeader .ic{margin-right:6px}
+.guideHeader input{max-width:47%;min-width:0}
+.beastRow{display:grid;align-items:center;grid-template-columns:1.6fr 1fr .6fr .6fr;gap:6px;font-variant-numeric:tabular-nums;
+ background:#081b28ab;border-bottom:1px solid #354d5d;font-size:14px;padding:13px 9px;text-align:right}
+.beastRow>div{display:flex;align-items:center;gap:7px;text-align:left;overflow-wrap:anywhere;min-width:0}
+.beastRow b{font-weight:560}
+.beastRow strong{color:#ffe2ac;overflow-wrap:anywhere}
+.beastRow.headers{font-weight:650;color:#bbcfda;background:#233b46;font-size:12px;padding-block:7px;position:sticky;top:0}
+#species{max-height:44vh;overflow-y:auto}
+@media(orientation:landscape) and (min-width:661px){
+ #opponents[data-count="1"] .foe:not([data-portrait=""]){--side:clamp(72px,16vh,148px)}
+}
+@media(orientation:landscape) and (max-height:600px){
+ #opponents[data-count="1"] .foe:not([data-portrait=""]){--side:clamp(53px,calc(53vh - 161px),102px)}
+ body.focus[data-companion=true][data-tab=party][data-board=victory] .hero{flex-basis:48px}
+ .winners,.wonArts{gap:5px}
+}
+@media(orientation:landscape) and (min-height:501px) and (max-height:600px){
+ body[data-tactics=true] #encounter:has(#opponents[data-count="1"]){--tall:41vh}
+}
+@media(orientation:landscape) and (max-height:405px){
+ .spoils{--edge:9px}
+ .prizes{min-height:105px}
+ .winActions{margin-top:5px}
+ .winActions button{min-height:32px}
+}
+@media(max-width:500px){
+ .companionActions{gap:4px}
+ .companionActions .boardLink{font-size:12px;padding:6px;gap:5px}
+ .companionActions .boardLink .ic{display:none}
+ .wonArt{gap:3px}
+ .wonArt .steps{font-size:14px}
+ .beastRow{padding-inline:5px;font-size:13px}
+ .beastRow>div{gap:4px}
+ .beastRow .ic{display:none}
+ #battleTools #fightClock{min-width:42px}
+}
+@media(orientation:landscape) and (max-width:530px){
+ body.focus[data-companion=true][data-tab=party] #journal:has(#battlePin:not([hidden])) #resources{display:none}
+}
+@media(max-width:430px){
+ .spoils{--edge:9px}
+ .prizes{grid-template-columns:minmax(0,1fr)}
+ .winners{border:0;border-bottom:1px solid #3a535b}
+ .winners[data-count="1"] .wonHero{min-height:89px}
+ .winners[data-count="1"] .face{background-size:auto 128%;background-position:60% 12%}
+ .fightNumbers>div{font-size:11px}
+ .fightNumbers .ic{display:none}
+ .wonArt strong{font-size:14px}
+ .beastRow{font-size:12px}
+ #trialBar{gap:3px;flex-wrap:wrap}
+ #trialBar button{flex:auto;padding-inline:4px}
+}

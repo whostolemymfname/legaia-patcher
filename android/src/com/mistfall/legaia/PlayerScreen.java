@@ -46,6 +46,7 @@ final class PlayerScreen implements SurfaceHolder.Callback, Swan.Listener, Battl
     private final PlayerFiles files;
     private final CompanionDim dimmer;
     private boolean autoDim;
+    private boolean portraitMotion=true;
     private Swan core;
     private final BattleRecorder battle = new BattleRecorder(this);
     private volatile int session;
@@ -215,6 +216,11 @@ final class PlayerScreen implements SurfaceHolder.Callback, Swan.Listener, Battl
 
     void videoOptions(VisualOptions value) { visuals=value; }
 
+    void portraitMotion(boolean enabled) {
+        portraitMotion=enabled;
+        if (core!=null) core.portraitMotion(enabled);
+    }
+
     void companionDim(boolean enabled) {
         autoDim=enabled;
         dimmer.active(autoDim && dual() && acceptingInput());
@@ -265,6 +271,7 @@ final class PlayerScreen implements SurfaceHolder.Callback, Swan.Listener, Battl
         padOn=touch;
         ++session;
         core=new Swan(files,pad,scale,codes,this,aspect,visuals,scanAtBoot,capture,battle);
+        core.portraitMotion(portraitMotion);
         main.getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         game.setVisibility(View.VISIBLE);
         if (panel.getHolder().getSurface().isValid()) core.bind(panel.getHolder().getSurface());
@@ -438,6 +445,15 @@ final class PlayerScreen implements SurfaceHolder.Callback, Swan.Listener, Battl
         if (running()) core.bind(null);
     }
 
+    @Override public void observe(final String value) {
+        final int source=session;
+        main.runOnUiThread(new Runnable() {
+            @Override public void run() {
+                if (running() && !closing && session==source)
+                    call("mistfallObserve("+JSONObject.quote(value)+")");
+            }
+        });
+    }
     @Override public void status(final String value,final int speed,final String video,final int sampleId,final String images) {
         final int source=session;
         main.runOnUiThread(new Runnable() {

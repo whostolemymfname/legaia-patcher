@@ -239,6 +239,8 @@ if(native){
  assert.match(get('turnList').innerHTML,/data-known="true">✓ Learned/);
  assert.match(get('turnList').innerHTML,/data-known="false">Unlearned/);
  assert.equal(get('allMoves').dataset.artsFor,'Vahn');
+ action('demoWin');assert(!get('victory').hidden);assert.match(get('victory').innerHTML,/Pyro Pummel/);
+ action('dismissWin');assert(get('victory').hidden);assert(!data.has('mistfall-bestiary-us-1'));
  assert.match(get('partyGrid').innerHTML,/Venom/);
  action('demoHit');assert.match(get('opponents').innerHTML,/−170/);
  assert.equal(get('allMoves').dataset.artsFor,'Noa');assert.match(get('turnList').innerHTML,/Lizard Tail/);
@@ -610,7 +612,45 @@ if(native){
  action('close');rec('cleared');platform.window.mistfallMode(true,false,false);
  assert(!get('battleTools').hidden);assert(get('battlePin').hidden);
  assert.equal(get('battleOpen').textContent,'Battle report');
- assert(![...data.values()].some(value=>value.includes('Ash Ram')));
+ // Only the local bestiary should remember a foe. Neither profile nor
+ // diagnostics persist party data, poses or report contents.
+ assert(![...data.entries()].some(([key,value])=>key!=='mistfall-bestiary-us-1'&&value.includes('Ash Ram')));
+ const entry=JSON.parse(data.get('mistfall-bestiary-us-1')).find(row=>row.name==='Ash Ram');
+ assert.deepEqual(Object.keys(entry).sort(),['high','low','name','seen','wins']);
+ assert.equal(entry.high,90);
+ action('bestiary');assert.match(get('modalbody').innerHTML,/Ash Ram/);action('close');
+ // Results persist through a loading gap. Single-screen observations should
+ // feed the same counters without depending on a visible companion.
+ const duel=(frames,hp,learned=[])=>({battle:true,frames,gold:10,
+   party:[{hero:'Vahn',level:1,exp:100,learned,hp:100,maxHp:180,ap:70,mp:10,maxMp:20}],
+   enemies:[{actorId:11,name:'Gimard',hp,maxHp:99}]});
+ const prize={result:true,frames:160,gold:25,party:[{hero:'Vahn',level:2,exp:142,learned:[14]}]};
+ const field14={...prize,result:false,battle:false,frames:200,enemies:[],
+   party:[{...duel(200,0).party[0],...prize.party[0]}]};
+ const send14=x=>platform.window.mistfallStats(JSON.stringify(x),100,video);
+ platform.window.mistfallHome('');platform.window.mistfallMode(true,false,false);
+ action('boardSettings');click({board:'motion',choice:'1'});assert.equal(body.dataset.motion,'false');
+ click({board:'motion',choice:'0'});assert.equal(body.dataset.motion,'true');action('close');
+ send14(duel(10,99));assert(!get('fightClock').hidden);
+ send14(duel(70,42,[14]));assert.match(get('artNotice').innerHTML,/Hyper Elbow/);
+ action('battleStats');assert.match(get('modalbody').innerHTML,/>57</);action('close');
+ send14(duel(130,0,[14]));send14(prize);
+ assert.equal(body.dataset.board,'victory');assert(get('emptyLive').hidden);
+ for(const value of ['+42','+15','Lv 1 → 2','Hyper Elbow','>99<'])assert(get('victory').innerHTML.includes(value),value);
+ platform.window.mistfallStats('loading',100,video);assert(!get('victory').hidden);
+ send14(field14);assert(get('victory').hidden&&!get('lastWin').hidden);
+ action('lastWin');assert.match(get('modalbody').innerHTML,/Gimard/);action('close');
+ const before14=data.get('mistfall-bestiary-us-1');
+ platform.window.mistfallHome('');action('gameSettings');action('tryParty');action('demoWin');
+ assert.equal(body.dataset.board,'victory');assert.equal(before14,data.get('mistfall-bestiary-us-1'));
+ action('dismissWin');assert.equal(body.dataset.board,'battle');
+ platform.window.mistfallHome('');platform.window.mistfallMode(false,false,false);
+ for(const tick of [duel(10,99),duel(130,0,[14]),prize,field14])platform.window.mistfallObserve(JSON.stringify(tick));
+ platform.window.mistfallMode(false,true,false);send14(field14);
+ assert(!get('lastWin').hidden);action('lastWin');assert.match(get('modalbody').innerHTML,/\+42/);action('close');
+ const wins14=s=>JSON.parse(s).find(e=>e.name==='Gimard').wins;
+ assert.equal(wins14(data.get('mistfall-bestiary-us-1')),wins14(before14)+1);
+
 }
 console.log('PASS',variant,'bundled UI logic with DOM doubles, downloads, focus filter, profiles, escaping and conflicts.');
 

@@ -64,6 +64,7 @@ def rows(source, key):
 def review(report, files):
     counts = Counter()
     examples, moments = [], []
+    steps = set()
     previous = 0
     for sample in report["samples"]:
         sid, ms = number(sample["id"]), number(sample["ms"])
@@ -94,7 +95,12 @@ def review(report, files):
             if len(moments) < 32 or sample.get("picture"):
                 moments.append(line)
         if decoded is None:
-            counts["unreadable" if raw.get("mode") in (3, 21) else "loading"] += 1
+            if view.get("board") == "victory" and isinstance(view.get("victory"), dict):
+                counts["victory"] += 1
+            if raw.get("mode") == 21 and raw.get("ready") == 254:
+                counts["results"] += 1
+            else:
+                counts["unreadable" if raw.get("mode") in (3, 21) else "loading"] += 1
             continue
 
         fighting = decoded["battle"]
@@ -115,6 +121,11 @@ def review(report, files):
         require(isinstance(seats, list) and len(seats) <= 3)
         visible = view.get("tab") == "party"
         counts["views"] += visible
+        poses = view.get("poses") if visible and fighting else None
+        if poses is not None:
+            require(isinstance(poses, list) and len(poses) <= 8)
+            counts["pose_views"] += 1
+            counts["max_poses"] = max(counts["max_poses"], max(map(number, poses), default=0))
         for group in ("party", "enemies"):
             units = rows(decoded, group)
             shown = rows(view, group) if visible else []
@@ -134,6 +145,16 @@ def review(report, files):
                 card = shown[i] if i < len(shown) else {}
                 if group == "enemies" and card.get("portrait") in ("model", "gimard", "icon"):
                     counts[card["portrait"]] += 1
+                    if poses is not None:
+                        n = poses[i] if i < len(poses) else 0
+                        if (n > 0) != (card["portrait"] == "model") or n == 2 or n > 6:
+                            issue(f"{label} inconsistent portrait and pose count")
+                        if card.get("poseStep") is not None:
+                            step = number(card["poseStep"])
+                            if step >= n or n < 3 or view.get("motion") is not True:
+                                issue(f"{label} invalid idle step")
+                            else:
+                                steps.add(step)
                     if card["portrait"] == "model" and unit.get("modelSlot") not in range(8):
                         issue(f"{label} model portrait without a texture slot")
                 for key, display in VITALS.items():
@@ -152,7 +173,11 @@ def review(report, files):
                             issue(f"{label} {key} display differs from {expected}")
 
     print(f"{len(report['samples'])} samples, {counts['battle']} battle, {counts['field']} field, "
-          f"{counts['loading']} loading, {counts['unreadable']} unreadable in field or battle")
+          f"{counts['results']} result transitions, {counts['loading']} loading, "
+          f"{counts['unreadable']} unreadable in field or battle")
+    if counts["pose_views"] or counts["victory"]:
+        print(f"Up to {counts['max_poses']} model poses, {len(steps)} distinct idle steps observed, "
+              f"{counts['victory']} victory views.")
     print(f"{counts['views']} Party views, {counts['marks']} marks, {counts['pictures']} images, "
           f"{number(report.get('shotFailures', 0))} failed captures, {number(report.get('dropped', 0))} older samples removed")
     if counts["turns"] or counts["model"] or counts["icon"] or counts["gimard"]:

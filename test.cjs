@@ -115,6 +115,6 @@ const ver=require('./version.json');
 for(const path of art)assert.equal(html.split(readFileSync(path).toString('base64')).length,2);
 for(const [,name] of html.matchAll(/data-icon="([a-z]+)"/g))assert(MistIcons.names.includes(name));
 for(const group of Mist.groups)assert(MistIcons.names.includes(group.icon));
-for(const f of ['app.js','icons.js','card.js','engine.js','landscape.js','guide-data.js','companion.js','dashboard.js','combat.js','combat.css','style.css','dashboard.css'])assert(html.includes(readFileSync(f,'utf8').replaceAll('@EDITION@',edition).replaceAll('@VERSION@',ver.version).replaceAll('@BRANCH@',ver.branch)));
+for(const f of ['app.js','icons.js','card.js','engine.js','landscape.js','guide-data.js','companion.js','dashboard.js','combat.js','combat.css','ledger.js','bestiary.js','victory.css','style.css','dashboard.css'])assert(html.includes(readFileSync(f,'utf8').replaceAll('@EDITION@',edition).replaceAll('@VERSION@',ver.version).replaceAll('@BRANCH@',ver.branch)));
 assert(!/<script [^>]*src=|<link [^>]*href=|fetch\(/.test(html));
 console.log('PASS',count,'combinations,',conflicts,'incompatible sets blocked, profile and code checks, 60 Arts, offline bundle integrity.');

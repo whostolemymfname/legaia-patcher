@@ -19,9 +19,42 @@ final class LiveParty {
     static String read(ByteBuffer memory, boolean paused) { return read(memory,paused,null); }
 
     static String read(ByteBuffer memory, boolean paused, int[] models) {
+        return read(memory,paused,models,null);
+    }
+
+    static String read(ByteBuffer memory, boolean paused, int[] models, boolean[] idle) {
+        if (idle!=null && idle.length>0) idle[0]=false;
         if (memory == null || memory.capacity() != 2097152 || memory.limit()!=memory.capacity()) return "loading";
-        try { return new LiveParty(memory.duplicate()).snapshot(paused,models); }
+        try { return new LiveParty(memory.duplicate()).snapshot(paused,models,idle); }
         catch (BadData ex) { return "loading"; }
+    }
+
+    // After a fight, battle actors are being released but the field roster
+    // receives its rewards in place. This phase alone does not prove a win.
+    static String results(ByteBuffer memory) {
+        if (!inBattle(memory) || memory.capacity()!=2097152 || (memory.get(0x7bd71)&255)!=254)
+            return null;
+        try { return new LiveParty(memory.duplicate()).rewards(); }
+        catch (BadData ex) { return null; }
+    }
+
+    private String rewards() throws BadData {
+        byte[] field=read(0x84570,48);
+        int present=rosterMask(field), added=0;
+        StringBuilder json=new StringBuilder("{\"result\":true,\"frames\":").append(u32(field,0))
+                .append(",\"gold\":").append(u32(field,0x2c)).append(",\"party\":[");
+        for (int i=0;i<field[0x24];i++) {
+            int id=field[0x28+i];
+            if (id>=HERO.length || (present&(1<<id))==0) continue;
+            int level=ram.get(RECORD+STRIDE*id+0x130)&255;
+            if (level<1 || level>99) return null;
+            if (added++!=0) json.append(',');
+            json.append("{\"hero\":\"").append(HERO[id]).append("\",\"level\":").append(level);
+            if (!progress(json,id,level,false)) return null;
+            learnedArts(json,id);
+            json.append('}');
+        }
+        return added==0 ? null : json.append("]}").toString();
     }
 
     // Explicit reports only. Capture the inputs to the reader's decisions, including
@@ -107,16 +140,17 @@ final class LiveParty {
         return id==1?base-adjust:base+adjust;
     }
 
-    private void progress(StringBuilder json,int id,int level) throws BadData {
+    private boolean progress(StringBuilder json,int id,int level,boolean field) throws BadData {
         byte[] xp=read(RECORD+STRIDE*id,8);
         long total=u32(xp,0),next=u32(xp,4);
-        if (total>9999999L || (level<99 && (next<=total || next>9999999L))) return;
+        if (total>9999999L || (level<99 && (next<=total || next>9999999L))) return false;
         json.append(",\"exp\":").append(total);
-        if (level==99) return;
+        if (!field || level==99) return true;
         json.append(",\"nextExp\":").append(next);
-        if (threshold(id,level)!=next) return; // Custom or partially written curve.
+        if (threshold(id,level)!=next) return true; // Custom or partially written curve.
         long start=threshold(id,level-1);
         if (start>=0 && start<=total) json.append(",\"levelExp\":").append(start);
+        return true;
     }
 
     // Optional monster record metadata. A bad name never invalidates HP or
@@ -174,15 +208,18 @@ final class LiveParty {
         return null;
     }
 
-    private static void details(StringBuilder json,String name,byte[] stats,byte[] ctx,int seat) {
+    private static boolean details(StringBuilder json,String name,byte[] stats,byte[] ctx,int seat) {
         if (name!=null) json.append(",\"name\":\"").append(name).append('"');
-        if (ctx==null) return;
+        if (ctx==null) return false;
         // Only named, unambiguous status flags. Rot combines three limb flags.
         int mask=u16(stats,0x16e-0x14c)&0x1c3f;
         if (mask!=0) json.append(",\"status\":").append(mask);
         String turn=phase(ctx,seat);
-        if (turn!=null && u16(stats,0)>0 && (mask&4)==0)
+        if (turn!=null && u16(stats,0)>0 && (mask&4)==0) {
             json.append(",\"turn\":\"").append(turn).append('"');
+            return "command".equals(turn);
+        }
+        return false;
     }
 
     private static void numbers(StringBuilder json,byte[] data,int offset,int count) {
@@ -361,7 +398,7 @@ final class LiveParty {
             json.append(",\"entry\":\"").append(input).append("\",\"remaining\":").append(remaining);
     }
 
-    private String snapshot(boolean paused, int[] models) throws BadData {
+    private String snapshot(boolean paused, int[] models, boolean[] idle) throws BadData {
         int mode = u16(read(MODE,2),0);
         boolean battle = mode == BATTLE;
         if (mode != FIELD && !battle) return "loading";
@@ -390,6 +427,7 @@ final class LiveParty {
                 .append(",\"frames\":").append(u32(field,0))
                 .append(",\"gold\":").append(gold).append(",\"party\":[");
         int added = 0;
+        boolean selecting=false;
         // Battle setup may seed all three default seat IDs (FUN_80055B20).
         // Respect the combatant count and the field roster before following a
         // pointer. Keep the original seat index so reorders still map to the
@@ -414,10 +452,10 @@ final class LiveParty {
                     .append(",\"mp\":").append(mp).append(",\"maxMp\":").append(mpMax);
             if (ap <= 100) json.append(",\"ap\":").append(ap);
             String name=label(RECORD+STRIDE*id+0x2a7,9);
-            details(json,HERO[id].equals(name)?null:name,stats,groups,seat);
+            selecting|=details(json,HERO[id].equals(name)?null:name,stats,groups,seat);
             int learned=learnedArts(json,id);
-            if (!battle) progress(json,id,level);
-            else attack(json,stats,groups,context,heap(pointers,seat*4),seat,id,learned);
+            progress(json,id,level,!battle);
+            if (battle) attack(json,stats,groups,context,heap(pointers,seat*4),seat,id,learned);
             json.append("}");
         }
         if (added == 0) return "loading";
@@ -437,6 +475,8 @@ final class LiveParty {
             if (slot>=0) {
                 json.append(",\"modelSlot\":").append(slot);
                 if (models!=null && slot<models.length && models[slot]==0) models[slot]=actor/4;
+                if (idle!=null && idle.length>0 && !paused && selecting && monsters==1
+                        && u16(stats,0)>0 && (u16(stats,34)&4)==0) idle[0]=true;
             }
             json.append('}');
         }

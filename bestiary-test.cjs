@@ -1,0 +1,17 @@
+'use strict';
+const {create}=require('./bestiary.js'),assert=require('node:assert/strict');
+const b=create('broken');
+const sample={name:'Gimard',maxHp:99,actorId:55,modelSlot:3};
+assert.equal(b.observe({seen:[sample,sample,{name:'Foe 1',maxHp:1},{name:'<img>',maxHp:8}]}),true);
+assert.deepEqual(b.list(),[{name:'Gimard',low:99,high:99,seen:2,wins:0}]);
+const victory={id:1,foes:['Gimard','Gimard']};
+assert(b.observe({seen:[],victory}));
+assert.equal(b.observe({seen:[],victory}),false);
+assert.equal(b.lookup('Gimard').wins,1);
+assert(!b.serialize().includes('actorId'));
+const fresh=create(b.serialize());
+assert(fresh.observe({seen:[{name:' GIMARD ',maxHp:120}]}));
+assert(fresh.observe({seen:[],victory}));
+assert.deepEqual(fresh.list(),[{name:'Gimard',low:99,high:120,seen:3,wins:2}]);
+assert.deepEqual(create('[null,{},{"name":"Fake","wins":99,"seen":2,"low":1,"high":1}]').list(),[]);
+console.log('PASS persistent bestiary, duplicate species, HP variants and malformed records.');

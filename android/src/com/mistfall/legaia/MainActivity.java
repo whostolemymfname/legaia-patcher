@@ -361,6 +361,11 @@ public final class MainActivity extends Activity {
                 @Override public void run() { if (editor!=null) screen.options(floating,boost,shortcut,aspect); }
             });
         }
+        @JavascriptInterface public void portraitMotion(final boolean enabled) {
+            runOnUiThread(new Runnable() {
+                @Override public void run() { if (editor!=null) screen.portraitMotion(enabled); }
+            });
+        }
         @JavascriptInterface public void companionDim(final boolean enabled) {
             runOnUiThread(new Runnable() {
                 @Override public void run() { if (editor!=null) screen.companionDim(enabled); }

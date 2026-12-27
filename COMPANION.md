@@ -31,9 +31,19 @@ Enter a direction in the game to highlight matching starts. Mistfall uses the ty
 
 ## Enemy pictures
 
-Tap a foe to enlarge the picture and check the source. **In-game model** means the emulator rendered a still of the enemy’s projected polygons, using the battle pose and the original texture palette. It can show a side or rear view. Identical enemies can share a texture slot and appear together. Complicated bosses, brief scenes, incomplete textures or very large models may have no usable pose. Gimard falls back to an **Illustration**. Other monsters fall back to the beast icon. HP and labels work independently of the picture.
+Tap a foe to check its source. Tap the picture again to zoom. **In-game model** means the emulator rendered the enemy’s projected polygons, using the battle pose and the original texture palette. It can show a side or rear view. Identical enemies can share a texture slot and appear together. Complicated bosses, brief scenes, incomplete textures or very large models may have no usable pose. Gimard falls back to an **Illustration**. Other monsters fall back to the beast icon. HP and labels work independently of the picture.
 
-Mistfall listens for a short time when the enemy lineup changes. It keeps a successful 128 × 128 thumbnail in memory for that lineup. No portrait files or model archives are written. The battle report records the source label. The separate **Data + game images** option still captures the game screen.
+Mistfall first tries to capture a 128 × 128 still. Against one enemy, **Idle loop** then samples distinct poses while a hero chooses a command. Leave the menu open at normal speed for about three seconds. Up to 12 attempts per lineup produce a short loop of 3–6 poses at four steps a second. Fewer than three distinct poses leave the still in place. This sampled loop can differ from the timing of the original animation.
+
+Capture stops during fast-forward, when paused or when the companion is hidden. **Settings → Companion layout → Enemy portraits → Still** or the device’s reduced-motion preference disables the loop. The companion keeps the poses in memory for this lineup. The portrait images never enter the bestiary or the report. **Data + game images** still captures the game screen separately.
+
+## Battle results
+
+Tap the timer for HP lost and elapsed game time. Mistfall counts the HP each side actually loses between samples. For a foe with 4 HP left, a 46-point hit adds 4. A heal between samples can hide damage. The clock stops when the last enemy falls.
+
+A detected knockout with a surviving party or an EXP increase during results with a survivor can confirm a win. An escape alone cannot. The result reader uses the field roster once the game begins to release battle actors. EXP and gold gains compare your starting totals to subsequent readings through the first valid field sample. A dash means the gain is still pending or unavailable. **Last win** on Party reopens the recap before the next fight.
+
+The bestiary counts individual named opponents, the range of maximum HP observed for each name and one win per species per victorious battle. It’s local to the app across saves. Replaying an encounter can add another sighting. Simulations leave these totals untouched.
 
 ## Reading your game
 
@@ -62,6 +72,7 @@ Open **Party → Battle report** or **Settings → Battle report**. [Record a ba
 - `readings` holds the decoded snapshot sent to the companion model. A null value indicates loading or an unreadable state. A field reading or more than three seconds of unreadable data separates inferred battles.
 - In Alpha 13, `readings.party` can include the attack bar (`gauge`, `baseGauge`), L/R/U/D costs, discounts, blocked inputs and committed arrows. `readings.enemies` may include a validated `modelSlot`. On Party, `view.arts` records the selected hero, boosted state, prefix, capacity and move sequences. `view.enemies[].portrait` is `model`, `gimard` or `icon`. No thumbnail bytes enter this stream.
 - From Alpha 13.1, `readings.party[].learned` lists each hero’s learned IDs. An empty array means none and an omitted field means unknown. `view.arts.learned` lists the known input sequences among the filtered moves when available. `view.viewport` reports the companion width and height in CSS pixels and the device pixel ratio as `density`.
+- From Alpha 14, Party reports include `view.stats` during a fight and `view.victory` during the recap. A result transition can have null `readings` while the separate reward reader updates the recap. `view.poses` counts captured model images by enemy, `view.motion` reports the motion preference and `view.enemies[].poseStep` samples the running portrait animation when available. Different steps indicate an advancing animation timeline. They cannot confirm how the poses look.
 - `view` holds the rendered labels and numbers returned for that ID. A hidden single-screen companion has no view. On Arts, expect the selected hero and budget instead of Party cards.
 - `picture` and `lagMs` link an optional game image to its sample. Check the image for what the game actually showed. The counter and decoder share the same underlying memory, so agreement between them alone cannot confirm an address.
 
@@ -90,6 +101,7 @@ The [monster record and actor table](https://github.com/AndrewAltimit/legend-of-
 
 - A snapshot supplies `battle`, `paused`, `frames`, `gold`, `party` and `enemies`. Hero rows carry the canonical `hero` key, `level`, `hp`, `maxHp`, `mp` and `maxMp`, plus optional `ap`, `exp`, `nextExp` and `levelExp`.
 - Enemy rows carry `hp` and `maxHp`. A host should give each enemy a stable `actorId` for that encounter. This distinguishes enemies sharing the same name and HP. Both rows can supply `name`, `status` and `turn` (command or action).
+- [ledger.js](ledger.js) collects battle observations and reward packets (`result: true` with frames, gold and hero totals). [bestiary.js](bestiary.js) aggregates named sightings and wins. Both modules are independent of the WebView. Run `node ledger-test.cjs` and `node bestiary-test.cjs`.
 - [dashboard.js](dashboard.js) renders the result in a browser view. [The integration test](android/tests/companion-integration.cjs) exercises the Java reader and the shared model together without a disc. Run `node companion-test.cjs` and `node android/tests/companion-integration.cjs` with Node and a JDK.
 
-A Windows or macOS companion window and a swipeable iOS view could use the same tracker and fixtures. Those hosts would still need emulator, display, input, file and lifecycle integration. Alpha 13 ships on ARM64 Android.
+A Windows or macOS companion window and a swipeable iOS view could use the same tracker and fixtures. Those hosts would still need emulator, display, input, file and lifecycle integration. Alpha 14 ships on ARM64 Android.

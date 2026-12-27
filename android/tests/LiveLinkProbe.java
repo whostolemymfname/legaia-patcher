@@ -49,6 +49,43 @@ public final class LiveLinkProbe {
         ram.put(noa,(byte)0).put(0x84598,(byte)0);
     }
 
+    private static void rewardChecks() {
+        check(LiveParty.results(null)==null && LiveParty.results(ByteBuffer.allocate(2))==null);
+        ByteBuffer ram=ByteBuffer.allocate(2097152).order(ByteOrder.LITTLE_ENDIAN);
+        ram.putShort(0x7b83c,(short)21).put(0x84594,(byte)1).putInt(0x84598,0x03020100);
+        ram.putInt(0x84570,130000).putInt(0x8459c,539);
+        ram.put(0x84838,(byte)1).putInt(0x84708,116).putInt(0x8470c,121);
+        // No battle pointer is valid. Read only the persistent roster.
+        check(LiveParty.results(ram)==null);
+        ram.put(0x7bd71,(byte)255);
+        check(LiveParty.results(ram)==null);
+        ram.put(0x7bd71,(byte)254);
+        check("loading".equals(LiveParty.read(ram,false)));
+        check(LiveParty.results(ram).contains("\"level\":1,\"exp\":116"));
+        ram.put(0x84838,(byte)2).putInt(0x84708,158).putInt(0x8459c,554);
+        check(LiveParty.results(ram)==null); // Incomplete threshold update.
+        ram.putInt(0x8470c,365).put(0x84708+0x185,(byte)1).put(0x84708+0x186,(byte)14);
+        ByteBuffer readOnly=ram.asReadOnlyBuffer();
+        readOnly.position(123);
+        check(("{\"result\":true,\"frames\":130000,\"gold\":554,\"party\":["+
+               "{\"hero\":\"Vahn\",\"level\":2,\"exp\":158,\"learned\":[14]}]}")
+                .equals(LiveParty.results(readOnly)));
+        check(readOnly.position()==123);
+        ram.put(0x84594,(byte)3).putInt(0x84598,0x00000301);
+        ram.put(0x84c4c,(byte)99).putInt(0x84b1c,9999999);
+        String result=LiveParty.results(ram);
+        check(result.contains("\"hero\":\"Noa\",\"level\":99,\"exp\":9999999"));
+        check(result.contains("\"hero\":\"Vahn\"") && !result.contains("Gala"));
+        ram.putInt(0x84b1c,10000000);
+        check(LiveParty.results(ram)==null);
+        ram.putInt(0x84b1c,9999999).put(0x84c4c,(byte)0);
+        check(LiveParty.results(ram)==null);
+        ram.put(0x84c4c,(byte)99).put(0x84599,(byte)1);
+        check(LiveParty.results(ram)==null); // Duplicate roster ID.
+        ram.put(0x84599,(byte)3).putShort(0x7b83c,(short)3);
+        check(LiveParty.results(ram)==null); // Stale ready byte on the field.
+    }
+
     private static void reportChecks() {
         ByteBuffer ram=ByteBuffer.allocate(2097152).order(ByteOrder.LITTLE_ENDIAN);
         check(LiveParty.evidence(null).contains("\"buffer\""));
@@ -106,6 +143,7 @@ public final class LiveLinkProbe {
 
     public static void main(String[] args) {
         reportChecks();
+        rewardChecks();
         ByteBuffer ram = ByteBuffer.allocateDirect(2097152).order(ByteOrder.LITTLE_ENDIAN);
         check(LiveParty.read(ram, false).equals("loading"));
         ram.putShort(0x7b83c,(short)3).putInt(0x8459c,500).put(0x84594,(byte)3);
@@ -172,7 +210,9 @@ public final class LiveLinkProbe {
         ram.put(0xeb654,(byte)3);
         party(ram,"Vahn");
         ram.put(0xeb654,(byte)1);
+        ram.putInt(0x84708,116).putInt(0x8470c,121);
         String battle = LiveParty.read(ram, true);
+        check(battle.contains("\"exp\":116") && !battle.contains("nextExp"));
         check(battle.contains("\"paused\":true") && battle.contains("\"ap\":80") &&
               battle.contains("\"enemies\":[{\"hp\":113") && !battle.contains("\"hp\":250"));
         int ctx=0xeb654;
@@ -196,9 +236,26 @@ public final class LiveLinkProbe {
            .putInt(0x11101c,0x80111100).putInt(0x111020,1)
            .putInt(0x111100,0x00100001).put(0x111105,(byte)5)
            .putShort(0x11110a,(short)(487<<6)).putShort(0x11110e,(short)24);
-        check(LiveParty.read(ram,false,models).contains("\"modelSlot\":3") && models[3]==0xed264/4);
+        boolean[] idle={false};
+        check(LiveParty.read(ram,false,models,idle).contains("\"modelSlot\":3") && models[3]==0xed264/4 && idle[0]);
+        LiveParty.read(ram,true,models,idle);
+        check(!idle[0]);
+        ram.putShort(0xed264+0x14c,(short)0);
+        LiveParty.read(ram,false,models,idle);
+        check(!idle[0]);
+        ram.putShort(0xed264+0x14c,(short)113).put(ctx+19,(byte)3);
+        LiveParty.read(ram,false,models,idle);
+        check(!idle[0]);
+        ram.put(ctx+19,(byte)0).putShort(0xec9e8+0x16e,(short)4);
+        LiveParty.read(ram,false,models,idle);
+        check(!idle[0]);
+        ram.putShort(0xec9e8+0x16e,(short)0x402).put(ctx+1,(byte)2).putInt(0x1c9380,0x800ed264);
+        check(LiveParty.read(ram,false,models,idle).contains("modelSlot") && !idle[0]);
+        ram.put(ctx+1,(byte)1);
         ram.putInt(0x111004,0);
-        check(!LiveParty.read(ram,false).contains("modelSlot"));
+        check(!LiveParty.read(ram,false,models,idle).contains("modelSlot") && !idle[0]);
+        idle[0]=true;
+        check("loading".equals(LiveParty.read(null,false,models,idle)) && !idle[0]);
         ram.put(ctx+19,(byte)3);
         check(!LiveParty.read(ram,false).contains("\"turn\"")); // Enemy never receives commands
         ram.put(ctx+6,(byte)0xff).put(ctx+7,(byte)0x1e);
@@ -224,6 +281,6 @@ public final class LiveLinkProbe {
         ram.putInt(0x1c937c,0x7fffffff);
         check(LiveParty.read(ram, false).equals("loading"));
         check(ram.position() == 0);
-        System.out.println("PASS prologue, field party, joins, seat order, guest, battle, invalid pointers and report evidence");
+        System.out.println("PASS prologue, party, seats, guest, battle, idle capture gate, rewards, invalid pointers and report evidence");
     }
 }

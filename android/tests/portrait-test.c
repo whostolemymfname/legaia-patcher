@@ -132,6 +132,16 @@ int main(void)
     assert(!pixels[112*128+14]); /* Triangles cover only half of each strip. */
     strips(8,quad);
     assert(!read_pose(7)); /* Success disarms this slot. */
-    puts("Portrait pass OK: packet filtering, frame boundaries, reset, VRAM validity and two independent poses.");
+    /* Command-phase polls repeatedly rearm the same slot. Each thumbnail
+     * must represent the newly submitted packets, never the frozen pose. */
+    for (unsigned i=0;i<6;++i) {
+        mistfall_portrait_watch(1u<<7);
+        assert(!read_pose(7));
+        strips(8,i%2 ? shaded : quad);
+        assert(read_pose(7));
+        assert((pixels[112*128+14]!=0)==(i%2==0));
+    }
+    assert(!mf_wanted);
+    puts("Portrait pass OK: packet filtering, frame boundaries, reset, VRAM validity, independent poses and repeated capture.");
     return 0;
 }

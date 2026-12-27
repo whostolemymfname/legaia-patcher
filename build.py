@@ -5,8 +5,8 @@ from pathlib import Path
 import sys
 
 HERE = Path(__file__).resolve().parent
-RESOURCES = [('STYLE','style.css'), ('DASHSTYLE','dashboard.css'), ('COMBATSTYLE','combat.css'), ('COMBAT','combat.js'), ('ENGINE','engine.js'), ('ARTS','guide-data.js'),
-             ('ICONS','icons.js'), ('COMPANION','companion.js'), ('DASHBOARD','dashboard.js'), ('CARD','card.js'), ('LANDSCAPE','landscape.js'), ('APP','app.js')]
+RESOURCES = [('STYLE','style.css'), ('DASHSTYLE','dashboard.css'), ('COMBATSTYLE','combat.css'), ('VICTORYSTYLE','victory.css'), ('COMBAT','combat.js'), ('ENGINE','engine.js'), ('ARTS','guide-data.js'),
+             ('ICONS','icons.js'), ('COMPANION','companion.js'), ('DASHBOARD','dashboard.js'), ('LEDGER','ledger.js'), ('BESTIARY','bestiary.js'), ('CARD','card.js'), ('LANDSCAPE','landscape.js'), ('APP','app.js')]
 
 
 def build(out_dir):

@@ -33,8 +33,11 @@ globalThis.MistDashboard=(()=>{
  function setPortraits(images){
    if(!images&&!Object.keys(faces).length)return;
    faces=Object.create(null);
-   if(images)for(const [slot,png] of Object.entries(images)){
-     if(/^[0-7]$/.test(slot)&&typeof png==='string'&&png.length<=100000&&/^iVBORw0KGgo[A-Za-z0-9+/]*={0,2}$/.test(png))faces[slot]=png;
+   if(images)for(const [slot,value] of Object.entries(images)){
+     const frames=Array.isArray(value)?value:[value];
+     if(!/^[0-7]$/.test(slot)||!frames.length||frames.length>6)continue;
+     if(frames.every(png=>typeof png==='string'&&png.length<=100000&&/^iVBORw0KGgo[A-Za-z0-9+/]*={0,2}$/.test(png))
+        &&frames.reduce((sum,png)=>sum+png.length,0)<=300000)faces[slot]=frames;
    }
    revision++;
  }
@@ -45,8 +48,10 @@ globalThis.MistDashboard=(()=>{
  function portraitHTML(m){
    const kind=portrait(m);
    if(!kind)return '';
-   const img=kind==='model'?`<img alt="" src="data:image/png;base64,${faces[m.modelSlot]}">`:'';
-   return `<span class="foePortrait ${kind}" aria-hidden="true">${img}</span>`;
+   const poses=faces[m.modelSlot]||[],n=poses.length;
+   const img=poses.map(png=>`<img alt="" src="data:image/png;base64,${png}">`).join('');
+   const strip=n>1?`<span class="poseStrip" style="--poses:${n};--cycle:${n*250}ms">${img}</span>`:img;
+   return `<span class="foePortrait ${kind}" aria-hidden="true">${strip}</span>`;
  }
  function foe(m,i,show){
    return {...vitals(m,show),name:m.name||'Foe '+(i+1)};
@@ -126,5 +131,5 @@ globalThis.MistDashboard=(()=>{
      }
    };
  }
- return Object.freeze({create,conditions,portrait,portraitHTML,setPortraits});
+ return Object.freeze({create,conditions,portrait,portraitHTML,setPortraits,poseCount:m=>faces[m.modelSlot]?.length||0});
 })();
