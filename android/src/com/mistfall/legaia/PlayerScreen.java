@@ -6,6 +6,7 @@ import android.content.Context;
 import android.content.DialogInterface;
 import android.content.Intent;
 import android.graphics.Color;
+import android.graphics.drawable.ColorDrawable;
 import android.hardware.display.DisplayManager;
 import android.os.Build;
 import android.view.Display;
@@ -41,6 +42,8 @@ final class PlayerScreen implements SurfaceHolder.Callback, Swan.Listener {
     private final Button menu;
     private final PlayerPad pad;
     private final PlayerFiles files;
+    private final CompanionDim dimmer;
+    private boolean autoDim;
     private Swan core;
     private Presentation presentation;
     private CompanionActivity secondary;
@@ -53,6 +56,23 @@ final class PlayerScreen implements SurfaceHolder.Callback, Swan.Listener {
         editor = view;
         files = storage;
         root = new FrameLayout(owner);
+        dimmer=new CompanionDim() {
+            @Override void schedule(long delayMs) { root.postDelayed(this,delayMs); }
+            @Override void cancel() { root.removeCallbacks(this); }
+            @Override void shade(boolean dim) {
+                // Only darken the private companion host. Never touch Android brightness.
+                if (editor.getParent() instanceof FrameLayout && editor.getParent()!=root)
+                    ((FrameLayout)editor.getParent()).setForeground(dim ? new ColorDrawable(0xb0000000) : null);
+            }
+        };
+        editor.setOnTouchListener(new View.OnTouchListener() {
+            @Override public boolean onTouch(View v,MotionEvent event) {
+                int action=event.getActionMasked();
+                if (action==MotionEvent.ACTION_DOWN) dimmer.touch(true);
+                else if (action==MotionEvent.ACTION_UP || action==MotionEvent.ACTION_CANCEL) dimmer.touch(false);
+                return false; // The first touch also operates the control.
+            }
+        });
         game = new FrameLayout(owner);
         game.setBackgroundColor(Color.BLACK);
         pad = new PlayerPad(owner);
@@ -104,6 +124,7 @@ final class PlayerScreen implements SurfaceHolder.Callback, Swan.Listener {
     }
     private void move(FrameLayout host) {
         if (editor.getParent()==host) return;
+        dimmer.active(false);
         if (editor.getParent()!=null) ((ViewGroup)editor.getParent()).removeView(editor);
         host.addView(editor,new FrameLayout.LayoutParams(-1,-1));
     }
@@ -111,7 +132,8 @@ final class PlayerScreen implements SurfaceHolder.Callback, Swan.Listener {
         if (dead || core==null) return;
         boolean pause = paused || menuUp || !foreground || closing;
         if (pause) pad.clear();
-        core.play(!pause);
+        core.play(!pause,dual() || menuUp);
+        dimmer.active(autoDim && dual() && !pause);
         pad.touchView().setVisibility(!pause && padOn ? View.VISIBLE : View.GONE);
         editor.setVisibility(dual() || menuUp ? View.VISIBLE : View.INVISIBLE);
         if (menuUp) editor.bringToFront();
@@ -121,9 +143,14 @@ final class PlayerScreen implements SurfaceHolder.Callback, Swan.Listener {
     }
     private boolean padOn, boosted;
     private int boost=200, aspect;
-    private VisualOptions visuals=new VisualOptions(0,true,true,false,3,0,true,false,false,false);
+    private VisualOptions visuals=new VisualOptions(0,0,true,false,3,0,true,false,false,false);
 
     void videoOptions(VisualOptions value) { visuals=value; }
+
+    void companionDim(boolean enabled) {
+        autoDim=enabled;
+        dimmer.active(autoDim && dual() && acceptingInput());
+    }
 
     void controllerMap(String csv) { pad.controllerMap(csv); }
 
@@ -314,7 +341,7 @@ final class PlayerScreen implements SurfaceHolder.Callback, Swan.Listener {
         if ("touch".equals(what)) padOn=!padOn;
         else if ("single".equals(what)) { fold(); paused=false; menuUp=false; }
         else if ("toggle".equals(what)) { toggle(); return; }
-        else if (what!=null && what.matches("aspect[0-2]|scale[1-6]|smooth|nearest|xbr|jinc|crisp|autoFilter|edge|effects|scanOn|scanOff")) {
+        else if (what!=null && what.matches("aspect[0-2]|scale[1-6]|smooth|nearest|xbr|jinc|crisp|autoFilter|edge|smart|effects|scanOn|scanOff")) {
             if (what.startsWith("aspect")) aspect=what.charAt(6)-'0';
             core.graphics(what,visuals);
             if (!"scanOff".equals(what) && (menuUp || paused)) toggle();
@@ -383,6 +410,7 @@ final class PlayerScreen implements SurfaceHolder.Callback, Swan.Listener {
     }
     void destroy() {
         dead=true;
+        dimmer.active(false);
         if (core!=null) core.stop();
         fold();
         if (editor.getParent()!=null) ((ViewGroup)editor.getParent()).removeView(editor);

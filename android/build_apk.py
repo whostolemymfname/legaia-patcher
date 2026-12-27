@@ -139,7 +139,8 @@ def main():
         run('javac', '-parameters', '-source', '8', '-target', '8', '-encoding', 'UTF-8', '-bootclasspath', jar,
             '-classpath', classes, '-d', tests, *sorted((HERE/'tests').glob('*.java')))
         for probe in ('LiveLinkProbe', 'ManagedProfileTest', 'PlayerPadTest', 'StorageTest', 'PlaybackTest', 'TexturePackTest',
-                      'TextureGalleryTest', 'TextureReportTest', 'PlayUpdateTest', 'BatteryStatusTest'):
+                      'TextureGalleryTest', 'TextureReportTest', 'PlayUpdateTest', 'BatteryStatusTest',
+                      'FrameTimingTest', 'CompanionDimTest', 'AdaptiveScaleTest'):
             run('java', '-cp', os.pathsep.join(map(str, (tests, classes, jar))), 'com.mistfall.legaia.'+probe)
         run(*tool('d8'), '--min-api', '26', '--lib', jar, '--output', stage,
             *sorted(classes.rglob('*.class')))

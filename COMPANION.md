@@ -7,6 +7,7 @@
 - Field readings show level, HP, MP, AP when valid, gold and play time. Battle readings switch to active actor records and include up to five enemy health bars.
 - Invalid modes, incomplete actor tables or an unfamiliar layout bring back the waiting screen. AI guests do not have Arts lists. Enemy labels use battle slots.
 - Tap **Arts** on a party member to filter moves by direction and compare costs with current AP. Stars save favorites locally. AP alone cannot determine unlocks, equipment effects or input space.
+- **Settings → Dim lower screen → After 1 min** darkens the lower panel after a minute of play without companion touch input. Touch to wake and use a control. The setting is optional.
 - The top screen runs the game. Mistfall tries a second Android presentation or a private second activity. If neither is available, swipe across the game to pause and open Party. A right swipe on Party resumes the game.
 - The device battery appears beside Party and Arts during play. Android supplies the percentage and charging state while the app is visible. These values stay in memory and are excluded from HD reports.
 - **Settings** shows the current SwanStation renderer, frame size, texture filter and speed controls. See the [controls and graphics guide](PLAY.md#controls-and-screens).

@@ -144,14 +144,14 @@ public final class MainActivity extends Activity {
                 if (editor!=null && !screen.running()) Retro.account(MainActivity.this,action);
             }});
         }
-        @JavascriptInterface public void videoOptions(final int texture, final boolean crisp,
+        @JavascriptInterface public void videoOptions(final int texture, final int output,
                                                       final boolean fastBoot, final boolean nativeGpu,
                                                       final int scale, final int pgxp, final boolean movies,
-                                                      final boolean edge, final boolean hd, final boolean preview) {
-            if (texture<0 || texture>3 || scale<1 || scale>6 || pgxp<0 || pgxp>3) return;
+                                                      final boolean adaptive, final boolean hd, final boolean preview) {
+            if (output<0 || output>4 || texture<0 || texture>3 || scale<1 || scale>6 || pgxp<0 || pgxp>3) return;
             runOnUiThread(new Runnable() { @Override public void run() {
-                if (editor!=null) screen.videoOptions(new VisualOptions(texture,crisp,fastBoot,
-                        nativeGpu,scale,pgxp,movies,edge,hd,preview));
+                if (editor!=null) screen.videoOptions(new VisualOptions(texture,output,fastBoot,
+                        nativeGpu,scale,pgxp,movies,adaptive,hd,preview));
             }});
         }
         @JavascriptInterface public String playerInfo() {
@@ -246,6 +246,11 @@ public final class MainActivity extends Activity {
                                                       final boolean shortcut, final int aspect) {
             runOnUiThread(new Runnable() {
                 @Override public void run() { if (editor!=null) screen.options(floating,boost,shortcut,aspect); }
+            });
+        }
+        @JavascriptInterface public void companionDim(final boolean enabled) {
+            runOnUiThread(new Runnable() {
+                @Override public void run() { if (editor!=null) screen.companionDim(enabled); }
             });
         }
         @JavascriptInterface public void controllerMap(final String csv) {

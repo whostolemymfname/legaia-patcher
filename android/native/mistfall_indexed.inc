@@ -199,7 +199,10 @@ static void mf_draw(uint32_t rc)
    unsigned serial, generation, i;
    mf_use *u;
    mf_active = NULL;
-   if (!mf || !GPU_RC_IS_TEXTURED(rc) || !GPU_DRAW_MODE_USES_PALETTE(mode) ||
+   /* Keep mirroring writes for live re-enable, but skip lookup and hashing
+    * while neither gallery capture nor replacements need page identities. */
+   if (!mf || (!mf->capture && !g_settings.enable_vram_write_replacements) ||
+         !GPU_RC_IS_TEXTURED(rc) || !GPU_DRAW_MODE_USES_PALETTE(mode) ||
          (mode & GPU_DRAW_MODE_TEXTURE_DISABLE) || (g_gpu.stat & GPUSTAT_DISPLAY_24BIT) ||
          (bits == 8 && (p%16 == 15 || cx > 768))) return;
    serial = mf_serial(p,bits);

@@ -34,7 +34,11 @@ static mistfall_page_t *mistfall_select_page(const texture_replacement_t *page)
    {
       mistfall_page_t *p=&s_indexed.page[i];
       if (!p->image.id)
-         slot=p;
+      {
+         /* Small packs should hit in the first few slots. Still search past
+          * holes left by an eviction before uploading a new GPU copy. */
+         if (!slot) slot=p;
+      }
       else if (!memcmp(p->hash, page->hash, sizeof(p->hash)))
       {
          p->last_use=++s_indexed.clock;

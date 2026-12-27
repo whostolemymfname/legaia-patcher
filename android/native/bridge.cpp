@@ -26,17 +26,23 @@ bool surface(JNIEnv* env, jobject target, bool init) {
     if (w) ANativeWindow_release(w);
     return ok;
 }
+// Wire order matches the Screen filter choices in app.js, including the optional detail pass.
+void screenFilter(int output) {
+    video::setCrisp(output!=1);
+    video::setEdgeAA(output==2);
+    video::setSmart(output==3 || output==4);
+    video::setSharpen(output==4);
+}
 }
 #define JNI(name) Java_com_mistfall_legaia_Swan_##name
 
 extern "C" JNIEXPORT jint JNICALL JNI(launch)(JNIEnv* env, jclass, jobject target,
         jstring path, jstring system, jstring save, jint scale, jstring codes, jbyteArray card, jint aspect,
-        jint texture, jboolean crisp, jboolean fastBoot, jboolean nativeGpu,
-        jint pgxp, jboolean movies, jboolean edge, jboolean hd) {
+        jint texture, jint output, jboolean fastBoot, jboolean nativeGpu,
+        jint pgxp, jboolean movies, jboolean hd) {
     mistfall_textures_reset();
     if (!surface(env,target,true) || !player::setAspect(aspect)) return 1;
-    video::setCrisp(crisp);
-    video::setEdgeAA(edge && (scale > 1 || nativeGpu));
+    screenFilter(scale > 1 || nativeGpu ? output : 0);
     if (!player::setEffects(pgxp,movies,hd,false) || !player::setFastBoot(fastBoot) || !player::setTexture(texture)) return 2;
     Utf game(env,path), bios(env,system), dir(env,save), mods(env,codes);
     if (!game.value || !bios.value || !dir.value || !mods.value ||
@@ -69,29 +75,32 @@ extern "C" JNIEXPORT jstring JNICALL JNI(videoInfo)(JNIEnv* env,jclass) {
     const auto v = player::videoInfo();
     MistfallScanStats stats{};
     mistfall_textures_status(&stats);
-    char info[768];
+    char info[1024];
     std::snprintf(info,sizeof(info),"{\"gpu\":%u,\"scale\":%u,\"rgb24\":%u,\"pgxp\":%u,"
         "\"downsample\":%u,\"baseWidth\":%u,\"baseHeight\":%u,\"width\":%u,\"height\":%u,\"smooth\":%u,"
-        "\"wide\":%u,\"outWidth\":%u,\"outHeight\":%u,\"chroma\":%u,\"precise\":%u,\"edge\":%u,"
+        "\"wide\":%u,\"outWidth\":%u,\"outHeight\":%u,\"chroma\":%u,\"precise\":%u,\"edge\":%u,\"smart\":%u,\"sharpen\":%u,"
         "\"hd\":%u,\"scan\":%u,\"found\":%u,\"hits\":%u,\"uploads\":%u,\"masked\":%u,"
         "\"pages\":%u,\"draws\":%u,\"copies\":%u,\"movieWrites\":%u,\"indexedHits\":%u}",
         v.gpu,v.scale,v.rgb24,v.pgxp,v.downsample,v.baseWidth,v.baseHeight,v.width,v.height,
         v.smooth,v.wide,video::outputWidth(),video::outputHeight(),v.chroma,v.precise,
-        unsigned(video::edgeAA()),v.hd,stats.recording,mistfall_textures_count(),mistfall_textures_hits(),
+        unsigned(video::edgeAA()),unsigned(video::smart()),unsigned(video::sharpen()),v.hd,stats.recording,mistfall_textures_count(),mistfall_textures_hits(),
         stats.uploads,stats.masked,stats.pages,stats.draws,stats.copies,stats.movie,mistfall_indexed_hits());
     return env->NewStringUTF(info);
 }
 extern "C" JNIEXPORT jboolean JNICALL JNI(setAspect)(JNIEnv*,jclass,jint mode) {
     return player::setAspect(mode);
 }
-extern "C" JNIEXPORT jboolean JNICALL JNI(applyVisuals)(JNIEnv*,jclass,jint scale,jint texture,jboolean crisp,
-        jint pgxp,jboolean movies,jboolean edge,jboolean hd,jboolean preview) {
+extern "C" JNIEXPORT jboolean JNICALL JNI(applyVisuals)(JNIEnv*,jclass,jint scale,jint texture,jint output,
+        jint pgxp,jboolean movies,jboolean hd,jboolean preview) {
     if (scale < 1 || scale > 6 || texture < 0 || texture > 3 || pgxp < 0 || pgxp > 3) return false;
     if (!player::setScale(preview ? 1 : scale) || !player::setTexture(preview ? 0 : texture) ||
         !player::setEffects(pgxp,movies,hd,preview)) return false;
-    video::setCrisp(preview || crisp);
-    video::setEdgeAA(!preview && edge);
+    screenFilter(preview ? 0 : output);
     return true;
+}
+extern "C" JNIEXPORT jboolean JNICALL JNI(adaptScale)(JNIEnv*,jclass,jint current,jint next) {
+    const auto v=player::videoInfo();
+    return v.gpu && !v.rgb24 && v.scale==unsigned(current) && player::setScale(next);
 }
 extern "C" JNIEXPORT void JNICALL JNI(watchPages)(JNIEnv*,jclass,jboolean capture,jboolean installed) {
     mistfall_indexed_watch(capture,installed);

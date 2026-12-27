@@ -391,7 +391,8 @@ function focusMode(on){
 const cardBridge=!integrated&&android&&typeof android.partyCard==='function';
 let linkedCard=cardBridge&&android.hasCard(),busyCard='',records=[],picked=0,example=false;
 let live=false,frame=null,cardTimer;
-let cardMessage='',temporary=false,waitingRecords=null,shownTeam='';
+let cardMessage='',temporary=false,waitingRecords=null;
+let shownTeam='',shownEnemies='',shownTime='',shownGold;
 const partyDemo={
  location:'Rim Elm',frames:2602800,gold:16470,party:[
  {hero:'Vahn',level:24,hp:1180,maxHp:1325,mp:58,maxMp:84,ap:64},
@@ -426,15 +427,26 @@ function drawParty(){
  $('saveLabel').textContent=live?(has?(data.paused?'Paused':data.battle?'Live · Battle':'Live · Field'):waiting):example?'Sample battle · Simulated':has?'Memory card · Saved party':'Mistfall · SCUS-94254';
  $('scene').textContent=live?(has?data.battle?'Battle status':'Field party':'Live companion'):has?data.location:'Party companion';
  $('resources').hidden=!has;
- const team=has?data.party.map(member).join(''):'';
- if(shownTeam!==team){$('partyGrid').innerHTML=team;shownTeam=team}
- $('opponents').innerHTML=has&&data.battle?data.enemies.map((e,i)=>`<div><span>Foe ${i+1}</span>${meter('HP',e.hp,e.maxHp)}</div>`).join(''):'';
- $('opponents').hidden=!has||!data.battle;
- if(has){
-   $('playTime').innerHTML=icon('clock')+clock(data.frames);
-   $('wallet').hidden=data.gold==null;
-   $('wallet').innerHTML=data.gold==null?'':icon('coin')+fmt(data.gold)+' G';
+ // Video counters change more often than the party or clock. Keep existing DOM
+ // nodes between changes, including the focused control on a party card.
+ const team=has?JSON.stringify(data.party):'';
+ if(shownTeam!==team){$('partyGrid').innerHTML=has?data.party.map(member).join(''):'';shownTeam=team}
+ const foes=has&&data.battle?JSON.stringify(data.enemies):'';
+ if(shownEnemies!==foes){
+   $('opponents').innerHTML=foes?data.enemies.map((e,i)=>`<div><span>Foe ${i+1}</span>${meter('HP',e.hp,e.maxHp)}</div>`).join(''):'';
+   shownEnemies=foes;
  }
+ $('opponents').hidden=!foes;
+ if(has){
+   const time=clock(data.frames);
+   if(shownTime!==time){$('playTime').innerHTML=icon('clock')+time;shownTime=time}
+   $('wallet').hidden=data.gold==null;
+   if(shownGold!==data.gold){
+      $('wallet').innerHTML=data.gold==null?'':icon('coin')+fmt(data.gold)+' G';
+      shownGold=data.gold;
+   }
+ }
+ if(live){drawLaunch();return}
  $('cardTools').hidden=!has&&!linkedCard&&!live;
  $('changeCard').hidden=!!live||!!linkedCard;
  $('changeCard').textContent=cardBridge?'Link card':'Open card';
@@ -537,8 +549,12 @@ if(integrated)targets.push(
 );
 const scales=[1,2,3,4,5,6],filters=['nearest','smooth','xbr','jinc'];
 const textureLabels=['Sharp','Smooth','xBR','JINC2'];
-let geometry=0,movies=true,edge=false,hd=false,baseView=false;
-let texture=0,crisp=true,fastBoot=true,scaleChangedAt=0;
+const screenFilters=['crisp','autoFilter','edge','smart'];
+const screenNames=['Crisp','Auto','Edge AA','Smart','Smart + Sharpen'];
+let output='crisp',sharpen=false,adaptive=false,dim=false;
+const outputMode=()=>output==='smart'&&sharpen?4:screenFilters.indexOf(output);
+let geometry=0,movies=true,hd=false,baseView=false;
+let texture=0,fastBoot=true,scaleChangedAt=0;
 let quality=1;
 // Native sessions own the disc and card. The page gets display fields only.
 let gameInfo={}, importing=0, launchPending=false, two=true, touch=false, split=false, stopped=false;
@@ -585,14 +601,19 @@ if(integrated){
    if(scales.includes(options.scale))selectedScale=options.scale;
    if([0,1,2,3].includes(options.texture))texture=+options.texture;
    if([0,1,2,3].includes(options.geometry))geometry=options.geometry;
-   movies=options.movies!==false;edge=options.edge===true;hd=options.hd===true;
-   crisp=options.crisp!==false;fastBoot=options.fastBoot!==false;
+   movies=options.movies!==false;hd=options.hd===true;
+   // Keep existing Alpha 8 choices when migrating to a single screen filter setting.
+   output=screenFilters.includes(options.output)?options.output:options.edge===true?'edge':options.crisp===false?'autoFilter':'crisp';
+   sharpen=options.sharpen===true;adaptive=options.adaptive===true;dim=options.dim===true;
+   fastBoot=options.fastBoot!==false;
    if(options.nativeGpu&&selectedScale===1)quality=6;
  }catch{}
  if(quality!==6)quality=targets.findIndex(t=>t[1]===selectedScale);
  gameInfo=JSON.parse(android.playerInfo());
  if(!gameInfo.textures)hd=false;
  $('hdShortcut').hidden=false;
+ if(typeof android.companionDim==='function'&&typeof MutationObserver!=='undefined')
+   new MutationObserver(syncDim).observe($('modal'),{attributes:true,attributeFilter:['open']});
  syncPlayerOptions();
  $('graphicsCaption').textContent='Built-in SwanStation';
  $('graphicsNext').textContent='Applied at the next launch';
@@ -604,7 +625,7 @@ if(integrated){
  $('editorCaption').textContent='Mistfall · SwanStation';
 }
 function keepOptions(){
- try{localStorage.setItem('mistfall-play',JSON.stringify({two,touch,scale:selectedScale,nativeGpu:quality===6,boost,shortcut,mapping,floating,aspect,texture,crisp,fastBoot,geometry,movies,edge,hd}))}catch{}
+ try{localStorage.setItem('mistfall-play',JSON.stringify({two,touch,scale:selectedScale,nativeGpu:quality===6,boost,shortcut,mapping,floating,aspect,texture,output,sharpen,fastBoot,geometry,movies,adaptive,dim,hd}))}catch{}
 }
 function drawLaunch(){
  if(!integrated)return;
@@ -631,7 +652,7 @@ function drawLaunch(){
     $('emptyLive').hidden=!!frame;
     const pace=stopped?'Paused':gameSpeed>0?gameSpeed+'% speed':'Starting';
     $('gameStatus').textContent=pace+' · '+frameLabel();
-    $('gameStatus').dataset.size=frameSize();
+    $('gameStatus').dataset.size=frameSize()+(video?.smart?' · Smart'+(video.sharpen?'+':''):'');
     $('gameStatus').classList.toggle('fallback',!!video?.scale&&!video.gpu&&selectedScale>1);
     $('fastLabel').textContent=speedLabel();
     const forward=$('fastToggle');
@@ -727,7 +748,7 @@ function videoSummary(){
  const base=v.baseWidth&&v.baseHeight?v.baseWidth+'×'+v.baseHeight:'';
  const pixels=frameSize();
  const screen=v.outWidth&&v.outHeight?'\nScreen '+v.outWidth+'×'+v.outHeight+(v.wide?' · 3D wide':''):'';
- const effects=v.gpu?' · '+(textureLabels[v.smooth]||'Sharp')+(v.edge?' + Edge AA':'')+(v.hd?' · HD':''):'';
+ const effects=v.gpu?' · '+(textureLabels[v.smooth]||'Sharp')+(v.smart?(v.sharpen?' + Smart + Sharpen':' + Smart'):v.edge?' + Edge AA':'')+(v.hd?' · HD':''):'';
  return frameLabel()+(base&&pixels?' · '+base+(base===pixels?'':' → '+pixels):'')+' · PGXP '+(v.precise?'precise':v.pgxp?'on':'off')+screen+effects;
 }
 function videoNote(){
@@ -738,18 +759,26 @@ function videoNote(){
    return Date.now()-scaleChangedAt<3500?'Switching to 1×…':'Still rendering at '+video.scale+'×. Try Enhanced, then Original again.';
  }
  if(video.rgb24)return (video.chroma?'Movie smoothing on. ':'')+'24-bit video stays at native detail. Check 3D models in town or in battle to compare scales.';
+ if(output==='smart'&&!video.smart)return 'Waiting for Smart. If the shader is unavailable, Crisp stays active.';
+ if(adaptive&&selectedScale>=3&&video.scale<selectedScale&&video.scale>=Math.max(2,selectedScale-2))
+    return `Adaptive resolution · ${video.scale}× now, up to ${selectedScale}× when speed recovers.`;
  if(video.scale!==selectedScale){
    return Date.now()-scaleChangedAt<3500?`Applying ${selectedScale}× · currently ${video.scale}×`:
      `Requested ${selectedScale}×, still rendering at ${video.scale}×. Save, quit and reopen to start at ${selectedScale}×.`;
  }
- if(edge&&!video.edge)return 'Edge AA is waiting for a frame or unavailable. The standard filter stays active if it fails.';
+ if(output==='edge'&&!video.edge)return 'Edge AA is waiting for a frame or unavailable. The standard filter stays active if it fails.';
+ if(video.smart)return 'Smart scales width and height separately. Tap Crisp to compare the same scene.';
  return 'Compare a character or roofline in town. Changing a filter returns to Enhanced.';
+}
+function syncDim(){
+ if(typeof android.companionDim==='function')android.companionDim(dim&&!$('modal').open);
 }
 function syncPlayerOptions(){
  if(!integrated)return;
+ syncDim();
  android.playerOptions(floating,boost,shortcut,aspect);
  if(typeof android.controllerMap==='function')android.controllerMap(mapping.join(','));
- if(typeof android.videoOptions==='function')android.videoOptions(texture,crisp,fastBoot,quality===6,selectedScale,geometry,movies,edge,hd,baseView);
+ if(typeof android.videoOptions==='function')android.videoOptions(texture,outputMode(),fastBoot,quality===6,selectedScale,geometry,movies,adaptive,hd,baseView);
 }
 function aspectControls(){
  return `<div class="liveRow"><strong>Aspect ratio</strong><div class="choice">
@@ -810,14 +839,27 @@ function speedControls(){
  <button class="ghost" data-action="toggleShortcut" aria-pressed="${!!fastName()}">Fast-forward key · ${fastName()||'Off'}</button>
  <button class="ghost" data-action="toggleMenu" aria-pressed="${floating}">Floating button ${floating?'on':'off'}</button></div>`;
 }
+function dimControls(){
+ if(typeof android.companionDim!=='function'||(live?!split:!two))return '';
+ return `<div class="liveRow"><strong>Dim lower screen</strong><div class="choice">
+ <button data-dim="0" aria-pressed="${!dim}">Off</button>
+ <button data-dim="1" aria-pressed="${dim}">After 1 min</button></div></div>
+ <p class="quiet">Touch the companion to wake it. The game screen stays bright.</p>`;
+}
 function textureControls(){
  return `<div class="liveRow"><strong>Texture filter</strong><div class="choice">
  ${filters.map((f,i)=>`<button data-filter="${f}" aria-pressed="${texture===i}">${textureLabels[i]}</button>`).join('')}</div></div>
  <div class="liveRow"><strong>Screen filter</strong><div class="choice">
- <button data-output="crisp" aria-pressed="${!edge&&crisp}">Crisp</button>
- <button data-output="autoFilter" aria-pressed="${!edge&&!crisp}">Auto</button>
- <button data-output="edge" aria-pressed="${edge}">Edge AA</button></div></div>
- <p class="quiet">Sharp + Crisp keeps fine detail. Edge AA softens jagged lines. JINC2 and xBR use more GPU power.</p>
+ ${screenFilters.map((key,i)=>`<button data-output="${key}" aria-pressed="${output===key}">${screenNames[i]}</button>`).join('')}</div></div>
+ ${output==='smart'?`<div class="liveRow"><strong>Sharpen</strong><div class="choice">
+ <button data-sharpen="0" aria-pressed="${!sharpen}">Off</button>
+ <button data-sharpen="1" aria-pressed="${sharpen}">Mild</button></div></div>
+ <p class="quiet">Smart smooths uneven pixel steps. Try Mild to bring out edges in buildings and text.</p>`:
+ '<p class="quiet">Try Smart for smoother movement at 5×. Crisp keeps hard edges. Edge AA softens diagonals.</p>'}
+ ${selectedScale>=3?`<div class="liveRow"><strong>3D scale</strong><div class="choice">
+ <button data-adaptive="0" aria-pressed="${!adaptive}">Fixed ${selectedScale}×</button>
+ <button data-adaptive="1" aria-pressed="${adaptive}">Adaptive</button></div></div>
+ <p class="quiet">Adaptive can drop to ${Math.max(2,selectedScale-2)}× during slowdowns and return to ${selectedScale}×. Fast-forward holds the current scale.</p>`:''}
  <div class="liveRow"><strong>PGXP geometry</strong><div class="choice">
  ${['Auto','Off','On','Precise'].map((name,i)=>`<button data-geometry="${i}" aria-pressed="${geometry===i}">${name}</button>`).join('')}</div></div>
  <div class="liveRow"><strong>Movie colors</strong><div class="choice">
@@ -864,7 +906,7 @@ function exportHdReport(){
  if(!pages.length&&!confirm('There are no saved previews. Export an HD report with settings and counts only?'))return;
  const metadata={schema:1,version,serial:Mist.serial,
    requested:{preset:targets[quality][0],scale:selectedScale,aspect:aspects[aspect],
-     filter:textureLabels[texture],output:edge?'Edge AA':crisp?'Crisp':'Auto',
+     filter:textureLabels[texture],output:screenNames[outputMode()],adaptive:adaptive&&selectedScale>=3,
      pgxp:['Auto','Off','On','Precise'][geometry],smoothMovies:movies,hd,originalPreview:baseView},
    savedPages:pages.length,installedPages:gameInfo.textures||0,gallery:pages};
  reporting=true;
@@ -1138,6 +1180,7 @@ function liveSettings(){
  ${aspectControls()}
  ${gpu?`${textureControls()}<p class="quiet">Graphics are saved. ${stopped?'Changing them resumes play. ':''}Preview lasts for this session.</p>`:''}
  ${speedControls()}
+ ${dimControls()}
  ${achievementPanel()}
  <div class="inline flow playPrefs switchRow">
  <button class="ghost" data-action="padGame" aria-pressed="${touch}">Touch pad ${touch?'on':'off'}</button>
@@ -1178,7 +1221,7 @@ function gameSettings(){
  <div class="inline flow playPrefs"><button class="ghost" aria-pressed="${two}" data-action="dualOn">Thor · Dual</button>
  <button class="ghost" aria-pressed="${!two}" data-action="dualOff">Single screen</button>
  <button class="ghost" aria-pressed="${touch}" data-action="toggleTouch">Touch pad ${touch?'on':'off'}</button></div>
- <div class="sessionPanel">${padLink()}${aspectControls()}
+ <div class="sessionPanel">${dimControls()}${padLink()}${aspectControls()}
  <div class="liveRow"><strong>Fast Boot</strong><div class="choice">
  <button data-boot="fast" aria-pressed="${fastBoot}">Skip BIOS</button>
  <button data-boot="full" aria-pressed="${!fastBoot}">Show BIOS</button></div></div>
@@ -1300,7 +1343,7 @@ function writeOpt(){
  download(settingsText(),name+'.opt');
 }
 function visualHelp(){
- if(integrated)return modal('Rendering options',`<p>Start with 3× Balanced. For a sharper picture, try 5× Clarity with Sharp and Crisp. If sound breaks up or speed falls below 100%, lower the scale. Choose Compatibility for software rendering.</p>
+ if(integrated)return modal('Rendering options',`<p>Start with 3× Balanced. Try 5× Clarity with Sharp and Smart. Compare Crisp and Smart under Screen filter while walking past a fence. If sound breaks up or speed falls below 100%, lower the scale. Choose Compatibility for software rendering.</p>
  <p>Compare <b>Original 1×</b> and <b>Enhanced</b> in Settings while walking in town. Your saved preset stays put. Check the first line for the active resolution.</p>
  <p>PGXP Auto follows the launch preset. Movies stay at native resolution. HD texture packs change matching artwork when the game loads it. Re-enter the area after switching packs.</p>
  <button class="gold" data-action="close">Done</button>`);
@@ -1505,9 +1548,12 @@ document.addEventListener('click',e=>{
      scaleChangedAt=Date.now();changeGraphics('scale'+selectedScale);return;
    }
    if(integrated&&filters.includes(d.filter)){texture=filters.indexOf(d.filter);changeGraphics(d.filter);return}
-   if(integrated&&['crisp','autoFilter','edge'].includes(d.output)){
-     edge=d.output==='edge';crisp=d.output!=='autoFilter';changeGraphics(d.output);return;
+   if(integrated&&screenFilters.includes(d.output)){
+     output=d.output;changeGraphics(output);return;
    }
+   if(integrated&&d.sharpen&&output==='smart'){sharpen=d.sharpen==='1';changeGraphics('smart');return}
+   if(integrated&&d.adaptive&&selectedScale>=3){adaptive=d.adaptive==='1';scaleChangedAt=Date.now();changeGraphics('effects');return}
+   if(integrated&&d.dim){dim=d.dim==='1';updatePrefs();return}
    if(integrated&&d.geometry&&[0,1,2,3].includes(+d.geometry)){geometry=+d.geometry;changeGraphics('effects');return}
    if(integrated&&d.movies){movies=d.movies==='1';changeGraphics('effects');return}
    if(live&&video?.gpu&&d.preview){

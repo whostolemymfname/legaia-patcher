@@ -1,24 +1,36 @@
 # Mistfall for Legend of Legaia
 
-[Download the Android APK](https://github.com/whostolemymfname/legaia-patcher/raw/refs/heads/thor-native/dist/Mistfall.apk) · [First launch](PLAY.md) · [Testing](TESTING.md) · [Build](android/README.md) · [Artist brief](ARTWORK.md)
+**Mistfall runs the US PlayStation release of Legend of Legaia on ARM64 Android with SwanStation built in.** One APK handles the game, patches and live companion. On the AYN Thor, play on the upper screen and check Party and Arts below. On a single screen, swipe across the game to open the companion.
 
-Open one app on the Thor's top screen. Choose your own US **SCUS-94254** CHD once, optionally import a copy of a DuckStation memory card, then tap **Play**. SwanStation runs inside Mistfall. The companion follows the game on the lower screen, with a swipe menu on one screen.
+[Download Mistfall.apk](https://github.com/whostolemymfname/legaia-patcher/raw/refs/heads/thor-native/dist/Mistfall.apk) · [Setup and controls](PLAY.md) · [Release notes](CHANGELOG.md) · [Build from source](android/README.md)
 
-**0.5.0-alpha.8.2** installs as **Mistfall**. The Android build targets ARM64. Its default is 3× Balanced with original game rules. Back up your card before testing. Use **Settings → Aspect ratio** for original 4:3, experimental 16:9 or Fill. The same panel lets you change 3D resolution and filtering during a game. Tap the number beside **≫** for live speeds through 10×. Click the left stick (**L3**) to toggle the last fast speed. Use **Settings → Controller mapping** to change the shortcut and game buttons before or during play. The floating Menu/Pause button starts hidden. [Tests and Thor checklist](TESTING.md).
+## Start playing
 
-Fast Boot skips the BIOS intro by default. For a sharper image, try **Visuals → 5× Clarity**, **Sharp** textures and **Crisp** output. The companion reports the active resolution. Settings now persist between launches. The optional [RetroAchievements integration](PLAY.md#retroachievements) uses Android Internet permission. Local play works offline.
+1. Install **Mistfall** and open it on the Thor’s top screen. Both [SwanStation](https://github.com/libretro/swanstation/tree/da9ec3dfb4a286a55344b85914b94a56d5b501dd) and OpenBIOS are included.
+2. Tap **Choose CHD** and select your own **SCUS-94254 (USA)** disc image. Mistfall keeps a private copy. The game is not included.
+3. To continue an existing save, use **Import card** before starting a new game. See [memory card setup](PLAY.md#first-launch).
+4. Tap **Play** for the original rules at 3× Balanced. To change the rules, choose **Patches → Back to Play → Play**, then review the selection. Mistfall applies enabled patches at launch. Your original CHD stays intact.
 
-**Alpha 8.2** shows the device battery beside Party and Arts during play. A gold bolt means the device is charging. No new permissions are needed.
+Already using the built-in player? Back up your card, quit the game and choose **Update → Download update → Install update** on the home screen. Install over the current app to keep your saves and gallery.
 
-This release also fixes the first PNG in [HD report ZIPs](PLAY.md#export-one-hd-report). Revisit your [Rim Elm test scene](PLAY.md#rim-elm-pilot), then choose **Settings → HD textures → Export HD report** during play. One ZIP contains original and 2× previews for every saved gallery page, selection and pack details, renderer measurements and per-page match counts. The app only writes the file where you choose.
+## Try Smart scaling in Alpha 9
 
-Graphics options include live **Original 1× / Enhanced** comparison, optional Edge AA, JINC2, adjustable PGXP geometry and movie color smoothing. The APK also supports [HD texture packs and local scanning](PLAY.md#hd-textures). No Legaia texture pack is bundled. For a first test, enable **Visuals → HD textures → Scan on next Play**. Start the game and load a save in Rim Elm. Open **Settings → HD textures → Stop scan**. Choose **Export CSV**, or **Export activity** if the game drew graphics without uploading new texture IDs.
+Open **Visuals** or the companion’s **Settings**. Pick **5× Clarity**, **Sharp** textures, **Fixed 5×** and the **Smart** screen filter. In Rim Elm, walk past a fence or roof and switch between **Crisp** and **Smart**. Keep the same resolution for both. Try **Sharpen → Mild** if you prefer more contrast on fine details.
 
-The [new artwork](ARTWORK.md) includes a skippable Mistfall crest, a battle scene for Play and the Genesis Tree on the companion. Open **Settings → Sample party** for a preview without loading a disc. Tap **Play** in the sample toolbar to leave the preview.
+| Control | What it does |
+| --- | --- |
+| Smart | Scales width and height separately. This helps when the game frame is narrower and taller than the display. |
+| Adaptive | Can lower the GPU scale during sustained slowdowns and work back toward your selected scale. Fixed is the default. |
+| Dim lower screen | Optionally darkens the Thor companion after one minute without touch. Tap to wake it. |
+| HD textures | [Capture and compare local textures](PLAY.md#rim-elm-pilot), build a 2× pack or import your own artwork. No game texture pack is included. |
+| Export HD report | During play, saves previews, measured resolution, active filters, replacement counts and frame timings to [one ZIP](PLAY.md#export-one-hd-report). |
 
-## Updating Mistfall
+## Controls and companion
 
-One Android app supports both display setups. The globe with gold lettering opens **Mistfall**. Use **Update** on the home screen to install over Mistfall Play without clearing its card or gallery. The [archived Alpha 8 editions](archive/README.md) preserve the last standalone HTML files and Mistfall Play APK. Older [DuckStation](https://github.com/whostolemymfname/legaia-patcher/tree/main) and [companion preview](https://github.com/whostolemymfname/legaia-patcher/tree/companion-preview) branches have separate histories.
+- Click **L3** to toggle fast-forward. Tap the number beside **≫** for speeds up to 10×. **Settings → Controller mapping** lets you reassign the buttons.
+- [Party and Arts](COMPANION.md) display live party stats, enemy health during supported battles, the device battery and 60 Arts inputs. Open **Settings → Sample party** to preview the layout without a disc.
+- Play offline or sign in for optional [RetroAchievements Softcore](PLAY.md#retroachievements) on an unpatched session. Hardcore is unavailable.
+- See the [Thor test checklist](TESTING.md) and [artwork guide](ARTWORK.md).
 
 ## Patches
 
@@ -39,12 +51,8 @@ The example battle uses 1,200 base EXP, three eligible characters and 400 gold b
 
 - **Profiles** stores named sets in the app when local storage is available. Export a JSON copy to transfer or preserve them. Importing a single profile replaces the current set and leaves custom mods disabled for review.
 - **Mods** accepts named, plain-text GameShark entries in the simple EndFrame subset. Use a bracketed name or a # title, then one code per line. Supported writes are 30, 80 and 90. Supported single-line comparisons are E0, D0 and A0. Multi-line extensions, button macros and assembly are outside this importer.
-- Only use codes you trust for this serial. Mistfall checks the format, alignment, memory bounds and overlapping writes between selected entries. It cannot check game logic or see the emulator’s active cheats.
+- Only use codes you trust for this serial. Mistfall checks the format, alignment, memory bounds and overlapping writes between selected entries. These checks cannot predict the effect of a code during every game event.
 - A preset turns imported mods off without deleting them. Mistfall automatically remembers your choices.
-
-## Companion
-
-[Party and Arts](COMPANION.md) use read-only snapshots from the embedded core. The guide includes 60 inputs across normal, Hyper, Super and Miracle Arts. Moves may have unlock requirements.
 
 ## Development
 
@@ -65,8 +73,9 @@ node starters.cjs
 
 ## Sources
 
-- [DuckStation format](https://github.com/duckstation/chtdb/blob/master/cheat-format.md), [US Legaia entries](https://github.com/duckstation/chtdb/blob/master/cheats/SCUS-94254.cht), [import implementation](https://github.com/stenzek/duckstation/blob/master/src/core/cheats.cpp) and [Android import walkthrough for older builds](https://silentsblog.com/setup-instructions/ps1/).
+- [SwanStation, OpenBIOS, rcheevos and source notices](PLAY.md#source-and-credits).
+- [Memoria](https://github.com/Albeoris/Memoria) inspired Mistfall’s configurable patches. The [original patch manager documentation](https://github.com/whostolemymfname/legaia-patcher/blob/8054f8be8e2af4987042b6cc6b97aabac30da961/README.md#sources) preserves historical cheat format references.
 - [CrazyMLC and community contributors](https://www.reddit.com/r/LegendofLegaia/comments/16ltv76/) for US reward locations and adjustments.
 - [AndrewAltimit and contributors](https://github.com/AndrewAltimit/legend-of-legaia-re) for the [battle formulas](https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/battle-formulas.md), [encounter setting](https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/formats/encounter.md), [Spirit AP sites](https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/crates/patcher/src/spirit_ap.rs) and [Arts data](https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/data/gamedata/arts.toml). The project provides these under [the Unlicense](https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/LICENSE).
 
-Independent community project. See [emulator source, licensing and credits](PLAY.md#source-and-credits).
+Independent community project. The [archived editions](archive/README.md) preserve earlier releases.

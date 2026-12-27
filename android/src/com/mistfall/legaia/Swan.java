@@ -19,16 +19,17 @@ import java.util.concurrent.locks.LockSupport;
 final class Swan implements Runnable {
     private static native int launch(Surface target, String game, String system, String saves,
                                      int scale, String codes, byte[] card, int aspect, int texture,
-                                     boolean crisp, boolean fastBoot, boolean nativeGpu,
-                                     int pgxp, boolean movies, boolean edge, boolean hd);
+                                     int output, boolean fastBoot, boolean nativeGpu,
+                                     int pgxp, boolean movies, boolean hd);
     private static native boolean display(Surface target);
     private static native int step(int buttons, short[] audio, boolean present);
     private static native ByteBuffer memory(boolean card);
     private static native double rate();
     private static native String videoInfo();
     private static native String pageMatches();
-    private static native boolean applyVisuals(int scale,int texture,boolean crisp,int pgxp,
-                                                boolean movies,boolean edge,boolean hd,boolean preview);
+    private static native boolean applyVisuals(int scale,int texture,int output,int pgxp,
+                                                boolean movies,boolean hd,boolean preview);
+    private static native boolean adaptScale(int current,int next);
     private static native void watchPages(boolean capture,boolean installed);
     private static native byte[] scenePages();
     private static native void scan(boolean enabled);
@@ -64,6 +65,9 @@ final class Swan implements Runnable {
     private final ArrayDeque<String> recentVideo=new ArrayDeque<>(10);
     private String previous = "", lastVideo = "";
     private final Playback clock = new Playback();
+    private final FrameTiming timing = new FrameTiming();
+    private boolean companionVisible;
+    private final AdaptiveScale resolution=new AdaptiveScale();
 
     Swan(PlayerFiles files, PlayerPad pad, int scale, String codes, Listener listener, int aspect,
          VisualOptions options,boolean scanAtBoot,boolean capture) {
@@ -73,6 +77,7 @@ final class Swan implements Runnable {
         this.pad = pad;
         this.scale = scale;
         initial=options;
+        resolution.configure(scale,options.adaptive && !options.preview);
         initialAspect = aspect;
         this.codes = codes;
         this.listener = listener;
@@ -122,8 +127,8 @@ final class Swan implements Runnable {
         boolean ok = false;
         try {
             int result = launch(surface,files.gamePath(),files.systemDir(),files.saveDir(),scale,codes,card,initialAspect,
-                                initial.texture,initial.crisp,initial.fastBoot,initial.nativeGpu,
-                                initial.pgxp,initial.movies,initial.edge,initial.hd);
+                                initial.texture,initial.output,initial.fastBoot,initial.nativeGpu,
+                                initial.pgxp,initial.movies,initial.hd);
             if (result == 1) throw new IOException("Could not open the GLES display.");
             if (result == 3) throw new IOException("This disc was not identified as SCUS-94254. Check your US Legaia CHD.");
             if (result != 0) throw new IOException("Boot failed. Try 1× compatibility mode and check the CHD and BIOS.");
@@ -165,15 +170,19 @@ final class Swan implements Runnable {
     }
 
     private void stats(boolean pause) {
-        String current = LiveParty.read(memory(false),pause);
-        String video=videoInfo();
         // Keep a short, frame-based history of renderer counters only. Pausing in Settings
         // or opening the Android picker must not overwrite the last few seconds of play.
-        if (frameNumber-lastVideoSample>=60 || (recentVideo.isEmpty() && frameNumber>0)) {
+        boolean sample=frameNumber-lastVideoSample>=60 || (recentVideo.isEmpty() && frameNumber>0);
+        if (!companionVisible && !sample) return;
+        String video=videoInfo();
+        if (sample) {
             if (recentVideo.size()==10) recentVideo.removeFirst();
             recentVideo.addLast(videoSample(video));
             lastVideoSample=frameNumber;
         }
+        // During single-screen play skip party decoding and WebView dispatch, not reports.
+        if (!companionVisible) return;
+        String current = LiveParty.read(memory(false),pause);
         if (!scanResult.isEmpty())
             video=video.substring(0,video.length()-1)+",\"scanResult\":\""+scanResult+"\"}";
         if (!current.equals(previous) || !video.equals(lastVideo) || frames == 0 || pause) {
@@ -203,13 +212,26 @@ final class Swan implements Runnable {
             ++frameNumber;
             if (now-speedStart >= 1000) {
                 speed = (int)Math.round(frames*100000.0/((now-speedStart)*rate()));
+                if (!clock.fast()) {
+                    int next=resolution.observe(speed);
+                    if (next!=resolution.current()) {
+                        if (adaptScale(resolution.current(),next)) {
+                            resolution.applied(next);
+                            timing.reset();
+                            clock.reset();
+                        } else resolution.restart();
+                    }
+                }
                 frames = 0;
                 speedStart = now;
                 lastStats = 0;
             }
             if (now-lastStats >= 250) { stats(false); lastStats = now; }
             if (now-lastCheck >= 250) { save(now,false); lastCheck = now; }
-            long wait = clock.delay(start,System.nanoTime(),rate());
+            double fps=rate();
+            long done=System.nanoTime();
+            if (!clock.fast()) timing.record(start,done,clock.interval(fps));
+            long wait = clock.delay(start,done,fps);
             if (wait > 0) LockSupport.parkNanos(wait);
             schedule();
         } catch (RuntimeException ex) { finish("Emulation stopped unexpectedly."); }
@@ -226,8 +248,10 @@ final class Swan implements Runnable {
             @Override public void run() {
                 if (!started || ended || closing) { callback.accept(null,null); return; }
                 String session, matches;
+                timing.breakSequence();
                 try {
                     session="{\"frame\":"+frameNumber+",\"video\":"+videoInfo()+
+                            ",\"timing\":"+timing.report()+
                             ",\"recent\":["+String.join(",",recentVideo)+"]}";
                     matches=pageMatches();
                 } catch (RuntimeException | LinkageError | OutOfMemoryError error) {
@@ -259,6 +283,7 @@ final class Swan implements Runnable {
                     case "aspect0": case "aspect1": case "aspect2":
                         ok=setAspect(request.charAt(6)-'0'); break;
                     case "capture":
+                        timing.breakSequence();
                         try {
                             byte[] data=capture?scenePages():null;
                             if (data==null) {
@@ -276,10 +301,16 @@ final class Swan implements Runnable {
                         // Let single-screen players export without leaving their paused menu.
                         stopScan(); stats(!playing); return;
                     default:
-                        ok=applyVisuals(v.scale,v.texture,v.crisp,v.pgxp,v.movies,v.edge,v.hd,v.preview);
+                        ok=applyVisuals(v.scale,v.texture,v.output,v.pgxp,v.movies,v.hd,v.preview);
+                        if (ok) resolution.configure(v.scale,v.adaptive && !v.preview);
                         clock.reset();
                 }
                 if (!ok) listener.problem("Choose a GPU preset before launching to change graphics live.");
+                else {
+                    timing.reset();
+                    resolution.restart();
+                    speedStart=frames=0;
+                }
                 lastStats=0;
             }
         });
@@ -307,6 +338,8 @@ final class Swan implements Runnable {
     }
 
     private void resetTiming() {
+        timing.breakSequence();
+        resolution.restart();
         if (speaker != null) {
             try { speaker.pause(); speaker.flush(); } catch (RuntimeException ex) { audioLost(); }
         }
@@ -321,10 +354,18 @@ final class Swan implements Runnable {
         stats(true);
     }
 
-    void play(final boolean on) {
+    void play(final boolean on,final boolean visible) {
         WORKER.execute(new Runnable() {
             @Override public void run() {
-                if (ended || closing || playing == on) return;
+                if (ended || closing) return;
+                boolean revealed=visible && !companionVisible;
+                companionVisible=visible;
+                if (revealed) {
+                    lastStats=0;
+                    previous="";
+                    if (started && !playing && !on) stats(true);
+                }
+                if (playing == on) return;
                 playing = on;
                 if (on) schedule(); else suspend();
             }

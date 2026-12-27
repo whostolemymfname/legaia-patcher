@@ -143,6 +143,9 @@ final class TextureGallery {
                     "installed.csv lists all installed IDs, even those outside this scene. Installation alone does not prove use.\n"+
                     "report.json includes the version, game serial, requested settings, gallery IDs, categories and selections.\n"+
                     "During play, session.video gives the actual output and cumulative counters. At home, session is null.\n"+
+                    "session.video.smart and sharpen describe the last presented frame. Compare them with requested.output.\n"+
+                    "session.timing covers up to 300 normal-speed frame intervals since changing graphics. Times are microseconds.\n"+
+                    "Work includes emulation, audio and display waits before pacing sleep. Slow intervals exceed 1.5 times the target.\n"+
                     "session.recent contains up to ten earlier renderer readings, spaced at least 60 game frames apart.\n"+
                     "matches.json lists session totals by matching indexed page ID. Capture draws are separate from these totals.\n"+
                     "Matches count PS1 draw commands that found a decoded replacement. Batches count OpenGL draws using it.\n"+

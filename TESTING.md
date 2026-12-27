@@ -1,6 +1,15 @@
-# Mistfall 0.5.0-alpha.8.2
+# Mistfall 0.5.0-alpha.9
 
-## Alpha 8.2 quick check
+## Alpha 9 quick check
+
+1. Back up your card and install over the built-in player. Confirm **v0.5.0-alpha.9** on Play and check your previous filter, patches, card and HD pack.
+2. In **Visuals**, use **5× Clarity**, **Sharp**, **16:9** and **Fixed 5×**. Walk past a fence in Rim Elm. In the companion’s **Settings → Screen filter**, switch between **Crisp** and **Smart** and repeat the walk. Compare motion, fine lines and text. Try **Sharpen → Mild** and look for **Smart+** beside the frame size.
+3. Try **Original 1×**, then **Enhanced**. Quit and relaunch to check the filter persists. Try the same controls on a single screen. Check movies, menus, battle HUDs and transitions for stale pixels or new borders.
+4. Turn on **Adaptive** and play a demanding area at normal speed. The scale should hold on brief dips and change in single steps after sustained slowdowns. Fast-forward must not trigger a change. Return to Fixed before comparing filters.
+5. Enable **Dim lower screen → After 1 min**. Leave the companion untouched during play. Confirm only the lower panel darkens, then tap Arts to wake it. Check pause, background, single screen and turning dimming off.
+6. After changing filters, play at normal speed for at least five seconds before [exporting a report](PLAY.md#export-one-hd-report). Check for the selected output, actual Smart and sharpening flags, HD matches and frame timings.
+
+## Companion and battery checks
 
 1. Back up the card and update over Alpha 8.1. Check that the saved gallery, installed textures and card are still present.
 2. Start Play. Compare the battery beside **Arts** with Android. Check Party, Arts and Pause. Plug in and unplug the charger below full charge. The bolt should track active charging. At 20% or below, look for amber when discharging.
@@ -16,7 +25,7 @@
 
 ## Earlier feature checks
 
-1. Export a card backup, then update over the existing app. Confirm the globe icon opens Mistfall and the home screen says **v0.5.0-alpha.8.2**. Focus Settings with the controller. There should be space above its border on both displays.
+1. Export a card backup, then update over the existing app. Confirm the globe icon opens Mistfall and the home screen says **v0.5.0-alpha.9**. Focus Settings with the controller. There should be space above its border on both displays.
 2. Tap **Update**. When this is the current release, expect a current-version message. Check offline behavior and retry. Once a newer signed version exists, verify the download, Android confirmation and cancellation. Back out of the installer to test that your game and card stay available.
 3. Try the [Rim Elm pilot](PLAY.md#rim-elm-pilot). Capture one exterior, compare a page in both modes, assign a category and select it. Save normally and quit. Confirm that your selection remains and build the pack. Return to the same position at 3× or 5×. Look for an increasing **indexed draws matched** counter and compare the roofline or wall with the pack enabled and disabled.
 4. Repeat on one screen. Check that opening the gallery leaves the game paused, that the capture option resets next session and that an empty capture preserves the previous gallery. Check text, transparency, speed and color. Export an HD report while still in the game. Keep disc, saves and BIOS private.
@@ -61,6 +70,9 @@ Use your own US SCUS-94254 CHD and keep the original card. Start with a fresh ga
 - Recheck the pause and fast-forward icons on the lower display. During a battle, check both enemy gauges remain readable. On a single screen swipe to open the companion and check that Back to game resumes play.
 
 ## Verified outside the Thor
+
+- The [Smart GLES test](android/tests/boot/smart.cpp) used a synthetic 1590 × 1100 source on a 1920 × 1080 target. Smart preserved all 53 vertical and 55 horizontal one-pixel bars. Crisp missed one horizontal bar. Checks included exact 1× and 2× enlargement, reduction, orientation, stale padding, borders, sharpening limits and shared GLES state.
+- Desktop JNI tests on synthetic 4-bit and 8-bit scenes exercised both HD palettes, 5× → 4× → 3× → 4× → 5× changes with simulated speeds, 1× preview, Enhanced and all output modes. Browser tests covered the controls at 13 sizes. These tests cannot predict Thor battery life or performance.
 
 - The battery tests cover unknown, zero, low, full and charging readings, duplicate events and hiding the badge on exit. Chromium checked 104 layouts with simulated readings across 13 sizes in dual and single modes. Physical battery events still need a device check.
 - Alpha 8.2 exported all 48 original and enhanced pairs byte-for-byte against gallery previews. Six synthetic JNI reports covered 4-bit and 8-bit scenes with zero, one or two installed pages. All 24 PNGs decoded at the expected sizes and preserved the two palettes. Per-page matches and GPU batch counts survived HD toggles and reset on launch. The desktop test used a substitute for Android’s pack encoder.

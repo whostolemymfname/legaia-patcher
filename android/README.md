@@ -24,9 +24,13 @@ Match `version` and `versionCode` in the manifest and `version.json`. Increment 
 
 [achievements.py](native/achievements.py) verifies and builds [this rcheevos archive](https://codeload.github.com/RetroAchievements/rcheevos/tar.gz/1433173220a7eaede6a9ed7a18e94117be1821e0) into libmistfall.so. For offline builds also cache it at `android/build/swan/ra.tar.gz`. [The client](native/achievements.cpp) uses a private CHD reader, bounds reads to the 2 MiB PS1 RAM and checks game 11299 and the console before evaluating a frame. [Retro](src/com/mistfall/legaia/Retro.java) skips identification and frame processing on patched launches. HTTP runs outside the single emulation worker, and completions return to it. The native Android sign-in dialog keeps secrets out of JavaScript. Update the client version in Retro.java alongside the manifest when releasing.
 
-[PlayerScreen](src/com/mistfall/legaia/PlayerScreen.java) reapplies immersive mode on window focus and restores the regular layout on exit. [The native renderer](native/video.cpp) fits the frame to the current EGL surface, tracks the visible output dimensions after each successful swap and uses nearest sampling for Crisp or enlargement and linear sampling for Auto reduction. Mode 0 fits 4:3. Mode 1 fits 16:9 and enables SwanStation’s widescreen projection. Mode 2 stretches a 4:3 source to fill the surface. None of the modes changes the internal GPU scale.
+[PlayerScreen](src/com/mistfall/legaia/PlayerScreen.java) reapplies immersive mode on window focus and restores the regular layout on exit. [The native renderer](native/video.cpp) fits the frame to the current EGL surface, tracks the visible output dimensions after each successful swap and uses nearest sampling for Crisp and linear sampling for Auto when neither axis needs enlargement. Mode 0 fits 4:3. Mode 1 fits 16:9 and enables SwanStation’s widescreen projection. Mode 2 stretches a 4:3 source to fill the surface. None of the modes changes the internal GPU scale.
 
 ### Rendering and texture packs
+
+Smart uses a single GLES 3 pass. The shader integrates pixel coverage independently per axis with two subintervals on shrinking axes. Reductions over 2:1 use a bounded approximation. Samples clamp to the active source rectangle. Optional sharpening limits output to the local color range. Run `bash android/tests/boot/smart.sh /path/to/prepared/swanstation` on Linux with Mesa EGL/GLES headers and libraries for the synthetic test.
+
+[AdaptiveScale](src/com/mistfall/legaia/AdaptiveScale.java) observes normal speed at one-second intervals. It skips two readings after interruptions, reduces resolution after three consecutive readings below 95%, and requires 15 consecutive readings at 99% or better for recovery. A step up blocks another increase for 60 readings. The native guard rejects changes during 24-bit video, software rendering or a scale mismatch.
 
 `VisualOptions` carries an immutable snapshot across the UI and emulation threads. The temporary 1× comparison applies resolution, filtering and other changes together before the next core frame. The status readout reports the renderer’s values. Optional Edge AA performs one GLES 3 pass in place of a blit. The pinned core skips VRAM replacements with multisampling, so the host keeps its MSAA setting at one sample. A long stall resets the frame deadline without changing emulated time or skipping game logic.
 
@@ -42,13 +46,15 @@ Match `version` and `versionCode` in the manifest and `version.json`. Increment 
 
 The pinned rcheevos build skips an outstanding mastery notification if the game has already unloaded. The offline test ends a session immediately after its final unlock response.
 
-Do not add game images, user cards, commercial firmware, passwords or signing keys to the repository. Keep corresponding source, notices and build instructions available to recipients of these binaries. The stable editor's legacy helpers have no registered DuckStation folder or network bridge in this package.
+Do not add game images, user cards, commercial firmware, passwords or signing keys to the repository. Keep corresponding source, notices and build instructions available to recipients of these binaries.
 
 ## Alpha build record
 
 The checked-in alpha used the native build helper, Android API 34, JDK 21 targeting Java 8, D8, aapt, zipalign and apksigner. The build enables parameter names to avoid a D8 8.2.2 failure reading unnamed parameters from JDK 21. Signature, metadata, embedded UI, DEX, ARM64 library identities and file integrity were checked on the actual APK. See the [test record](../TESTING.md).
 
 ### HD report
+
+`session.video.smart` and `session.video.sharpen` describe the last frame presented. `session.timing` summarizes up to 300 normal-speed frame intervals in microseconds. Worker time includes audio and swap waits and excludes the pacing sleep. Slow intervals exceed 1.5 times the target. Pauses and fast-forward interrupt sampling. A graphics change resets the window.
 
 `Export HD report` uses Android’s document picker. The WebView supplies a fixed set of settings and page labels. The emulator worker samples `videoInfo` and `pageMatches` together before the picker can suspend the display. `session.video` holds the measured output and cumulative counters. `session.recent` keeps up to ten video samples spaced at least 60 emulated frames apart. Home exports set `session` to null.
 

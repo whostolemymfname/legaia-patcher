@@ -8,6 +8,11 @@
 
 namespace video {
 namespace {
+struct Filter {
+    GLuint program = 0;
+    GLint source = -1, footprint = -1, detail = -1;
+    bool unavailable = false;
+};
 struct Renderer {
     EGLDisplay display = EGL_NO_DISPLAY;
     EGLConfig config = nullptr;
@@ -15,9 +20,10 @@ struct Renderer {
     EGLSurface parking = EGL_NO_SURFACE, window = EGL_NO_SURFACE;
     bool initialized = false, broken = false, resetCalled = false;
     bool crisp = true;
-    bool wantAA = false, shownAA = false, unavailableAA = false;
-    GLuint edgeProgram = 0, edgeArray = 0;
-    GLint edgeSize = -1;
+    bool wantAA = false, shownAA = false;
+    bool wantSmart = false, shownSmart = false, wantDetail = false, shownDetail = false;
+    Filter edge, smart;
+    GLuint array = 0;
     void* symbols = nullptr;
     GLint major = 0, minor = 0, textureLimit = 0;
     retro_hw_render_callback hw{};
@@ -65,6 +71,8 @@ bool ensureTarget(unsigned w, unsigned h) {
     glBindBuffer(GL_PIXEL_UNPACK_BUFFER, 0);
     glBindTexture(GL_TEXTURE_2D, r.texture);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL, 0);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
     glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
     glBindFramebuffer(GL_DRAW_FRAMEBUFFER, r.fbo);
     glFramebufferTexture2D(GL_DRAW_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, r.texture, 0);
@@ -84,9 +92,9 @@ uintptr_t RETRO_CALLCONV framebuffer() {
 
 // Run a single pass on the visible frame. This keeps the core's VRAM, mask
 // bits and replacement textures untouched and requires no multisampled target.
-bool prepareEdges() {
-    if (r.edgeProgram) return true;
-    if (r.unavailableAA) return false;
+bool prepareFilter(Filter& filter, bool smart) {
+    if (filter.program) return true;
+    if (filter.unavailable) return false;
     static const char vertex[] = R"(#version 300 es
 out highp vec2 uv;
 void main() {
@@ -94,7 +102,7 @@ void main() {
     gl_Position = vec4(uv * 2.0 - 1.0, 0.0, 1.0);
 }
 )";
-    static const char fragment[] = R"(#version 300 es
+    static const char edges[] = R"(#version 300 es
 precision highp float;
 precision highp int;
 uniform highp sampler2D frame;
@@ -125,6 +133,56 @@ void main() {
     color = vec4(mix(center, mean, edge * coverage), 1.0);
 }
 )";
+    static const char area[] = R"(#version 300 es
+precision highp float;
+precision highp int;
+uniform highp sampler2D frame;
+uniform vec3 source;
+uniform vec2 footprint;
+uniform bool detail;
+in vec2 uv;
+out vec4 color;
+
+// Convert a footprint no wider than one texel to a bilinear sample whose
+// weights are the overlap with each texel. Integral enlargement stays crisp.
+vec2 coverage(vec2 pos, vec2 span) {
+    vec2 left = pos - 0.5 * span;
+    vec2 weight = clamp((fract(left) + span - 1.0) / span, 0.0, 1.0);
+    return floor(left) + 0.5 + weight;
+}
+vec3 sampleAt(vec2 pos) {
+    // A larger frame may be left behind after a live resolution change.
+    vec2 coord = clamp(pos, vec2(0.5), source.xy - 0.5);
+    return textureLod(frame, coord / vec2(textureSize(frame, 0)), 0.0).rgb;
+}
+void main() {
+    vec2 pos = vec2(uv.x, source.z > 0.0 ? 1.0 - uv.y : uv.y) * source.xy;
+    // Halve the footprint on each shrinking axis. This integrates the whole
+    // pixel up to 2:1 reduction, even across three texels. For larger ratios
+    // cap work at two distributed bilinear samples per shrinking axis.
+    bvec2 shrink = greaterThan(footprint, vec2(1.0));
+    vec2 span = min(vec2(1.0), footprint * mix(vec2(1.0), vec2(0.5), shrink));
+    vec2 delta = mix(vec2(0.0), footprint * 0.25, shrink);
+    vec2 a = coverage(pos - delta, span);
+    vec2 b = coverage(pos + delta, span);
+    vec3 c = sampleAt(a);
+    if (shrink.x) c = (c + sampleAt(vec2(b.x, a.y))) * 0.5;
+    if (shrink.y) {
+        vec3 other = sampleAt(vec2(a.x, b.y));
+        if (shrink.x) other = (other + sampleAt(b)) * 0.5;
+        c = (c + other) * 0.5;
+    }
+    if (detail) {
+        // Limit the boost to the neighborhood's color range.
+        vec2 d = max(footprint, vec2(1.0));
+        vec3 w = sampleAt(pos - vec2(d.x, 0.0)), e = sampleAt(pos + vec2(d.x, 0.0));
+        vec3 s = sampleAt(pos - vec2(0.0, d.y)), n = sampleAt(pos + vec2(0.0, d.y));
+        vec3 lo = min(min(w,e),min(s,n)), hi = max(max(w,e),max(s,n));
+        c = clamp(c + 0.32 * (c - (w+e+s+n)*0.25), min(lo,c), max(hi,c));
+    }
+    color = vec4(c, 1.0);
+}
+)";
     auto compile=[](GLenum kind, const char* text) -> GLuint {
         const GLuint shader = glCreateShader(kind);
         if (!shader) return 0;
@@ -135,11 +193,11 @@ void main() {
         if (ok) return shader;
         char reason[512] = {};
         glGetShaderInfoLog(shader, sizeof(reason), nullptr, reason);
-        __android_log_print(ANDROID_LOG_ERROR, "MistfallVideo", "Edge shader: %s", reason);
+        __android_log_print(ANDROID_LOG_ERROR, "MistfallVideo", "Output shader: %s", reason);
         glDeleteShader(shader);
         return 0;
     };
-    GLuint vs = compile(GL_VERTEX_SHADER, vertex), fs = compile(GL_FRAGMENT_SHADER, fragment);
+    GLuint vs = compile(GL_VERTEX_SHADER, vertex), fs = compile(GL_FRAGMENT_SHADER, smart ? area : edges);
     GLuint program = vs && fs ? glCreateProgram() : 0;
     GLint ok = 0;
     if (program) {
@@ -151,20 +209,24 @@ void main() {
     if (vs) glDeleteShader(vs);
     if (fs) glDeleteShader(fs);
     if (ok) {
-        r.edgeSize = glGetUniformLocation(program, "source");
-        glGenVertexArrays(1, &r.edgeArray);
+        filter.source = glGetUniformLocation(program, "source");
+        if (smart) {
+            filter.footprint = glGetUniformLocation(program, "footprint");
+            filter.detail = glGetUniformLocation(program, "detail");
+        }
+        if (!r.array) glGenVertexArrays(1, &r.array);
     }
-    if (!ok || !r.edgeArray || r.edgeSize < 0) {
+    if (!ok || !r.array || filter.source < 0 || (smart && (filter.footprint < 0 || filter.detail < 0))) {
         if (program) glDeleteProgram(program);
-        __android_log_print(ANDROID_LOG_ERROR, "MistfallVideo", "%s", "Edge smoothing unavailable. Using blit.");
-        r.unavailableAA = true;
+        __android_log_print(ANDROID_LOG_ERROR, "MistfallVideo", "%s unavailable. Using blit.", smart ? "Smart" : "Edge AA");
+        filter.unavailable = true;
         return false;
     }
-    r.edgeProgram = program;
+    filter.program = program;
     return true;
 }
 
-void drawEdges(int left, int bottom, int width, int height, unsigned w, unsigned h, bool flip) {
+void drawFilter(const Filter& filter, int left, int bottom, int width, int height, unsigned w, unsigned h, bool flip) {
     // The frontend shares SwanStation's context. Restore its bindings as well
     // as the raster state so the core's own state cache stays valid.
     GLint program, array, unit, texture, sampler, viewport[4];
@@ -184,9 +246,13 @@ void drawEdges(int left, int bottom, int width, int height, unsigned w, unsigned
         if (enabled[i++]) glDisable(cap);
     }
     glViewport(left, bottom, width, height);
-    glUseProgram(r.edgeProgram);
-    glUniform3f(r.edgeSize, float(w), float(h), flip ? 1.0f : 0.0f);
-    glBindVertexArray(r.edgeArray);
+    glUseProgram(filter.program);
+    glUniform3f(filter.source, float(w), float(h), flip ? 1.0f : 0.0f);
+    if (filter.footprint >= 0) {
+        glUniform2f(filter.footprint, float(w) / width, float(h) / height);
+        glUniform1i(filter.detail, r.wantDetail);
+    }
+    glBindVertexArray(r.array);
     glBindSampler(0, 0);
     glBindTexture(GL_TEXTURE_2D, r.texture);
     glDrawArrays(GL_TRIANGLES, 0, 3);
@@ -291,7 +357,7 @@ bool attach(ANativeWindow* window) {
         r.window = EGL_NO_SURFACE;
     }
     r.shownW = r.shownH = 0;
-    r.shownAA = false;
+    r.shownAA = r.shownSmart = r.shownDetail = false;
     if (!window) return true;
     EGLint visual;
     if (!eglGetConfigAttrib(r.display, r.config, EGL_NATIVE_VISUAL_ID, &visual) ||
@@ -343,7 +409,11 @@ bool setAspect(unsigned mode) {
 }
 
 void setCrisp(bool enabled) { r.crisp = enabled; }
-void setEdgeAA(bool enabled) { r.wantAA = enabled; }
+void setEdgeAA(bool enabled) { r.wantAA = enabled; if (enabled) r.wantSmart = false; }
+void setSmart(bool enabled) { r.wantSmart = enabled; if (enabled) r.wantAA = false; }
+void setSharpen(bool enabled) { r.wantDetail = enabled; }
+bool smart() { return r.shownSmart; }
+bool sharpen() { return r.shownDetail; }
 bool edgeAA() { return r.shownAA; }
 unsigned outputWidth() { return r.shownW; }
 unsigned outputHeight() { return r.shownH; }
@@ -386,9 +456,10 @@ void refresh(const void* data, unsigned w, unsigned h, size_t pitch) {
     const GLfloat black[] = {0, 0, 0, 1};
     glClearBufferfv(GL_COLOR, 0, black);
     const bool flip = hw && !r.hw.bottom_left_origin;
-    const bool aa = r.wantAA && prepareEdges();
-    if (aa) {
-        drawEdges(left, bottom, width, height, w, h, flip);
+    const bool aa = r.wantAA && prepareFilter(r.edge, false);
+    const bool smart = r.wantSmart && prepareFilter(r.smart, true);
+    if (aa || smart) {
+        drawFilter(smart ? r.smart : r.edge, left, bottom, width, height, w, h, flip);
     } else {
         // Linear enlargement can borrow pixels from stale VRAM above or right
         // of the frame. Allow linear filtering only on reduction.
@@ -408,6 +479,8 @@ void refresh(const void* data, unsigned w, unsigned h, size_t pitch) {
     r.shownW = width;
     r.shownH = height;
     r.shownAA = aa;
+    r.shownSmart = smart;
+    r.shownDetail = smart && r.wantDetail;
 }
 
 bool failed() { return r.broken; }
@@ -421,8 +494,9 @@ void destroy() {
 void close() {
     if (r.initialized) {
         if (eglGetCurrentContext() == r.context && r.context != EGL_NO_CONTEXT) {
-            if (r.edgeProgram) glDeleteProgram(r.edgeProgram);
-            if (r.edgeArray) glDeleteVertexArrays(1, &r.edgeArray);
+            if (r.edge.program) glDeleteProgram(r.edge.program);
+            if (r.smart.program) glDeleteProgram(r.smart.program);
+            if (r.array) glDeleteVertexArrays(1, &r.array);
             if (r.texture) glDeleteTextures(1, &r.texture);
             if (r.fbo) glDeleteFramebuffers(1, &r.fbo);
             eglMakeCurrent(r.display, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);

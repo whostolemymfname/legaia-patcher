@@ -129,6 +129,17 @@ int main(int argc, char** argv) {
         } else {
             assert(!mistfall_indexed_scene(nullptr,0));
             checkMatches(id,other);
+            // With no capture, disabling HD can bypass page matching. The
+            // upload mirror must still support re-enabling without a new scan.
+            assert(player::setEffects(0,true,false,false));
+            step(); step(); redraw();
+            const auto off=report();
+            redraw();
+            assert(report()==off);
+            assert(player::setEffects(0,true,true,false));
+            step(); step(); redraw();
+            assert(report()!=off);
+            checkMatches(id,other);
         }
         player::stop();
         video::close();

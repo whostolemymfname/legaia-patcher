@@ -2,9 +2,9 @@
 
 [Download Mistfall.apk](https://github.com/whostolemymfname/legaia-patcher/raw/refs/heads/thor-native/dist/Mistfall.apk) · [Changes](CHANGELOG.md) · [Device checks](TESTING.md)
 
-This is **0.5.0-alpha.8.2** for ARM64 Android. This release updates Mistfall Play in place. Mistfall includes SwanStation, the PS1 emulator, and OpenBIOS. Supply your own US Legend of Legaia disc image. No separate emulator, network commands, folder link or cheat import is needed.
+This is **0.5.0-alpha.9** for ARM64 Android. The integrated player updates in place. Mistfall includes SwanStation, the PS1 emulator, and OpenBIOS. Supply your own US Legend of Legaia disc image. No separate emulator, network commands, folder link or cheat import is needed.
 
-**Updating from Alpha 8 or 8.1** — Back up your card, quit the game, then tap **Update → Download update → Install update**. Approve the Android update. Keep the installed app and its data. The new icon has gold lettering on the globe. If you still have the original DuckStation helper named Mistfall, use the icon that opens the **Play** button and shows **v0.5.0-alpha.8.2**.
+**Updating from Alpha 8.x** — Back up your card, quit the game, then tap **Update → Download update → Install update**. Approve the Android update. Keep the installed app and its data. The new icon has gold lettering on the globe. If you still have the original DuckStation helper named Mistfall, use the icon that opens the **Play** button and shows **v0.5.0-alpha.9**.
 
 ## First launch
 
@@ -24,6 +24,7 @@ Choose **Settings → Sample party** to preview the Genesis Tree and three sampl
 - On a usable second display, **Party** and **Arts** appear below the game. Tap a hero's Arts to see AP costs. Swipe between the two views. **Pause** stops the game. **Single** brings the companion back to the game display.
 - The top-screen Menu/Pause button starts hidden. Turn on **Floating button** in Settings to restore it. On one screen, swipe horizontally across the game or use Android Back to pause and view Party. Swipe right on Party or tap **Back to game** to resume. You can select **Settings → Single screen** before launching.
 - During play, check the battery next to **Arts** on either companion layout. A gold bolt means Android reports charging. At 20% or below the indicator turns amber unless charging. It stays hidden when the reading is unavailable.
+- In dual mode, **Settings → Dim lower screen → After 1 min** darkens only the companion after one minute without touch during play. A touch wakes it and operates the control you tap. Pause and opening Settings restore the normal view. This option starts off.
 - **Change speed now.** Tap the number beside **≫** and choose 1.5×, 2×, 3×, 4×, 6×, 8× or 10×. Picking a speed resumes play. Select **1×** to restore normal speed and audio. The speed percentage shows what your device actually achieves in the current scene.
 - **Toggle fast-forward.** Tap **≫** or click the left stick (**L3**) to switch between 1× and the last fast speed (initially 2×). The arrow button lights up mint and sound mutes while fast-forwarding. The number shows the saved target even when the arrow is off. Switching away or starting another session returns to normal. If you previously turned the shortcut off, it stays off. Select **Fast-forward key** to enable it again.
 - **Remap a button.** Before or during play, open **Settings → Controller mapping**. Tap a physical button and pick its action. Assigning an action already in use swaps the two bindings. Choose **Unassigned** to clear a button. The **D-pad & shoulders** tab includes triggers. D-pad and left-stick directions share bindings. The touch controls keep their original symbols.
@@ -63,16 +64,18 @@ Mistfall uses the Internet for optional achievements and manual update requests.
 | Ultra | 6× GPU with PGXP | Highest GPU load. Check speed and audio. |
 | Compatibility | 1× software | First fallback for a graphics glitch or black screen. |
 
-On the Thor, try **Visuals → 5× Clarity** with **Sharp** textures and **Crisp** output. During play, open **Settings** on the companion. On a single screen, swipe to the companion first. A graphics change resumes play. The lower screen stays open on a dual setup.
+On the Thor, try **Visuals → 5× Clarity** with **Sharp** textures, **Smart** output and **Fixed 5×**. During play, open **Settings** on the companion. On a single screen, swipe to the companion first. A graphics change resumes play. The lower screen stays open on a dual setup.
 
 - **Original 1×** temporarily uses native GPU resolution, Sharp textures and Crisp output. It switches off PGXP, true color, movie smoothing, Edge AA and replacement loading. **Enhanced** restores the saved options. The aspect ratio, game, patches and memory card stay in place. Editing a filter or scale also returns to Enhanced. Preview ends on quit.
 - **3D resolution** saves your choice from 1× to 6×. A live 1× selection keeps the GPU. Compatibility uses software rendering and requires a fresh launch.
 - **Texture filter** offers Sharp, Smooth, xBR and JINC2. Try JINC2 on scenery or xBR on pixelated edges. Both cost more GPU time and can soften text.
-- **Screen filter** offers Crisp for fine detail, Auto for less shimmer on reduction and Edge AA for smoother diagonals. Edge AA falls back to the regular filter if the shader cannot run. Check the readout to confirm it is active.
+- **Screen filter** offers Crisp, Auto, Edge AA and Smart. Smart scales each axis independently and includes **Sharpen → Mild** as an option. Look for **Smart** or **Smart+** beside the live frame size after moving. The plus sign means sharpening is active. If Smart or Edge AA cannot run, Mistfall uses Crisp.
+- **Compare filters** by walking along the same Rim Elm fence with Crisp, Smart, then Smart with Mild sharpening. Keep the same texture filter, resolution and aspect ratio. The Original 1× preview changes several settings at once.
+- **3D scale** defaults to Fixed. At 3× and higher, Adaptive can reduce scale by up to two steps, with a 2× minimum. For example, 5× can fall to 4× and then 3×. A drop requires three consecutive seconds below 95% speed after warmup. Recovery takes at least 15 stable seconds at 99% or higher. Fast-forward holds the scale. Manual graphics changes can restore your chosen maximum.
 - **PGXP geometry** reduces polygon wobble and texture warping. Auto follows the launch preset in the table. Precise retains extra projection precision. Switch it off if geometry breaks up.
 - **Movie colors → Smooth** reduces color fringing on 24-bit video by default. It cannot add detail to the opening movie.
 
-**To check 5×**, switch between 1× and 5× in Rim Elm. Walk a few steps after each switch so the game redraws the scene. Compare diagonal edges on Vahn or a building. Settings shows the base size, internal size, PGXP and final picture size. A 318 × 220 scene becomes 954 × 660 at 3× or 1590 × 1100 at 5×. If the readout still says 3× after a few seconds, save, quit and launch with 5× Clarity. The final size stays the same until the display or aspect choice changes. A software fallback means the chosen GPU mode did not take effect.
+**To check 5×**, switch between 1× and 5× in Rim Elm. Walk a few steps after each switch so the game redraws the scene. Compare diagonal edges on Vahn or a building. Settings shows the base size, internal size, PGXP and final picture size. A 318 × 220 scene becomes 954 × 660 at 3× or 1590 × 1100 at 5×. With Fixed 5× selected, if the readout still says 3× after a few seconds, save, quit and launch with 5× Clarity. The final size stays the same until the display or aspect choice changes. A software fallback means the chosen GPU mode did not take effect.
 
 24-bit movies display at native detail. Title artwork and other flat textures can still look pixelated. Resolution scaling changes the 3D raster size and leaves the game's frame cap alone.
 
@@ -101,6 +104,8 @@ A page match depends on the page contents and its palette. A changing palette, a
 3. Pick **Downloads** and tap **Save**. Wait for **ZIP saved** and the number of preview pairs. Share just `Mistfall-HD-report.zip` privately if you want help. Mistfall never sends the report automatically.
 
 Every saved page has a matching filename in `original/` (256 × 256) and `enhanced/` (512 × 512). The enhanced version is the same Scale2x preview you can inspect in Gallery. These images show the decoded page and the pilot’s smoothing. An imported pack may contain different artwork. The report includes its IDs only.
+
+To measure a filter, walk for at least five seconds at normal speed after switching. The ZIP records up to 300 recent frame intervals, the median, the 95th percentile and how many intervals exceeded 1.5 times the target. Pause and fast-forward gaps are excluded. These measurements describe emulation timing. They do not measure GPU utilization.
 
 The ZIP also includes selections, categories, installed IDs, measured resolution, graphics settings and recent counters. It distinguishes replacement matches from GPU batches that used them. A batch can be hidden or offscreen. The report leaves out screenshots, CHD, BIOS, memory card, account information and file paths.
 

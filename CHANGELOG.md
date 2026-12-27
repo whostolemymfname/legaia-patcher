@@ -1,5 +1,13 @@
 # Mistfall releases
 
+## 0.5.0-alpha.9 · Smart scaling
+
+- Switch between Crisp and Smart at the same resolution. Smart scales the two axes independently and offers optional mild sharpening. Your existing screen filter carries over.
+- Select Adaptive at 3× through 6× to step down after sustained slowdowns and recover when speed stabilizes. Fixed stays on by default.
+- Turn on **Dim lower screen** for a one-minute touch timeout in dual play. Mistfall leaves the game display and system brightness alone. Single-screen play skips hidden party updates.
+- Reduced repeated companion redraws and unnecessary texture lookups. The HD report now includes active Smart and sharpening flags and recent normal-speed frame timings.
+- [Compare filters on the Thor](TESTING.md#alpha-9-quick-check).
+
 ## 0.5.0-alpha.8.2 · Companion battery
 
 - The live Party and Arts toolbar shows the device battery percentage on dual and single screens. A gold bolt indicates charging. The indicator turns amber at 20% or below when the battery is not charging.

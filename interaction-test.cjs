@@ -209,9 +209,9 @@ if(native){
  action('forgetCard');assert.equal(calls.at(-1),'clear');platform.window.mistfallCard('cleared');
  const info={ready:false,bios:false,card:false,name:'Legaia.chd'},boots=[],controls=[],preferences=[];
  const videoPrefs=[],maps=[],ra={status:'off'},accounts=[];
- const reports=[],requests=[],screens=[],previewed=[],installs=[];
+ const reports=[],requests=[],screens=[],previewed=[],installs=[],dimming=[];
  const update={state:'idle',message:'Ready'};
- Object.assign(bridge,{updateInfo:()=>JSON.stringify(update),updateAction:value=>requests.push(value),
+ Object.assign(bridge,{companionDim:v=>dimming.push(v),updateInfo:()=>JSON.stringify(update),updateAction:value=>requests.push(value),
    galleryInfo:()=>JSON.stringify(screens),exportHdReport:meta=>reports.push(JSON.parse(meta)),previewPage:(...a)=>previewed.push(a),buildPilot:id=>installs.push(id)});
  Object.assign(bridge,{controllerMap:csv=>maps.push(csv),activityReady:()=>!!info.activityReady,exportActivity:()=>calls.push('activity'),scanReady:()=>!!info.scanReady,exportScan:()=>calls.push("csv"),videoOptions:(...a)=>videoPrefs.push(a),achievementInfo:()=>JSON.stringify(ra),
    achievementAccount:action=>accounts.push(action),playerInfo:()=>JSON.stringify(info),fileForGame:n=>calls.push(n),
@@ -232,8 +232,8 @@ if(native){
  assert.equal(body.dataset.tab,'party');assert.equal(body.dataset.companion,'true');assert(get('launcher').hidden);
  action('showParty');assert.equal(body.dataset.companion,'false');assert(!get('launcher').hidden);
  action('gameSettings');assert.match(get('modalbody').innerHTML,/data-aspect="0" aria-pressed="true"/);
- assert.deepEqual(videoPrefs.at(-1),[0,true,true,false,3,0,true,false,false,false]);
- click({boot:'full'});assert.deepEqual(videoPrefs.at(-1),[0,true,false,false,3,0,true,false,false,false]);
+ assert.deepEqual(videoPrefs.at(-1),[0,0,true,false,3,0,true,false,false,false]);
+ click({boot:'full'});assert.deepEqual(videoPrefs.at(-1),[0,0,false,false,3,0,true,false,false,false]);
  click({account:'login'});assert.deepEqual(accounts,['login']);
  Object.assign(ra,{status:'ready',signedIn:true,user:'<test>',remembered:true});
  action('gameSettings');assert.match(get('modalbody').innerHTML,/&lt;test&gt;/);
@@ -251,7 +251,7 @@ if(native){
  action('controllerSettings');action('resetController');assert.equal(maps.at(-1),defaultMap);
  action('gameSettings');click({aspect:'1'});click({rate:'300'});action('toggleMenu');action('toggleShortcut');
  assert.deepEqual(preferences.at(-1),[true,300,false,1]);action('close');
- boot();assert.deepEqual(preferences.at(-1),[true,300,false,1]);assert.deepEqual(videoPrefs.at(-1),[0,true,false,false,3,0,true,false,false,false]);
+ boot();assert.deepEqual(preferences.at(-1),[true,300,false,1]);assert.deepEqual(videoPrefs.at(-1),[0,0,false,false,3,0,true,false,false,false]);
  action('playNow');assert.equal(calls.at(-1),1);
  info.ready=true;platform.window.mistfallHome('');
  action('hdPanel');action('armScan');action('close');
@@ -312,12 +312,12 @@ if(native){
  platform.window.mistfallStats(snap(['Vahn']),100,{...video,scale:5,baseWidth:318,baseHeight:220,width:1590,height:1100});
  assert.match(get('modalbody').innerHTML,/318×220 → 1590×1100/);
  click({filter:'smooth'});click({filter:'xbr'});click({output:'autoFilter'});
- assert.deepEqual(videoPrefs.at(-1),[2,false,false,false,5,0,true,false,false,false]);action('fastGame');
+ assert.deepEqual(videoPrefs.at(-1),[2,1,false,false,5,0,true,false,false,false]);action('fastGame');
  platform.window.mistfallFast(true);assert.equal(get('fastToggle').attrs['aria-pressed'],'true');
  platform.window.mistfallFast(false);assert.match(get('fastLabel').textContent,/3×/);
  assert.deepEqual(controls.splice(0),['scale1','scale4','scale6','scale5','smooth','xbr','autoFilter','forward']);
  click({filter:'jinc'});click({geometry:'3'});click({movies:'0'});click({output:'edge'});
- assert.deepEqual(videoPrefs.at(-1),[3,true,false,false,5,3,false,true,false,false]);
+ assert.deepEqual(videoPrefs.at(-1),[3,2,false,false,5,3,false,false,false,false]);
  const savedGraphics=data.get('mistfall-play');
  click({preview:'1'});assert.equal(videoPrefs.at(-1)[9],true);
  platform.window.mistfallStats(snap(['Vahn']),100,{...video,scale:1,pgxp:0});
@@ -325,6 +325,19 @@ if(native){
  click({preview:'0'});assert.equal(videoPrefs.at(-1)[9],false);
  assert.equal(data.get('mistfall-play'),savedGraphics);
  assert.deepEqual(controls.splice(0),['jinc','effects','effects','edge','effects','effects']);
+ click({output:'smart'});assert.equal(videoPrefs.at(-1)[1],3);
+ assert.match(get('modalbody').innerHTML,/data-sharpen/);
+ click({sharpen:'1'});assert.equal(videoPrefs.at(-1)[1],4);
+ click({adaptive:'1'});assert.equal(videoPrefs.at(-1)[7],true);
+ platform.window.mistfallStats(snap(['Vahn']),100,{...video,scale:4,smart:1,sharpen:1});
+ assert.match(get('modalbody').innerHTML,/Smart \+ Sharpen/);
+ assert.match(get('modalbody').innerHTML,/Adaptive resolution · 4× now/);
+ assert.equal(JSON.parse(data.get('mistfall-play')).scale,5);
+ click({adaptive:'0'});click({dim:'1'});assert.equal(dimming.at(-1),false);
+ assert.equal(JSON.parse(data.get('mistfall-play')).dim,true);
+ click({output:'crisp'});assert.equal(videoPrefs.at(-1)[1],0);
+ click({output:'smart'});assert.equal(videoPrefs.at(-1)[1],4);
+ assert.deepEqual(controls.splice(0),['smart','smart','effects','effects','crisp','smart']);
  action('hdPanel');assert(get('scanExport').disabled);
  action('toggleScan');action('toggleScan');assert.equal(controls.pop(),'scanOn');assert.equal(controls.length,0);
  platform.window.mistfallStats(snap(['Vahn']),100,{...video,scale:5,scan:1,found:23});
@@ -426,6 +439,8 @@ if(native){
  assert.equal(reports[1].version,require('./version.json').version);
  assert.equal(reports[1].requested.scale,1);
  assert.equal(reports[1].installedPages,6);
+ assert.equal(reports[1].requested.output,'Smart + Sharpen');
+ assert.equal(reports[1].requested.adaptive,false);
  assert.doesNotMatch(JSON.stringify(reports[1]),/battery/i);
  assert.doesNotMatch(JSON.stringify(reports[1]),/\.chd|<test>|SECRET|invalid|enemies|party/);
  platform.window.mistfallWritingReport();assert.match(get('hdReportNote').textContent,/Writing/);
