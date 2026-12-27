@@ -1,5 +1,12 @@
 # Mistfall releases
 
+## 0.5.0-alpha.13.1 · Learned Arts and compact combat
+
+- Check **✓ Learned** and **Unlearned** in Live Arts and the full guide. Each hero has a separate count out of 15. Super Arts and unavailable readings have no badge.
+- Keep the party to the left of the move list on narrow landscape displays. Portrait screens retain stacked cards. One or two enemies get larger portraits. Tap a foe to enlarge it.
+- Open **Battle report** on Party during play. Recording remains opt-in. The ZIP now includes learned IDs and the companion viewport to help check the layout.
+- Update from Alpha 13 on Play with **Update → Download update → Install update**. See the [Thor checks](TESTING.md) for the first fight.
+
 ## 0.5.0-alpha.13 · Live Arts and enemy portraits
 
 - Party now shows enemy HP alongside Arts filtered by the current fighter’s attack bar and AP. Favorites come first. Typed arrows narrow the list. **All Arts** keeps the full reference available.

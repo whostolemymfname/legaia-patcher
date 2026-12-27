@@ -21,6 +21,7 @@ public final class BattleFrames {
         ram.putShort(MODE,(short)FIELD).put(0x84594,(byte)heroes).putInt(0x84598,0x03020100);
         for (int i=0;i<heroes;i++) {
             int p=0x8480c+i*0x414;
+            ram.put(0x84708+i*0x414+0x185,(byte)0); // Ignore stale entries after loading a fresh file.
             ram.putShort(p,(short)200).putShort(p+2,(short)180);
             ram.putShort(p+4,(short)40).putShort(p+6,(short)30);
             ram.putShort(p+10,(short)35).put(p+44,(byte)(10+i));
@@ -43,12 +44,18 @@ public final class BattleFrames {
         ram.putInt(GROUP+0x14,0x1e1e1e2a).put(GROUP+0x19,(byte)1);
         ram.putShort(GROUP+0x6dc,(short)117).put(actor(0)+0x1df,(byte)12);
         ram.putShort(0x84708+0xf8,(short)0x800).put(0x84708+0x185,(byte)1).put(0x84708+0x186,(byte)3);
+        if (heroes==3) {
+            int noa=0x84708+0x414+0x185, gala=noa+0x414;
+            ram.put(noa,(byte)2).put(noa+1,(byte)16).put(noa+2,(byte)1);
+            ram.put(gala,(byte)1).put(gala+1,(byte)0);
+        }
         ram.putInt(0x1c9348,0x80110000).putInt(0x110000,0x80110050);
         ram.position(0x110050);
         ram.put("^A Gimard\0".getBytes(java.nio.charset.StandardCharsets.US_ASCII));
         ram.position(0);
         sample(false);
         ram.put(GROUP+6,(byte)0x28); // use the command table outside input
+        ram.put(0x84708+0x185,(byte)2).put(0x84708+0x187,(byte)14); // Vahn just learned Hyper Elbow.
         ram.putInt(0x1c9360,0x80130000);
         for (int i=12;i<=15;++i) {
             int p=0x131000+i*128;

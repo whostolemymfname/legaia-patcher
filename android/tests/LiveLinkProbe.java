@@ -23,6 +23,32 @@ public final class LiveLinkProbe {
         if (!expected.equals(names.toString())) throw new AssertionError(actual);
     }
 
+    private static void learnedChecks(ByteBuffer ram) {
+        int vahn=0x84708+0x185, noa=vahn+0x414;
+        String fresh=LiveParty.read(ram,false);
+        check(fresh.contains("\"learned\":[]"));
+        ram.put(vahn,(byte)15);
+        for (int i=0;i<15;i++) ram.put(vahn+1+i,(byte)i);
+        check(LiveParty.read(ram,false).contains("\"learned\":[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14]"));
+        // A damaged list must leave HP and the rest of the snapshot intact.
+        String unknown=fresh.replace(",\"learned\":[]","");
+        ram.put(vahn,(byte)16);
+        check(LiveParty.read(ram,false).equals(unknown));
+        ram.put(vahn,(byte)2).put(vahn+2,(byte)0); // duplicate Miracle ID
+        check(LiveParty.read(ram,false).equals(unknown));
+        ram.put(vahn+2,(byte)15); // outside Vahn's list
+        check(LiveParty.read(ram,false).equals(unknown));
+        ram.put(vahn,(byte)0).put(0x84598,(byte)1);
+        ram.put(noa,(byte)1).put(noa+1,(byte)16);
+        String valid=LiveParty.read(ram,false);
+        check(valid.contains("\"hero\":\"Noa\"") && valid.contains("\"learned\":[16]"));
+        for (int id:new int[]{2,3,17,255}) {
+            ram.put(noa+1,(byte)id);
+            check(LiveParty.read(ram,false).equals(valid.replace(",\"learned\":[16]","")));
+        }
+        ram.put(noa,(byte)0).put(0x84598,(byte)0);
+    }
+
     private static void reportChecks() {
         ByteBuffer ram=ByteBuffer.allocate(2097152).order(ByteOrder.LITTLE_ENDIAN);
         check(LiveParty.evidence(null).contains("\"buffer\""));
@@ -106,6 +132,7 @@ public final class LiveLinkProbe {
         ram.putInt(0x8459c,1223);
         String field = LiveParty.read(ram, false);
         check(field.contains("\"gold\":1223") && field.contains("\"hp\":250"));
+        learnedChecks(ram);
         // The cumulative amount, threshold and level start are independent.
         ram.putInt(0x84708,68).putInt(0x8470c,121);
         check(LiveParty.read(ram,false).contains("\"exp\":68,\"nextExp\":121,\"levelExp\":0"));

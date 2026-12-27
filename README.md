@@ -11,23 +11,27 @@
 3. To continue an existing save, use **Import card** before starting a new game. See [memory card setup](PLAY.md#first-launch).
 4. Tap **Play** for the original rules at 3× Balanced. To change the rules, choose **Patches → Back to Play → Play**, then review the selection. Mistfall applies enabled patches at launch. Your original CHD stays intact.
 
-**Updating from Alpha 10 through 12.1?** Back up your card and quit the game. From home, choose **Update → Download update → Install update**. From Alpha 9 or earlier, use the APK link above once because the repository moved. Install over the existing player to keep your saves and gallery.
+**Updating from Alpha 10 through 13?** Back up your card and quit the game. From home, choose **Update → Download update → Install update**. From Alpha 9 or earlier, use the APK link above once because the repository moved. Install over the existing player to keep your saves and gallery.
 
-## Alpha 13 combat companion
+## Alpha 13.1 combat companion
 
 Keep **Party** open on the lower screen. **Live Arts** shows moves that fit the current fighter’s AP and attack bar. Use Spirit, then check the extra space on the next turn. Enter a direction to narrow the list. Enemy HP stays in view as you scroll. Tap **All Arts** to browse freely.
 
+Look for **✓ Learned** or **Unlearned** alongside the arrows. A new regular Art can still fit the bar. Open **All Arts** to check how many of that hero’s 15 tracked Arts you know. Super Arts have no badge.
+
 Tap an enemy to enlarge its portrait. Mistfall tries to render one pose from the model SwanStation is drawing in your game. This is experimental. If a pose is unavailable, Gimard has an illustration and other foes keep their icon. HP works independently. The model stays on your device.
 
-![Live Arts, party readings and two enemy HP bars](docs/companion-alpha13.jpg)
+![Vahn beside the move list with a Learned badge for Hyper Elbow](docs/companion-solo.jpg)
 
-*Simulated 960 × 720 preview with the Gimard illustration. Choose Settings → Preview battle to try it without loading a save.*
+*Simulated 540 × 405 landscape view with the Gimard illustration. Choose Settings → Preview battle to try it without loading a save.*
 
 ## Battle reports
 
-Want to check what the companion saw? Open **Settings → Battle report** and choose **Start recording**. For a visual comparison, select **Data + game images** before you start. Pause and tap **Mark** on Party when something looks off. After the fight, tap **REC · Report → Export battle report** to [save one ZIP](PLAY.md#export-a-battle-report). You choose whether to share it.
+**Battle report** is a manual recorder. Tap it on **Party** during play or open **Settings → Battle report**. For a visual comparison, choose **Data + game images** and tap **Start recording**. Pause and tap **Mark** on Party when something looks off. After the fight, tap **REC · Report → Export battle report** to [save one ZIP](PLAY.md#export-a-battle-report). You choose whether to share it.
 
-The little globe next to the Mistfall title now matches the launcher.
+![Battle report ready to record on a small landscape display](docs/battle-report-compact.png)
+
+*Simulated recording panel with game images selected. [Larger screen](docs/battle-report.jpg).*
 
 ## Battle dashboard
 

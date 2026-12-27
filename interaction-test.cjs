@@ -235,7 +235,10 @@ if(native){
  assert(!get('trialBar').hidden);assert.equal(get('demoMode').textContent,'Field');
  assert.equal(body.dataset.board,'battle');assert.match(get('scene').textContent,/Vahn · Command/);
  assert.equal(body.dataset.tactics,'true');assert.match(get('artSpace').textContent,/Spirit/);
- assert.match(get('turnList').innerHTML,/Hyper Elbow/);assert.equal(get('allMoves').dataset.artsFor,'Vahn');
+ assert.match(get('turnList').innerHTML,/Hyper Elbow/);
+ assert.match(get('turnList').innerHTML,/data-known="true">✓ Learned/);
+ assert.match(get('turnList').innerHTML,/data-known="false">Unlearned/);
+ assert.equal(get('allMoves').dataset.artsFor,'Vahn');
  assert.match(get('partyGrid').innerHTML,/Venom/);
  action('demoHit');assert.match(get('opponents').innerHTML,/−170/);
  assert.equal(get('allMoves').dataset.artsFor,'Noa');assert.match(get('turnList').innerHTML,/Lizard Tail/);
@@ -571,6 +574,7 @@ if(native){
  action('battleMark');assert.equal(commands.length,1); // Armed at home, no game yet.
  click({preset:'Original'});action('playNow');platform.window.mistfallMode(true,false,false);
  assert(!get('battleTools').hidden && !get('battlePin').hidden);
+ assert.equal(get('battleOpen').textContent,'REC · Report');
  const raw=JSON.stringify({...fight,enemies:[{hp:30,maxHp:90,turn:'action',name:'Ash Ram'}]});
  platform.window.mistfallStats(raw,100,video);assert.equal(views.length,0);
  // The view must capture the displayed HP even if it differs from the native value.
@@ -589,6 +593,7 @@ if(native){
  assert.deepEqual(['recFights','recSamples','recMarks','recImages'].map(id=>get(id).textContent),['1','2','1','1']);
  action('battleExport');action('battleExport');assert.deepEqual(commands,['photos','mark','export']);
  assert(get('recExport').disabled);rec('stopped',result);assert(get('battlePin').hidden);
+ assert(!get('battleTools').hidden);assert.equal(get('battleOpen').textContent,'Battle report');
  platform.window.mistfallBattleSaved('cancelled');assert.match(get('recMessage').textContent,/cancel/i);
  assert(!get('recExport').disabled && !get('recClear').hidden);
  platform.window.mistfallHome('');action('gameSettings');action('battlePanel');
@@ -602,6 +607,9 @@ if(native){
  rec('started',{running:true});action('battlePanel');action('battleStop');assert.equal(commands.at(-1),'stop');
  rec('stopped',{size:1});platform.confirm=()=>false;action('battleExport');
  assert.equal(commands.at(-1),'stop'); // No encounters detected, declined diagnostics-only export.
+ action('close');rec('cleared');platform.window.mistfallMode(true,false,false);
+ assert(!get('battleTools').hidden);assert(get('battlePin').hidden);
+ assert.equal(get('battleOpen').textContent,'Battle report');
  assert(![...data.values()].some(value=>value.includes('Ash Ram')));
 }
 console.log('PASS',variant,'bundled UI logic with DOM doubles, downloads, focus filter, profiles, escaping and conflicts.');

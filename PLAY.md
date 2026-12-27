@@ -2,11 +2,11 @@
 
 [Download Mistfall.apk](https://github.com/whostolemymfname/mistfall-legaia-patcher/raw/refs/heads/thor-native/dist/Mistfall.apk) · [Changes](CHANGELOG.md) · [Device checks](TESTING.md)
 
-This is **0.5.0-alpha.13** for ARM64 Android. The integrated player updates in place. Mistfall includes SwanStation, the PS1 emulator, and OpenBIOS. Supply your own US Legend of Legaia disc image. No separate emulator, network commands, folder link or cheat import is needed.
+This is **0.5.0-alpha.13.1** for ARM64 Android. The integrated player updates in place. Mistfall includes SwanStation, the PS1 emulator, and OpenBIOS. Supply your own US Legend of Legaia disc image. No separate emulator, network commands, folder link or cheat import is needed.
 
-**Updating from Alpha 10, 11 or 12** — Back up your memory card, quit the game and tap **Update → Download update → Install update** on Play. Android handles the final install.
+**Updating from Alpha 10 through 13** — Back up your memory card, quit the game and tap **Update → Download update → Install update** on Play. Android handles the final install.
 
-**Updating from Alpha 9 or earlier** — Back up your card and quit the game. Your updater uses the previous repository name. Install the APK linked above over the built-in player so Android keeps your saves and gallery. Confirm **v0.5.0-alpha.13** on Play. Future checks use **Update → Download update → Install update** at the new repository.
+**Updating from Alpha 9 or earlier** — Back up your card and quit the game. Your updater uses the previous repository name. Install the APK linked above over the built-in player so Android keeps your saves and gallery. Confirm **v0.5.0-alpha.13.1** on Play. Future checks use **Update → Download update → Install update** at the new repository.
 
 ## First launch
 
@@ -39,6 +39,7 @@ Choose **Settings → Preview battle** to try a simulated fight. Tap **Field** f
 On **Party**, the lower screen follows the fight. The top screen stays clear. On a single display, swipe into the companion to see the paused battle. Check the [illustrated guide](COMPANION.md) for the readings available on the US disc.
 
 - **Live Arts** is the default battle view. It follows the hero choosing a command, then keeps the last eligible hero between turns. Stars come first. The AP cost and arrows describe one Art from the start of the bar. Try **Spirit**, then choose **Attack** on the next turn. The longer bar can fit additional moves.
+- Check the badge by the arrows. **✓ Learned** means the current hero knows the move. **Unlearned** means the game has yet to record it for that hero. **All Arts** counts up to 15 per hero. Super Arts stay unmarked. Missing or invalid readings hide the badges.
 - Begin entering a move in the game to highlight matching arrows. If no move starts that way, clear the input in Legaia. **All Arts** opens the full guide, including moves outside your current budget. It stays open while the fight continues.
 - Tap an enemy to check **Portrait**. **In-game model** is a temporary still drawn from that battle. **Illustration** is the Gimard fallback. An icon alone means no picture was available. Duplicates can share a picture. Names, model matching and attack-bar readings are experimental on the US disc.
 - Tap an enemy or a hero's portrait to see their full readings. In dual mode the details follow changes while the game runs. Tap **Done** to go back. Tap **Arts** on a hero for their moves.
@@ -48,7 +49,9 @@ On **Party**, the lower screen follows the fight. The top screen stays clear. On
 
 ## Export a battle report
 
-1. Open **Settings → Battle report** at home or during play. **Data only** is the default. Choose **Data + game images** if you want to compare Party with the game screen. Tap **Start recording**. From home, press **Play** and use your regular US save. Preview battle uses simulated data and stays out of reports.
+The [recorder](docs/battle-report-compact.png) opens on request. Finishing a fight returns you to the field without a pop-up.
+
+1. Tap **Battle report** on Party during play or open **Settings → Battle report** at home or in the game. **Data only** is the default. Choose **Data + game images** if you want to compare Party with the game screen. Tap **Start recording**. From home, press **Play** and use your regular US save. Preview battle uses simulated data and stays out of reports.
 2. Leave **Party** open and play one fight at normal speed. Try **Pause → Mark** with the enemy list or party stats visible, then resume. Mark any other moment you want checked. On one screen, swipe across the game to reach Party.
 3. Return to the field. Tap **REC · Report → Export battle report**, pick **Downloads** and tap **Save**. Wait for **Battle ZIP saved**. Export stops recording. Even if Battles stays at zero, you can save the readings to help diagnose a missed fight.
 4. Review and share just `Mistfall-battle-report.zip` privately. It contains `SUMMARY.txt`, `timeline.csv`, `report.json` and any game images. Character names can appear. Mistfall leaves out the disc, BIOS, save files, full memory, account details and device identifiers. Nothing uploads automatically.

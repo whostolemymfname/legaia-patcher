@@ -3,7 +3,7 @@
  border-radius:10px;overflow:hidden;box-shadow:0 2px 8px #13061188}
 .foePortrait.gimard{background:#3a1424 var(--art-gimard) center/cover no-repeat}
 .foePortrait img{display:block;width:100%;height:100%;object-fit:contain}
-#unitStats .foePortrait{width:clamp(102px,26vh,190px);aspect-ratio:1;margin:0 auto 12px}
+#unitStats .foePortrait{width:min(70vw,clamp(156px,38vh,270px));aspect-ratio:1;margin:0 auto 12px}
 #opponents .foe:not([data-portrait=""]){--side:clamp(54px,10.8vh,92px);padding-left:calc(var(--side) + 22px)}
 .foe>.foePortrait{position:absolute;left:8px;top:50%;transform:translateY(-50%);width:var(--side);height:calc(100% - 14px)}
 #opponents:is([data-count="3"],[data-count="4"],[data-count="5"]) .foe:not([data-portrait=""]){--side:clamp(36px,6.8vh,59px);padding-left:calc(var(--side) + 15px)}
@@ -32,7 +32,13 @@
 .turnMove[data-kind=hyper] b{color:#95edd3}
 .turnMove[data-kind=super] b{color:#cdb1ff}
 .turnMove[data-kind=miracle] b,.favMark{color:#ffdc82}
-.turnMove .path{margin-top:4px;gap:clamp(2px,.45vw,5px)}
+.turnMove .path{margin-top:4px;gap:4px;flex-wrap:wrap}
+.turnArrows{display:flex;gap:clamp(2px,.45vw,5px);max-width:100%}
+.learning{display:inline-flex;align-items:center;flex:none;white-space:nowrap;border-radius:5px;color:#c2cad6;
+ font:550 11px/1.26 system-ui,sans-serif;padding:2px 5px;background:#a4b6d412}
+.learning[data-known=true]{color:#88f1cd;background:#32c4981c}
+.turnMove .learning{margin-left:auto}
+.move .learning{display:flex;width:max-content;margin-top:4px;font-size:12px}
 .turnMove .arrow{width:clamp(23px,3.45vh,33px);height:clamp(23px,3.6vh,32px);line-height:1;
  font:700 clamp(18px,2.95vh,23px)/1 sans-serif;border-radius:5px;background:linear-gradient(#284557,#1b3343);
  border-color:#446175;color:#d8f2ff;min-width:0;box-shadow:0 2px 0 #06101b}
@@ -74,7 +80,7 @@ body[data-tactics=true] #partyGrid:not([data-count="1"]) .artsLink .ic{display:n
 body[data-tactics=true] #partyGrid:not([data-count="1"]) .ailment{position:absolute;left:3px;top:1px;max-width:38%;font-size:11px;background:#28140fe6;padding:1px 4px;border-radius:5px}
 body[data-tactics=true] #partyGrid:not([data-count="1"]) .ailment:before{display:none}
 @media(max-height:605px),(max-width:800px){
- body[data-tactics=true]{--tall:clamp(184px,47vh,303px)}
+ body[data-tactics=true]{--tall:clamp(184px,46.5vh,303px)}
  .turnHeading{gap:6px;padding:4px 8px}
  .turnHeading h2{font-size:calc(17px + var(--bump))}
  #allMoves{min-height:31px;padding-inline:6px}
@@ -82,17 +88,20 @@ body[data-tactics=true] #partyGrid:not([data-count="1"]) .ailment:before{display
  .turnMove{padding:5px 8px}
  .turnMove b{font-size:calc(13px + var(--bump))}
  .turnMove strong{font-size:12px}
- .turnMove .path{gap:2px;margin-top:3px}
+ .turnMove .path{margin-top:3px}
+ .turnArrows{gap:2px}
  .turnMove .arrow{height:22px;font-size:18px;width:22px}
  body[data-tactics=true] #partyGrid:not([data-count="1"]) .mana .rail{display:none}
  body[data-tactics=true] #partyGrid:not([data-count="1"]) .fighter{grid-template-columns:34% minmax(0,1fr);column-gap:6px}
  body[data-tactics=true] #partyGrid:not([data-count="1"]) .identity>strong{font-size:14px}
  body[data-tactics=true] #partyGrid:not([data-count="1"]) .artsLink{min-height:24px;padding:1px 5px 4px;margin:1px 6px 3px 0}
 }
-@media(max-height:478px) and (min-width:541px){
+@media(max-height:500px) and (orientation:landscape){
  body[data-tactics=true]{--tall:clamp(156px,44vh,210px)}
  body[data-tactics=true] #partyGrid:not([data-count="1"]) .mana{display:none}
- body[data-tactics=true] #partyGrid:not([data-count="1"]) .artsLink{margin-top:2px}
+ body[data-tactics=true] #partyGrid:not([data-count="1"]) .artsLink{min-height:22px;margin-block:1px}
+ body[data-tactics=true] #partyGrid:not([data-count="1"]) .meters{padding-top:1px}
+ body[data-tactics=true] #partyGrid:not([data-count="1"]) .rail.hp{height:3px;margin-top:1px}
  body[data-tactics=true] #partyGrid:not([data-count="1"]) .reading small{display:none}
  body[data-tactics=true] #partyGrid .identity .face{background-size:auto calc(var(--tall)*.58)}
 }
@@ -103,7 +112,7 @@ body[data-tactics=true] #partyGrid:not([data-count="1"]) .ailment:before{display
  #artSpace{order:2;width:100%}
  #allMoves{min-height:30px}
 }
-@media(max-width:590px){
+@media(max-width:590px) and (orientation:portrait){
  body[data-tactics=true] #encounter{display:flex;flex-direction:column}
  body[data-tactics=true] #turnArts{order:1;height:clamp(180px,39vh,330px)}
  body[data-tactics=true] #partyGrid{order:2;grid-auto-rows:auto;grid-template-columns:1fr}
@@ -122,7 +131,51 @@ body[data-tactics=true] #partyGrid:not([data-count="1"]) .ailment:before{display
  #opponents .foe:not([data-portrait=""]){--side:36px;padding-left:48px}
  .foe>.foePortrait{max-height:var(--side);left:5px}
 }
-@media(min-width:420px) and (max-width:590px){
+@media(min-width:420px) and (max-width:590px) and (orientation:portrait){
  #turnList{grid-template-columns:repeat(2,minmax(0,1fr))}
  #artSpace{order:0;width:auto}
+}
+
+/* Use the space next to HP for a larger battle pose. The sprite fits the
+   square without cutting off the game's view of wings or long tails. */
+#opponents:is([data-count="1"],[data-count="2"]) .foe:not([data-portrait=""]){
+ --side:clamp(54px,14vh,120px);padding-left:calc(var(--side) + 16px);min-height:calc(var(--side) + 10px)}
+#opponents:is([data-count="1"],[data-count="2"]) .foe>.foePortrait{
+ left:4px;height:var(--side);max-height:var(--side)}
+.foePortrait.model img{transform:scale(1.05)}
+@media(orientation:portrait){
+ #opponents[data-count="2"] .foe:not([data-portrait=""]){--side:43px;padding-left:55px}
+ #opponents[data-count="1"] .foe:not([data-portrait=""]){--side:clamp(62px,20vw,92px)}
+}
+@media(orientation:landscape) and (max-width:660px){
+ #opponents:is([data-count="1"],[data-count="2"]) .foe:not([data-portrait=""]){
+  --side:clamp(50px,14.6vh,76px);padding-block:4px;padding-left:calc(var(--side) + 13px)}
+ #turnList{grid-template-columns:minmax(0,1fr)}
+ body[data-tactics=true] #partyGrid .meters{display:block}
+ .turnHeading{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:1px 4px}
+ #allMoves{grid-column:2;grid-row:1/3}
+ #artSpace{grid-column:1;grid-row:2;line-height:1.22}
+ .turnMove .learning{padding-inline:4px}
+}
+@media(orientation:landscape) and (max-width:590px){
+ body[data-tactics=true] #partyGrid[data-count="1"] .fighter{--inset-card:7px;--bar:4px}
+ body[data-tactics=true] #partyGrid[data-count="1"] .artsLink{margin-top:5px;padding:3px 6px 6px;font-size:12px;min-height:28px}
+ body[data-tactics=true] #partyGrid[data-count="1"] .mana{margin-top:3px}
+ body[data-tactics=true] #partyGrid[data-count="1"] .identity{margin-bottom:4px;height:auto}
+ body[data-tactics=true] #partyGrid[data-count="1"] .identity>strong{font-size:16px}
+ body[data-tactics=true] #partyGrid:not([data-count="1"]) .fighter{column-gap:3px}
+ body[data-tactics=true] #partyGrid:not([data-count="1"]) .meters{padding-right:4px}
+ body[data-tactics=true] #partyGrid:not([data-count="1"]) .artsLink{margin-right:3px;font-size:11px;padding-inline:3px}
+ body[data-tactics=true] #partyGrid:not([data-count="1"]) .artsLink .point{display:none}
+ body[data-tactics=true] #partyGrid:not([data-count="1"]) .reading small{display:none}
+}
+
+@media(orientation:landscape) and (max-width:455px){
+ #artSpace{grid-column:1/-1;white-space:normal}
+ #allMoves{grid-row:1}
+ .turnMove{padding-inline:5px}
+ body[data-tactics=true] #partyGrid:not([data-count="1"]) .fighter{grid-template-columns:39% minmax(0,1fr)}
+}
+@media(orientation:landscape) and (max-width:680px){
+ #opponents:is([data-count="4"],[data-count="5"]) .foeHead>b{display:none}
 }

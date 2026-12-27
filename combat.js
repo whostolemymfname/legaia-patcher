@@ -13,6 +13,9 @@ globalThis.MistCombat=(()=>{
    return team.find(m=>m.turn==='command')||team.find(m=>m.turn==='action')||
      team.find(m=>m.hero===previous)||team[0]||null;
  }
+ function learned(m,id){
+   return Number.isInteger(id)&&Array.isArray(m?.learned)?m.learned.includes(id):null;
+ }
  function apCost(cost,kind,discount){
    // The Mettle Gem halves the per-input multiplier before multiplication.
    return !discount?cost:kind==='miracle'?45:cost/2;
@@ -33,7 +36,7 @@ globalThis.MistCombat=(()=>{
    const prefix=m.turn==='command'&&typeof m.entry==='string'&&/^[LRUD]{0,9}$/.test(m.entry)?m.entry:'';
    result.prefix=prefix;
    let hyperIndex=0,inRange=0,minAP=Infinity;
-   for(const [name,combo,cost,kind] of book[hero]||[]){
+   for(const [name,combo,cost,kind,id] of book[hero]||[]){
      if(kind==='hyper'&&!(m.hyper&(1<<hyperIndex++)))continue;
      if(kind==='miracle'&&!m.miracle)continue;
      if(!combo.startsWith(prefix)||[...combo].some(d=>blocked.includes(d)))continue;
@@ -44,7 +47,7 @@ globalThis.MistCombat=(()=>{
      inRange++;
      const price=apCost(cost,kind,m.halfAP);
      minAP=Math.min(minAP,price);
-     if(price<=ap)moves.push({name,combo,price,kind,favorite:stars.includes(hero+':'+combo)});
+     if(price<=ap)moves.push({name,combo,price,kind,learned:learned(m,id),favorite:stars.includes(hero+':'+combo)});
    }
    if(!moves.length){
      if(inRange)return stop(`Need ${minAP-ap} more AP. Try Spirit next turn.`);
@@ -55,6 +58,6 @@ globalThis.MistCombat=(()=>{
    moves.sort((a,b)=>Number(b.favorite)-Number(a.favorite)||a.price-b.price);
    return result;
  }
- return Object.freeze({fighter,plan});
+ return Object.freeze({fighter,plan,learned});
 })();
 if(typeof module!=='undefined'&&module.exports)module.exports=globalThis.MistCombat;

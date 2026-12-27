@@ -2,9 +2,9 @@
 
 **Try it now.** On Play, open **Settings → Preview battle**. Tap **Damage** twice and **Heal** once. Switch to **Field** to check level progress. The reset arrow restores the sample and the sliders open **Companion layout**. Tap **Play** to return. The preview uses sample enemies and test numbers. It runs offline without opening your game or card.
 
-![Battle dashboard in the lower-screen layout using simulated readings](docs/companion-alpha13.jpg)
+![Vahn and the live move list in landscape](docs/companion-solo.jpg)
 
-*The live layout at 960 × 720 with simulated combat, battery and texture readings.*
+*The live layout at 540 × 405 with simulated combat, battery and texture readings.*
 
 ## During a fight
 
@@ -22,6 +22,8 @@ Leave **Party** open on the Thor's lower screen. **Live Arts** puts enemy HP abo
 Choose **Settings → Companion layout** at home or in play. Adjust card size and text independently, hide HP changes, or pick Auto, Full, Compact or Hide for texture statistics. The chevron on the texture row saves a fixed size. Choose Auto to restore automatic folding in battle. On small screens, scroll vertically for additional cards or tap a combatant to see omitted values.
 
 ## Which Arts fit?
+
+**✓ Learned** and **Unlearned** follow the hero in your current game. The guide updates while open. Each hero has 11 regular, three Hyper and one Miracle Art to track. Super Arts have no entry in the learned list, so they keep their category and arrows without a badge. If the list is unavailable, all learning badges for that hero disappear.
 
 The list follows command selection and recognized party actions. Between commands, it keeps the last available fighter or falls back to the first eligible party member. An extended bar gets a **Spirit** label. **Up to** assumes the cheapest available direction. An expensive weapon hand may leave less room. The list checks each direction separately, current AP, the Mettle Gem discount and directions blocked by Rot. A regular Art can appear before you have discovered it. Hyper Arts require their books and a bonded Ra-Seru. Miracle Arts also require the bond. Favorites move to the top.
 
@@ -54,11 +56,12 @@ Mistfall listens for a short time when the enemy lineup changes. It keeps a succ
 
 ## Comparing the dashboard with the game
 
-[Record a battle](PLAY.md#export-a-battle-report) to compare three stages of a single sample. Each entry in `report.json` (format `mistfall-battle`, schema 1) has a unique recording sample ID, elapsed milliseconds, emulator frame number, speed, pause and fast-forward flags, encounter number and manual mark.
+Open **Party → Battle report** or **Settings → Battle report**. [Record a battle](PLAY.md#export-a-battle-report) to compare three stages of a single sample. Each entry in `report.json` (format `mistfall-battle`, schema 1) has a unique recording sample ID, elapsed milliseconds, emulator frame number, speed, pause and fast-forward flags, encounter number and manual mark.
 
 - `evidence` captures selected numeric inputs and validation results for the field roster, battle seats, actors and turn state. It includes values that may be rejected, including inactive heroes.
 - `readings` holds the decoded snapshot sent to the companion model. A null value indicates loading or an unreadable state. A field reading or more than three seconds of unreadable data separates inferred battles.
 - In Alpha 13, `readings.party` can include the attack bar (`gauge`, `baseGauge`), L/R/U/D costs, discounts, blocked inputs and committed arrows. `readings.enemies` may include a validated `modelSlot`. On Party, `view.arts` records the selected hero, boosted state, prefix, capacity and move sequences. `view.enemies[].portrait` is `model`, `gimard` or `icon`. No thumbnail bytes enter this stream.
+- From Alpha 13.1, `readings.party[].learned` lists each hero’s learned IDs. An empty array means none and an omitted field means unknown. `view.arts.learned` lists the known input sequences among the filtered moves when available. `view.viewport` reports the companion width and height in CSS pixels and the device pixel ratio as `density`.
 - `view` holds the rendered labels and numbers returned for that ID. A hidden single-screen companion has no view. On Arts, expect the selected hero and budget instead of Party cards.
 - `picture` and `lagMs` link an optional game image to its sample. Check the image for what the game actually showed. The counter and decoder share the same underlying memory, so agreement between them alone cannot confirm an address.
 
@@ -78,7 +81,7 @@ The [monster record and actor table](https://github.com/AndrewAltimit/legend-of-
 
 ### Battle inputs and models
 
-- [US command gauge](https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/arts-command-gauge.md) and [action queue](https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/battle-action-queue.md) document the live AGL pair, command pointers, input widths, status bits and special Art gates. [Learned IDs](https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/crates/art/src/tables.rs) follow the character record. The [planner](combat.js) is independent of the emulator and Android.
+- [US command gauge](https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/arts-command-gauge.md) and [action queue](https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/battle-action-queue.md) document the live AGL pair, command pointers, input widths, status bits and special Art gates. [Learned IDs](https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/crates/art/src/tables.rs) follow the character record. The count at offset `0x185` limits the list at `0x186`. ID zero is a Miracle Art. Noa skips 2 and 3. The reader rejects duplicate IDs, undefined slots and counts above 15. The [planner](combat.js) is independent of the emulator and Android.
 - The [actor loader](https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/battle-actor-rendering.md) and [model format](https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/formats/tmd.md) describe element glyphs, relocation and monster VRAM assignments. [MonsterModel](android/src/com/mistfall/legaia/MonsterModel.java) checks the mesh’s palette and page before [the portrait renderer](android/native/mistfall_portrait.inc) listens for matching GPU commands. It uses the existing VRAM mirror. No extra framebuffer readback or disc extraction is required.
 
 ## Portable companion

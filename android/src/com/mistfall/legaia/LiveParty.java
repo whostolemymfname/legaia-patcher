@@ -270,6 +270,26 @@ final class LiveParty {
         } catch (BadData bad) { json.append(",\"error\":\"actor\""); }
     }
 
+    // A roster record holds 15 learnable Arts. Noa skips IDs 2 and 3.
+    // The spare sixteenth byte is not a retail Super Art history. Unknown or
+    // malformed lists must never turn a whole guide into "Unlearned".
+    private int learnedArts(StringBuilder json,int id) throws BadData {
+        int address=RECORD+STRIDE*id+0x185;
+        int count=ram.get(address)&255;
+        if (count>15) return 0;
+        byte[] ids=read(address+1,count);
+        int mask=0;
+        for (byte entry:ids) {
+            int skill=entry&255;
+            if (skill>(id==1?16:14) || (id==1 && (skill==2 || skill==3)) ||
+                    (mask&(1<<skill))!=0) return 0;
+            mask|=1<<skill;
+        }
+        json.append(",\"learned\":");
+        numbers(json,ids,0,count);
+        return mask;
+    }
+
     private int commandCost(int table,int code) throws BadData {
         return ram.get(heap(read(table+4*code,4),0)+0x74)&255;
     }
@@ -282,7 +302,7 @@ final class LiveParty {
     // AGL is the full bar for this actor, including Spirit. Each direction
     // consumes a separate amount of that bar. It is distinct from Art AP.
     private void attack(StringBuilder json,byte[] stats,byte[] ctx,int context,
-                        int actor,int seat,int id) throws BadData {
+                        int actor,int seat,int id,int learned) throws BadData {
         int gauge=u16(stats,8), base=u16(stats,10), status=u16(stats,34);
         if (gauge<1 || gauge>288) return;
         json.append(",\"gauge\":").append(gauge);
@@ -301,13 +321,10 @@ final class LiveParty {
         // Kick spans three animation records, leaving holes at IDs 2 and 3.
         if (ram.get(context+0x25f+seat)!=0) {
             json.append(",\"miracle\":true");
-            int count=ram.get(character+0x185)&255, hyper=0;
-            if (count<=15) for (int k=0; k<count; k++) {
-                int skill=ram.get(character+0x186+k)&255;
-                if (skill==(id==1?5:3)) hyper|=1;
-                if (skill==(id==1?4:2)) hyper|=2;
-                if (skill==1) hyper|=4;
-            }
+            int hyper=0;
+            if ((learned&(1<<(id==1?5:3)))!=0) hyper|=1;
+            if ((learned&(1<<(id==1?4:2)))!=0) hyper|=2;
+            if ((learned&2)!=0) hyper|=4;
             json.append(",\"hyper\":").append(hyper);
         }
         int l=0,r=0,u=0,d=0;
@@ -398,8 +415,9 @@ final class LiveParty {
             if (ap <= 100) json.append(",\"ap\":").append(ap);
             String name=label(RECORD+STRIDE*id+0x2a7,9);
             details(json,HERO[id].equals(name)?null:name,stats,groups,seat);
+            int learned=learnedArts(json,id);
             if (!battle) progress(json,id,level);
-            else attack(json,stats,groups,context,heap(pointers,seat*4),seat,id);
+            else attack(json,stats,groups,context,heap(pointers,seat*4),seat,id,learned);
             json.append("}");
         }
         if (added == 0) return "loading";

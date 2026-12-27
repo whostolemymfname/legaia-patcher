@@ -31,10 +31,11 @@ function read() {
   now+=250;
   return tracker.update(raw==='loading'?null:JSON.parse(raw),now);
 }
-function field(names) {
+function field(names,learned) {
   const frame=read();
   assert.equal(frame.battle,false);
   assert.deepEqual(frame.party.map(p=>p.hero),names);
+  assert.deepEqual(frame.party.map(p=>p.learned),learned);
   assert.deepEqual(frame.enemies,[]);
   assert.ok(frame.party.every(p=>p.delta===0));
 }
@@ -42,11 +43,13 @@ function field(names) {
 for (let n=1;n<=5;n++) {
   tracker.reset(); // Each encounter starts from the same fresh field stats.
   const names=n===1?['Vahn']:['Vahn','Noa','Gala'];
-  field(names);
+  const allies=n===1?[]:[[16,1],[0]];
+  field(names,names.map(()=>[]));
   assert.equal(read(),null);
   const start=read();
   assert.equal(start.battle,true);
   assert.deepEqual(start.party.map(p=>p.hero),names);
+  assert.deepEqual(start.party.map(p=>p.learned),[[3],...allies]);
   assert.equal(start.party[0].ap,60);
   assert.equal(start.enemies.length,n);
   assert.equal(start.enemies[0].name,'Gimard');
@@ -60,6 +63,7 @@ for (let n=1;n<=5;n++) {
   assert.equal(turn.remaining,117);
   assert.equal(guide.moves[0].price,9);
   assert(guide.moves.every(a=>a.combo.startsWith('L')));
+  assert.equal(guide.moves.find(a=>a.name==='Hyper Elbow').learned,false);
   const ids=start.enemies.map(e=>e.actorId);
   assert.ok(ids.every(Number.isInteger));
   assert.equal(new Set(ids).size,n);
@@ -71,6 +75,9 @@ for (let n=1;n<=5;n++) {
   const next=plan(fighter(damage),Arts);
   assert.equal(next.prefix,'');
   assert.deepEqual(next.moves.map(x=>x.name),['Hyper Elbow','Tornado Flame']);
+  assert.deepEqual(next.moves.map(x=>x.learned),[true,true]);
+  assert.deepEqual(damage.party.map(p=>p.learned),[[3,14],...allies]);
+  assert.deepEqual(turn.learned,[3]); // New readings never rewrite an earlier sample.
   assert.equal(damage.party[0].pct,70);
   assert.ok(damage.enemies.slice(0,-1).every(e=>e.delta===0));
   assert.equal(damage.enemies[n-1].delta,-100);
@@ -93,7 +100,7 @@ for (let n=1;n<=5;n++) {
   assert.equal(read(),null);
   assert.equal(read().enemies[n-1].delta,0);
   assert.equal(read().paused,true);
-  field(names);
+  field(names,[[3,14],...allies]);
 }
 assert.equal(lines.length,0);
-console.log('PASS LiveParty to Companion, field/battle transitions, 1–5 enemies, HP changes and loading');
+console.log('PASS LiveParty to Companion, learned Arts, field/battle transitions, 1–5 enemies, HP changes and loading');

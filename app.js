@@ -396,6 +396,7 @@ let shownTime='',shownGold;
 const tracker=Companion.create(),dashboard=MistDashboard.create($('partyGrid'),$('opponents'),icon,esc);
 let demoFrame=null,deltaTimer,inspected=null;
 let turnHero='',turnKey='',turnInfo=null;
+const learningText=known=>known==null?'':known?'✓ Learned':'Unlearned';
 function drawTurn(data){
  const m=MistCombat.fighter(data,turnHero);
  turnHero=m?.hero||'';
@@ -410,7 +411,8 @@ function drawTurn(data){
  const reset=turnInfo?.hero!==m.hero||turnInfo?.prefix!==plan.prefix;
  turnKey=key;
  const {moves,boosted,slots,prefix,note}=plan;
- turnInfo={hero:m.hero,boosted,slots,prefix,moves:moves.map(x=>x.combo)};
+ turnInfo={hero:m.hero,boosted,slots,prefix,moves:moves.map(x=>x.combo),
+   learned:Array.isArray(m.learned)?moves.filter(x=>x.learned).map(x=>x.combo):null};
  $('turnArts').dataset.charged=String(boosted);
  $('artOwner').textContent=owner+' · '+moves.length+(moves.length===1?' Art':' Arts');
  $('artSpace').textContent=[m.ap==null?'':m.ap+' AP',boosted?'Spirit':'',
@@ -422,7 +424,8 @@ function drawTurn(data){
  list.hidden=!moves.length;
  list.innerHTML=moves.map(x=>`<div class="turnMove" data-kind="${x.kind}">
    <div><b>${x.favorite?'<span class="favMark">★</span> ':''}${esc(x.name)}</b><strong>${x.price} AP</strong></div>
-   <div class="path" aria-label="${x.combo}">${digits(x.combo,prefix.length)}</div>
+   <div class="path"><span class="turnArrows" aria-label="${x.combo}">${digits(x.combo,prefix.length)}</span>
+     ${x.learned==null?'':`<span class="learning" data-known="${x.learned}">${learningText(x.learned)}</span>`}</div>
  </div>`).join('');
  if(reset)list.scrollTop=0;
 }
@@ -527,9 +530,9 @@ function expireChanges(){
 const sampleGauge={costs:{L:30,U:30,D:30,R:30},baseGauge:108,gauge:108,hyper:0};
 const partyDemo={
  location:'Rim Elm',frames:2602800,gold:16470,party:[
- {...sampleGauge,gauge:159,hyper:1,hero:'Vahn',level:24,hp:1180,maxHp:1325,mp:58,maxMp:84,ap:64,turn:"command"},
- {...sampleGauge,gauge:128,baseGauge:128,hero:'Noa',level:23,hp:436,maxHp:1092,mp:92,maxMp:115,ap:38,status:1},
- {...sampleGauge,hero:'Gala',level:22,hp:1250,maxHp:1460,mp:68,maxMp:90,ap:80}],
+ {...sampleGauge,gauge:159,hyper:1,hero:'Vahn',learned:[3,7,9,12,14],level:24,hp:1180,maxHp:1325,mp:58,maxMp:84,ap:64,turn:"command"},
+ {...sampleGauge,gauge:128,baseGauge:128,hero:'Noa',learned:[12,15,16],level:23,hp:436,maxHp:1092,mp:92,maxMp:115,ap:38,status:1},
+ {...sampleGauge,hero:'Gala',learned:[11,12],level:22,hp:1250,maxHp:1460,mp:68,maxMp:90,ap:80}],
  enemies:[{name:"Gimard",hp:622,maxHp:1350},{name:"Mist Wisp",hp:148,maxHp:940}],battle:true};
 const clock=frames=>[Math.floor(frames/216000),Math.floor(frames/3600)%60,Math.floor(frames/60)%60].map(n=>String(n).padStart(2,'0')).join(':');
 const fmt=n=>n.toLocaleString('en-US');
@@ -668,7 +671,17 @@ function updateBudget(){
  document.querySelectorAll('#artslist [data-cost]').forEach(el=>{
    el.classList.toggle('within',p?.ap!=null&&Number(el.dataset.cost)<=p.ap);
  });
- if(!$('budget').hidden)$('budget').textContent=(example?'Sample · ':frame?.paused?'Paused · ':'')+hero+' · '+p.ap+' AP · '+Arts[hero].filter(a=>a[2]<=p.ap).length+' Arts within AP budget. Check unlocks and input space.';
+ // Update only the badge. A new Art can be learned while the player
+ // is reading the guide with a direction filter and a scroll position.
+ document.querySelectorAll('#artslist [data-learn-id]').forEach(el=>{
+   const known=MistCombat.learned(p,Number(el.dataset.learnId));
+   if(el.dataset.known===String(known))return;
+   el.dataset.known=String(known);
+   el.textContent=learningText(known);
+   el.hidden=known==null;
+ });
+ const learned=Array.isArray(p?.learned)?p.learned.length+'/15 learned · ':'';
+ if(!$('budget').hidden)$('budget').textContent=(example?'Sample · ':frame?.paused?'Paused · ':'')+hero+' · '+p.ap+' AP · '+learned+Arts[hero].filter(a=>a[2]<=p.ap).length+' within AP budget.'+(learned?' Super Arts are untracked.':'');
 }
 
 
@@ -1510,12 +1523,12 @@ let pictureChoice=false,battleSaving=false,battleMessage='',battleCommand='';
 const inBattlePanel=()=>$('modal').open&&$('modaltitle').textContent==='Battle report';
 function battleTools(){
  const state=reportBattle;
- const hidden=!canRecord||!live||(!state.running&&!state.size);
+ const hidden=!canRecord||!live;
  $('battleTools').hidden=hidden;
  if(hidden)return;
  if($('battleOpen').dataset.recording!==String(state.running)){
    $('battleOpen').dataset.recording=String(state.running);
-   $('battleOpen').textContent=state.running?'REC · Report':'Report';
+   $('battleOpen').textContent=state.running?'REC · Report':'Battle report';
  }
  $('battlePin').hidden=!state.running;
  $('battlePin').disabled=!!battleCommand||battleSaving;
@@ -1627,7 +1640,8 @@ function recordView(id){
      for(const el of node.querySelectorAll('[data-read]'))result[el.dataset.read]=el.textContent;
      return result;
    };
-   const view={tab:page,paused:stopped,dual:split,dialog:$('modal').open};
+   const view={tab:page,paused:stopped,dual:split,dialog:$('modal').open,
+     viewport:{width:window.innerWidth,height:window.innerHeight,density:window.devicePixelRatio}};
    if(page==='party')Object.assign(view,{arts:turnInfo,board:document.body.dataset.board,scene:$('scene').textContent,
      label:$('saveLabel').textContent,changes:!board.changes,
      gold:$('resources').hidden||$('wallet').hidden?null:$('wallet').textContent,
@@ -1881,9 +1895,9 @@ function renderArts(){
  if(!heroes.includes(hero)){hero=heroes[0];seq=''}
  $('heroChoice').innerHTML=heroes.map(n=>`<button data-hero="${n}" aria-pressed="${n===hero}"><i class="face" aria-hidden="true"></i>${esc(n)}</button>`).join('');
  $('pad').innerHTML=Object.entries({...arrows,X:'⌫'}).map(([d,a])=>`<button class="ghost" aria-label="${({U:'Up',D:'Down',L:'Left',R:'Right',X:'Backspace'})[d]}" data-dir="${d}">${a}</button>`).join('');
- const items=Arts[hero].map(([name,combo,ap,kind],i)=>({name,combo,ap,kind,i,fav:stars.includes(hero+':'+combo)})).filter(a=>a.combo.startsWith(seq)&&(!pinnedOnly||a.fav)).sort((a,b)=>Number(b.fav)-Number(a.fav));
+ const items=Arts[hero].map(([name,combo,ap,kind,id],i)=>({name,combo,ap,kind,id,i,fav:stars.includes(hero+':'+combo)})).filter(a=>a.combo.startsWith(seq)&&(!pinnedOnly||a.fav)).sort((a,b)=>Number(b.fav)-Number(a.fav));
  $('seq').innerHTML=digits(seq,seq.length)+' '+items.length+' matching Arts';
- $('artslist').innerHTML=items.map(x=>`<div class="move"><strong>${esc(x.name)}${x.kind==="regular"?"":`<span class="tag">${esc(x.kind)}</span>`}</strong><div class="digits" aria-label="${x.combo}">${digits(x.combo,seq.length)}</div><span class="ap" data-cost="${x.ap}">${x.ap==null?'':esc(x.ap)+' AP'}</span><button class="iconbtn" aria-label="Favorite ${esc(x.name)}" data-star="${x.i}" aria-pressed="${x.fav}">${icon('star',!x.fav)}</button></div>`).join('')||'<div class="pad">No match. Clear your sequence or show all Arts.</div>';
+ $('artslist').innerHTML=items.map(x=>`<div class="move"><strong>${esc(x.name)}${x.kind==="regular"?"":`<span class="tag">${esc(x.kind)}</span>`}${x.id==null?'':`<span class="learning" data-learn-id="${x.id}" hidden></span>`}</strong><div class="digits" aria-label="${x.combo}">${digits(x.combo,seq.length)}</div><span class="ap" data-cost="${x.ap}">${x.ap==null?'':esc(x.ap)+' AP'}</span><button class="iconbtn" aria-label="Favorite ${esc(x.name)}" data-star="${x.i}" aria-pressed="${x.fav}">${icon('star',!x.fav)}</button></div>`).join('')||'<div class="pad">No match. Clear your sequence or show all Arts.</div>';
  updateBudget();
 }
 function direction(d){seq=d==='X'?seq.slice(0,-1):(seq+d).slice(0,9);renderArts()}

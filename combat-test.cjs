@@ -37,9 +37,26 @@ assert(names({ap:30,hyper:1}).includes('Tornado Flame'));
 assert(!names({ap:30,hyper:2}).includes('Tornado Flame'));
 assert(!names({ap:100,gauge:288}).includes("Vahn's Craze"));
 assert(names({ap:45,gauge:288,halfAP:true,miracle:true}).includes("Vahn's Craze"));
+// A selectable move and a learned move answer different questions.
+assert.equal(result({}).moves[0].learned,null);
+assert.equal(result({learned:[]}).moves[0].learned,false);
+assert.deepEqual(names({learned:[14],ap:17}),[]);
+assert.equal(result({learned:[14]}).moves[0].learned,true);
+assert.equal(result({hero:'Noa',learned:[14]}).moves[0].learned,false);
+assert.equal(result({hero:'Noa',learned:[16]}).moves[0].learned,true);
 for (const hero of Object.keys(Arts)) {
  const all={hero,ap:100,hyper:7,miracle:true,gauge:288};
  assert.equal(names(all).length,20);
+ const ids=Arts[hero].map(a=>a[4]).filter(id=>id!=null);
+ const expected=Array.from({length:15},(_,i)=>hero==='Noa'&&i<13?16-i:14-i);
+ assert.deepEqual(ids,expected);
+ const unlocked=result({...all,learned:ids}).moves;
+ assert.equal(unlocked.filter(m=>m.learned).length,15);
+ for (const m of unlocked)assert.equal(m.learned,m.kind==='super'?null:true);
+ for (const id of ids){
+   const known=result({...all,learned:[id]}).moves.filter(m=>m.learned);
+   assert.deepEqual(known.map(m=>m.name),[Arts[hero].find(a=>a[4]===id)[0]]);
+ }
  for (const m of result(all).moves) {
    assert(!names({...all,ap:m.price-1}).includes(m.name));
    assert(!names({...all,gauge:30*m.combo.length-1}).includes(m.name));
@@ -58,4 +75,4 @@ assert.match(portraitHTML(foe),/data:image\/png;base64/);
 assert.equal(portrait({name:'Another',modelSlot:1}),'');
 setPortraits(null);
 assert.equal(portrait(foe),'gimard');
-console.log('PASS current hero, Spirit, all 60 Arts, AP, widths, Rot, inputs and portrait fallback.');
+console.log('PASS current hero, Spirit, 45 learned IDs, 15 untracked Super Arts, AP, widths, Rot, inputs and portrait fallback.');
