@@ -1,6 +1,6 @@
 # Mistfall for Android
 
-The APK packages the Thor edition with a small Java Activity and the system WebView. The launch icon is rendered from `icon.svg` at 192 × 192. Android 8 or newer and a current Android System WebView are required. There are no manifest permissions. Android supplies the document picker, scoped grants and clipboard. The external browser handles links to GitHub and the reference on Reddit.
+The APK packages the Thor edition with a small Java Activity and the system WebView. The launch icon is rendered from `icon.svg` at 192 × 192. Android 8 or newer and a current Android System WebView are required. The preview package is com.mistfall.legaia.preview. Its only manifest permission is android.permission.INTERNET for the optional RetroArch loopback client. WebView network loads remain disabled. See [the preview guide](../COMPANION.md) for the local-only configuration. The separate card picker requests read access to a single document and only remembers it after validation. Android supplies the document picker, scoped grants and clipboard. The external browser handles links to GitHub and the reference on Reddit.
 
 Mistfall uses the same offline editor and patch engine as the browser. A stable local origin holds active choices, profiles and favorites in app storage. To move settings between installations, use **Updates → Back up** before clearing data or uninstalling. The app doesn't move other apps between screens or edit DuckStation's private data.
 

@@ -11,22 +11,37 @@
 <body data-edition="@EDITION@">
 <header class="wrap top">
 <div class="brand"><svg width="37" height="40" viewBox="0 0 40 45" fill="none" aria-hidden="true"><path fill="#f5d18b" d="M20 0q-9 10 0 19Q29 10 20 0ZM4 10q0 13 14 14Q15 13 4 10ZM36 10q0 13-14 14Q25 13 36 10ZM19 19h2l1 11 10 2-11 3-1 9-1-9-11-3 10-2z"/><path d="M13 7 20 2l7 5M3 18 1 21l9 9m27-12 2 3-9 9M14 36l6 6 6-6" stroke="#f5d18b" stroke-width="1.4"/></svg>Mistfall</div>
-<div class="inline actions"><span class="offline"><i></i>Offline</span>
+<div class="inline actions"><span class="offline"><i></i>Local</span>
 <button class="ghost" data-action="updates" data-icon="download">Updates</button>
 <button class="ghost" data-action="guide" data-icon="book">Setup</button></div>
 </header>
 <main class="wrap">
+<div class="companionBar">
+  <strong data-icon="spark">Mistfall <small>Preview</small></strong>
+  <div class="inline">
+    <button data-action="showParty" data-icon="party" id="goParty">Party</button>
+    <button data-action="showArts" data-icon="swords" id="goArts">Arts</button>
+    <button data-action="showVisuals" id="goVisuals" data-icon="spark">Visuals</button>
+    <button data-action="editor" data-icon="tune">Patches</button>
+  </div>
+</div>
 <section class="hero">
 <canvas id="mist" aria-hidden="true"></canvas>
 <div class="caption"><div class="kicker"><b></b> DuckStation · @EDITION@ edition</div>
 <h1>Legend of Legaia</h1>
 <div class="meta"><span data-icon="disc">SCUS-94254</span><em></em> USA <em></em> CHD</div></div>
+<div id="journal">
+ <div><small id="saveLabel">US · SCUS-94254</small><h1 id="scene">Party log</h1></div>
+ <div id="resources" hidden><span data-icon="clock" id="playTime"></span><span data-icon="coin" id="wallet"></span></div>
+</div>
 </section>
 <nav aria-label="Workspace">
 <button data-tab="patches" data-icon="tune" aria-pressed="true">Patches</button>
 <button data-tab="mods" data-icon="layers">Mods<span id="modcount"></span></button>
 <button data-tab="profiles" data-icon="folder">Profiles</button>
 <button data-tab="arts" data-icon="swords">Arts<span class="optional"> guide</span></button>
+<button data-tab="party" data-icon="party">Party</button>
+<button data-tab="visuals" data-icon="spark">Visuals</button>
 </nav>
 <div class="workspace">
 <div id="pages">
@@ -65,12 +80,45 @@
  <p class="quiet" id="storage"></p></div>
  <div id="profilelist"></div>
 </section>
+<section id="party" hidden>
+ <div id="noCard" class="panel">
+   <strong>Follow your party</strong>
+   <p id="cardIntro"></p>
+   <div class="inline">
+    <button class="gold" data-action="toggleLive" id="liveStart" data-icon="link">Go live</button>
+    <button class="outline" data-action="chooseCard" data-icon="folder" id="firstCard">Open card</button>
+    <button class="ghost" data-action="sampleParty">Try sample</button>
+   </div>
+   <p class="swipeHint">Swipe between Party, Arts and Visuals.</p>
+ </div>
+ <div id="partyGrid"></div>
+ <div id="opponents" hidden></div>
+ <div id="cardTools" hidden>
+  <button class="gold" data-action="toggleLive" id="toggleLive">Go live</button>
+  <select aria-label="Choose a save by play time" id="saveSlot"></select>
+  <button class="outline" data-action="refreshCard" id="refreshCard" data-icon="reset">Refresh</button>
+  <button class="outline" data-action="chooseCard" id="changeCard">Open card</button>
+  <button class="ghost" data-action="forgetCard" id="forgetCard">Close</button>
+ </div>
+ <div class="between" id="cardFoot">
+  <span id="cardState" role="status" aria-live="polite"></span>
+  <button class="plain" id="cardHelp" data-action="cardHelp" data-icon="book">Card help</button>
+ </div>
+</section>
+<section id="visuals" hidden>
+ <div class="between"><h2>Graphics &amp; speed</h2><button class="plain" data-action="visualHelp" data-icon="book">Setup</button></div>
+ <div class="tiny">RetroArch · SwanStation</div>
+ <div id="visualPresets"></div><p id="qualityNote"></p>
+ <div id="features"></div>
+ <div class="between flow"><span class="subtext">Game options · Restart required</span><button class="gold" data-action="exportVisuals" data-icon="save">Save preset</button></div>
+</section>
 <section id="arts" hidden>
  <div class="between"><h2>Tactical Arts</h2><button class="ghost" data-action="focus" data-icon="expand" id="focus">Focus</button></div>
  <p class="artshelp"><span class="thorOnly">Use Focus on the lower screen. </span>Tap directions to find a combo by its opening moves. Star favorites to keep them at the top.</p>
  <div class="soloOnly inline quick"><button class="plain" data-action="returnEditor" data-icon="tune">Back to settings</button><button class="outline" id="pinned" data-action="pinned" data-icon="star" aria-pressed="false">Starred only</button></div>
  <div id="heroChoice" class="choice"></div>
  <div class="arttools between"><div id="pad" class="inline"></div><button id="clear" class="plain" data-action="clear">Clear</button></div>
+ <div id="budget" hidden></div>
  <div id="seq"></div>
  <div id="artslist" class="panel"></div>
 </section>
@@ -89,6 +137,7 @@
 <footer><span>Mistfall <b>@EDITION@ v@VERSION@</b> · Community tool</span><button class="plain" data-action="sources">Sources &amp; limits</button></footer>
 </main>
 <div id="dock"><div><strong id="mobileTitle"></strong><small id="mobileSub"></small></div><button class="soloOnly ghost" data-action="quickArts">Arts</button><button class="gold" data-icon="download" id="mobileReview" data-action="review">Review &amp; export</button><button id="mobileSave" class="gold" data-action="saveNow" data-icon="save" hidden>Save .cht</button><button id="mobileApply" class="gold" data-action="apply" hidden>Apply &amp; launch</button></div>
+<input type="file" id="cardFile" hidden>
 <input type="file" id="backupFile" accept=".json,application/json" hidden>
 <input type="file" id="modFile" accept=".cht,.txt,text/plain" hidden>
 <input type="file" id="profileFile" accept=".json,application/json" hidden>
@@ -100,5 +149,6 @@
 <script>/* ENGINE */</script>
 <script>/* ARTS */</script>
 <script>/* LANDSCAPE */</script>
+<script>/* CARD */</script>
 <script>/* APP */</script>
 </body></html>

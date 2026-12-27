@@ -1,6 +1,10 @@
-# Mistfall for Legend of Legaia
+# Mistfall Preview for Legend of Legaia
 
-An offline DuckStation patch manager and touch-friendly Arts guide for **SCUS-94254, USA**. Designed for the AYN Thor. Your existing CHD stays in DuckStation. Mistfall never needs a copy.
+[Download Mistfall Preview](https://github.com/whostolemymfname/legaia-patcher/raw/refs/heads/companion-preview/dist/Mistfall.apk) · [Thor setup and test guide](COMPANION.md) · [Stable v0.3](https://github.com/whostolemymfname/legaia-patcher/tree/main)
+
+**0.4 preview 1** installs separately. Open **Party → Try sample** to explore the lower screen. Swipe between Party, Arts and Visuals. Try graphics presets from 2× to 5×. The experimental live link targets the current Android RetroArch nightly and SwanStation. Read the [local connection instructions](COMPANION.md#test-the-live-connection) before enabling Network Commands.
+
+For **SCUS-94254, USA** on DuckStation, use saved-party mode with a copy of a memory card, the Arts guide or the patch editor. Keep the preview disconnected from your stable Cheats folder while testing. Your CHD stays in your emulator.
 
 Mistfall takes the optional settings and mod management idea from [Memoria](https://github.com/Albeoris/Memoria). It generates GameShark codes that DuckStation applies at runtime. The Android app can write the active profile straight to a linked DuckStation Beta Cheats folder. Manual export remains available.
 
@@ -8,20 +12,20 @@ Mistfall takes the optional settings and mod management idea from [Memoria](http
 
 | Edition | Open the standalone app |
 | --- | --- |
-| **Thor app** | [Download Mistfall.apk](https://github.com/whostolemymfname/legaia-patcher/blob/main/dist/Mistfall.apk?raw=true) · Link DuckStation Beta and use Apply & Launch |
-| **Thor browser** | [Download Mistfall-Thor.html](https://github.com/whostolemymfname/legaia-patcher/blob/main/dist/Mistfall-Thor.html?raw=true) · Quick lower-screen Arts view |
-| **Solo** | [Download the single-screen edition](https://github.com/whostolemymfname/legaia-patcher/blob/main/dist/Mistfall-Solo.html?raw=true) · Compact controls, quick return to settings and a favorites filter |
+| **Thor app** | [Download Mistfall.apk](https://github.com/whostolemymfname/legaia-patcher/raw/refs/heads/companion-preview/dist/Mistfall.apk) · Separate Android preview with live link |
+| **Thor browser** | [Download Mistfall-Thor.html](https://github.com/whostolemymfname/legaia-patcher/raw/refs/heads/companion-preview/dist/Mistfall-Thor.html) · Quick lower-screen Arts view |
+| **Solo** | [Download the single-screen edition](https://github.com/whostolemymfname/legaia-patcher/raw/refs/heads/companion-preview/dist/Mistfall-Solo.html) · Compact controls, quick return to settings and a favorites filter |
 
-All three export the same codes for identical choices. The APK includes the complete Thor editor, runs offline and only asks for access to the folder or files you select. Links open in an external browser. The two HTML files work independently in a modern browser.
+All three export the same codes for identical choices. The APK includes the Thor editor. The live reader uses a local connection on the same device. The browser editions support the save reader, Arts and graphics export. Links open in an external browser. The two HTML files work independently in a modern browser.
 
 ## Install the Thor app
 
 1. On your Thor, sign in to GitHub in your browser and tap **Download Mistfall.apk** above. If GitHub opens a preview, choose **Download raw file**.
-2. Open the APK from Downloads. If Android asks, allow installs from that browser or file manager, tap **Install**, then turn that allowance back off. You can now open **Mistfall** from your apps or drag its icon to the home screen.
+2. Open the APK from Downloads. If Android asks, allow installs from that browser or file manager, tap **Install**, then turn that allowance back off. You can now open **Mistfall Preview** from your apps or drag its icon to the home screen.
 3. Already using v0.1? Your existing DuckStation codes keep working. To bring over your editor settings, tap **Updates → Back up** in the old browser file. Open the app, tap **Updates → Restore**, and choose that JSON file. Review the prompt before replacing your settings.
 4. To use both screens, place Mistfall on the lower screen using the Thor's app controls, then tap **Lower screen**. DuckStation stays separate on the top screen.
 
-**App updates** are manual. In Mistfall use **Updates → Get latest Android app**, open the new APK and tap **Update**. Leave the existing installation in place to keep your presets and favorites. The button always opens the latest build on GitHub. Check **Version history** to see what's changed. Mistfall never stores a GitHub password.
+**App updates** are manual. In the preview use **Patches → Updates → Get latest Preview APK**, open the new APK and tap **Update**. Leave the existing installation in place to keep your presets and favorites. The button always opens the latest build on GitHub. Check **Version history** to see what's changed. Mistfall never stores a GitHub password.
 
 ## Link DuckStation Beta on the Thor
 
@@ -81,7 +85,7 @@ The example battle uses 1,200 base EXP, three eligible characters and 400 gold b
 
 ## Second screen
 
-Open **Arts guide** on the lower screen and tap **Focus** or use **Lower screen** from Patches. Select Vahn, Noa or Gala, then tap the first directions of a move. Star favorites to move them to the top. The guide includes 60 inputs across normal, Hyper, Super and Miracle Arts. Some moves have unlock requirements. You control app placement through the Thor. There is no live connection to the emulator.
+Open **Arts guide** on the lower screen and tap **Focus** or use **Lower screen** from Patches. Select Vahn, Noa or Gala, then tap the first directions of a move. Star favorites to move them to the top. The guide includes 60 inputs across normal, Hyper, Super and Miracle Arts. Some moves have unlock requirements. You control app placement through the Thor. For live stats, see the [RetroArch preview guide](COMPANION.md).
 
 ## Development
 
@@ -90,6 +94,7 @@ See [Android build and signing](android/README.md) for the APK. Version and upda
 ```sh
 python3 build.py
 node test.cjs
+node card-test.cjs
 node interaction-test.cjs
 node starters.cjs
 ```

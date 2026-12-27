@@ -1,4 +1,8 @@
-# Mistfall 0.3 test checklist
+# Mistfall 0.4 preview
+
+Start with the [companion checklist and limits](COMPANION.md). Test against a saved copy before linking a live card. The stable v0.3 app and the preview use separate packages, so skip in-place upgrade steps below. For the prior editor checks, tap **Patches** and use a fresh test folder.
+
+## Prior v0.3 regression checks
 
 ## First Thor test with DuckStation Beta
 

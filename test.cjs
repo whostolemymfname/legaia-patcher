@@ -103,7 +103,7 @@ for(const entries of Object.values(Arts)){
 for (const edition of ['Thor','Solo']) {
 const html=readFileSync('dist/Mistfall-'+edition+'.html','utf8');
 const ver=require('./version.json');
-for(const f of ['app.js','engine.js','landscape.js','guide-data.js','style.css'])assert(html.includes(readFileSync(f,'utf8').replaceAll('@EDITION@',edition).replaceAll('@VERSION@',ver.version).replaceAll('@BRANCH@',ver.branch)));
+for(const f of ['app.js','card.js','engine.js','landscape.js','guide-data.js','style.css'])assert(html.includes(readFileSync(f,'utf8').replaceAll('@EDITION@',edition).replaceAll('@VERSION@',ver.version).replaceAll('@BRANCH@',ver.branch)));
 assert(!/<script [^>]*src=|<link [^>]*href=|fetch\(/.test(html));
 }
 console.log('PASS',count,'combinations,',conflicts,'incompatible sets blocked, profile and code checks, 60 Arts, offline bundle integrity.');

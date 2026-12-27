@@ -23,9 +23,9 @@ function el(name){
  };return out;
 }
 for(const match of html.split('<script>')[0].matchAll(/\bid="([^"]+)"/g))all[match[1]]=el(match[1]);
-for(const id of ['out','scope','modalmsg','exportLabel'])all[id]=el(id);
+for(const id of ['out','scope','modalmsg','exportLabel','gameName'])all[id]=el(id);
 const get=id=>{assert.ok(all[id],'Missing element '+id);return all[id]};
-const tabs=['patches','mods','profiles','arts'].map(tab=>Object.assign(el(tab),{dataset:{tab}}));
+const tabs=['patches','mods','profiles','arts','party','visuals'].map(tab=>Object.assign(el(tab),{dataset:{tab}}));
 const body=el('body');
 const doc={body,getElementById:get,createElement:el,querySelector:q=>q==='#mist'?get('mist'):null,
  querySelectorAll:q=>q==='[data-tab]'?tabs:[],addEventListener:(name,handler)=>{events[name]=handler}};
@@ -146,11 +146,11 @@ events.keydown({key:'Escape'});assert(!body.classList.contains('focus'));
 click({tab:'patches'});action('guide');assert.match(get('modalbody').innerHTML,/SCUS-94254/);
 action('close');action('updates');
 if(native){
- const href='https://github.com/whostolemymfname/legaia-patcher/blob/main/dist/Mistfall.apk?raw=true';
+ const href='https://github.com/whostolemymfname/legaia-patcher/raw/refs/heads/companion-preview/dist/Mistfall.apk';
  assert(get('modalbody').innerHTML.includes(href));
  events.click({isTrusted:true,target:{closest:q=>q==='a[href]'?{href}:null},preventDefault:dummy});
  assert.equal(platform.href,href);
-}else assert(get('modalbody').innerHTML.includes('blob/main/dist/Mistfall-'+edition+'.html?raw=true'));
+}else assert(get('modalbody').innerHTML.includes('raw/refs/heads/companion-preview/dist/Mistfall-'+edition+'.html'));
 action('backup');assert.match(downloads.at(-1),/Mistfall-backup/);
 if(native)platform.window.mistfallSaved('saved');
 const backup=await platform.saved.text();
@@ -174,6 +174,44 @@ if(edition==='Thor'){
 }else{
  action('quickArts');action('pinned');assert.match(get('seq').innerHTML,/1 matching/);
  action('returnEditor');assert.equal(body.dataset.tab,'patches');
+}
+action('showParty');assert(body.classList.contains('focus'));assert.equal(body.dataset.tab,'party');
+action('sampleParty');assert.match(get('saveLabel').textContent,/Simulated/);
+assert.match(get('opponents').innerHTML,/622/);assert.match(get('partyGrid').innerHTML,/Noa/);
+click({artsFor:'Noa'});assert.equal(body.dataset.tab,'arts');assert.match(get('budget').textContent,/38 AP/);
+events.touchstart({touches:[{clientX:250,clientY:50}],target:{closest:()=>null}});
+events.touchend({changedTouches:[{clientX:70,clientY:40}]});
+assert.equal(body.dataset.tab,'visuals');
+for(const [i,x] of [[0,'2'],[1,'3'],[2,'5']]){
+  click({quality:String(i)});action('exportVisuals');
+  get('gameName').value='../wrong';action('writeOpt');assert.match(get('modalmsg').textContent,/plain game/);
+  get('gameName').value='Legend of Legaia (USA).chd';action('writeOpt');
+  assert.equal(downloads.at(-1),'Legend of Legaia (USA).opt');
+  const options=await platform.saved.text();
+  assert(options.includes('swanstation_GPU_ResolutionScale = "'+x+'"'));
+  assert(options.includes('swanstation_GPU_PGXPEnable = "'+String(i!==0)+'"'));
+  assert(options.includes('swanstation_CPU_Overclock = "100"'));
+  if(native)platform.window.mistfallSaved('saved');
+  action('close');
+}
+action('editor');assert.equal(body.dataset.tab,'patches');assert(!body.classList.contains('focus'));
+if(native){
+ const calls=[];let polls=0;
+ Object.assign(bridge,{hasCard:()=>false,partyCard:a=>calls.push(a),pollParty:()=>{polls++}});
+ platform.atob=atob;boot();assert.equal(body.dataset.tab,'party');
+ const {makeCard}=require('./card-test.cjs');
+ action('chooseCard');assert.equal(calls.at(-1),'choose');
+ platform.window.mistfallCard('size');assert.equal(calls.at(-1),'choose');
+ action('chooseCard');platform.window.mistfallCard(Buffer.from(makeCard([{names:['<b>','Noa','Gala']}])).toString('base64'));
+ assert.equal(calls.at(-1),'remember');platform.window.mistfallCard('remembered');
+ assert.match(get('partyGrid').innerHTML,/&lt;b&gt;/);assert(!data.get('mistfall-1').includes('Rim Elm'));
+ action('forgetCard');assert.equal(calls.at(-1),'clear');platform.window.mistfallCard('cleared');
+ action('toggleLive');assert.equal(polls,0);action('connectLive');assert.equal(polls,1);
+ platform.window.mistfallLive(JSON.stringify({battle:true,paused:false,frames:3600,gold:123,party:[{hero:'Gala',level:32,hp:111,maxHp:222,mp:30,maxMp:40,ap:40}],enemies:[{hp:222,maxHp:300}]}));
+ assert.equal(get('scene').textContent,'Battle status');assert.match(get('partyGrid').innerHTML,/40 AP/);
+ platform.window.mistfallLive('offline');assert.equal(get('partyGrid').innerHTML,'');assert.match(get('cardState').textContent,/No reply/);
+ action('toggleLive');platform.window.mistfallLive('wrongGame');assert(get('cardTools').hidden);
+ assert(!data.get('mistfall-1').includes('enemies'));
 }
 console.log('PASS',variant,'bundled UI logic with DOM doubles, downloads, focus filter, profiles, escaping and conflicts.');
 

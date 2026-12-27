@@ -5,7 +5,7 @@ import sys
 
 HERE = Path(__file__).resolve().parent
 RESOURCES = [('STYLE','style.css'), ('ENGINE','engine.js'), ('ARTS','guide-data.js'),
-             ('LANDSCAPE','landscape.js'), ('APP','app.js')]
+             ('CARD','card.js'), ('LANDSCAPE','landscape.js'), ('APP','app.js')]
 
 
 def build(out_dir):

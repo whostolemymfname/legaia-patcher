@@ -3,6 +3,10 @@
 const $=id=>document.getElementById(id);
 const esc=x=>String(x).replace(/[<>&"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const shapes={
+  party:'M16 21v-3a5 5 0 0 0-5-5H7a5 5 0 0 0-5 5v3M13 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0M17 4a3 3 0 0 1 0 6m1 4q4 0 4 5v2',
+  clock:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 6v6l4 2',
+  storm:'M15 2 4 14h7l-2 8L20 9h-7z',
+  wind:'M2 9h11a3 3 0 1 0-3-3M4 13h15a3 3 0 1 0-3-3M2 17h9a2 2 0 1 1-2 2',
   link:'M10 13a5 5 0 0 0 7 .5l3-3a5 5 0 1 0-7-7l-2 2M14 11a5 5 0 0 0-7-.5l-3 3a5 5 0 0 0 7 7l2-2',
   tune:'M4 6h4m4 0h8M4 12h10m4 0h2M4 18h2m4 0h10 M8 4h4v4H8zM14 10h4v4h-4zM6 16h4v4H6z',
   download:'M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5',upload:'M12 16V3M7 8l5-5 5 5M4 15v5h16v-5',
@@ -32,14 +36,15 @@ let s={...Mist.presets.Restored},mods=[],page='patches',format='cht',single='',h
 const edition='@EDITION@',version='@VERSION@';
 const project='https://github.com/whostolemymfname/legaia-patcher';
 const stable=project+'/blob/@BRANCH@/';
-const latest=which=>stable+'dist/Mistfall-'+which+'.html?raw=true';
+const raw=project+'/raw/refs/heads/@BRANCH@/dist/';
+const latest=which=>raw+'Mistfall-'+which+'.html';
 const android=window.MistfallAndroid;
-const apk=stable+'dist/Mistfall.apk?raw=true';
+const apk=raw+'Mistfall.apk';
 function updates(){
  const other=edition==='Thor'?'Solo':'Thor';
- const label=android?'Android app':edition;
+ const label=android?'Preview APK':edition+' preview';
  const link=android?apk:latest(edition);
- const help=android?'Open the APK and tap Update. Keep the installed app so your saved settings stay in place.':'Open the new HTML file and use Updates → Restore to transfer your settings.';
+ const help=android?'This preview installs separately from Mistfall. Open the preview APK and tap Update. Keep the installed app so your saved settings stay in place.':'Open the new HTML file and use Updates → Restore to transfer your settings.';
  modal('Updates',`<div class="between"><strong>Mistfall ${label}</strong><span class="pill">Installed v${version}</span></div>
  <p>${help} Sign in to the private GitHub repository in your browser if asked.</p>
  <a class="gold wide" href="${link}" target="_blank" rel="noopener noreferrer">${icon('download')} Get latest ${label}</a>
@@ -115,7 +120,7 @@ if(android){
  window.mistfallBack=()=>{
    if(job)return true;
    if($('modal').open)$('modal').close();
-   else if(document.body.classList.contains('focus'))focusMode(false);
+   else if(document.body.classList.contains('focus')){if(page==='party'||page==='visuals')openEditor();else focusMode(false)}
    else if(page!=='patches'){switchTab('patches');window.scrollTo(0,0)}
    else return false;
    return true;
@@ -124,6 +129,7 @@ if(android){
    const name=saving;saving='';
    if(result==='cancelled')return report('Save cancelled.');
    if(result!=='saved')return report('Could not save. Try Downloads or use Copy for your codes.');
+   if(name.endsWith('.opt'))return report('Saved. Check the filename and reopen the game in SwanStation.');
    if(name.endsWith('.json'))return report('Saved '+name+'. Keep this copy private.');
    if(!$('modal').open){
      modal('Ready for DuckStation',`<p class="pill">${icon('shield')} Saved</p><h3>${esc(name)}</h3>
@@ -353,13 +359,250 @@ function switchTab(tab){
  page=tab;
  document.body.dataset.tab=tab;
  document.querySelectorAll('[data-tab]').forEach(b=>{if(b.tagName==='BUTTON'){const on=b.dataset.tab===tab;b.setAttribute('aria-pressed',String(on));$(b.dataset.tab).hidden=!on}});
+ $('goParty').setAttribute('aria-pressed',String(tab==='party'));
+ $('goArts').setAttribute('aria-pressed',String(tab==='arts'));
  if(tab==='arts')renderArts();
+ $('goVisuals').setAttribute('aria-pressed',String(tab==='visuals'));
+ if(tab==='party'){focusMode(true);drawParty()}
+ if(tab==='visuals'){focusMode(true);drawVisuals()}
+ watchCard();
 }
 function focusMode(on){
  document.body.classList.toggle('focus',on);
  $('focus').innerHTML=icon(on?'x':'expand')+(on?'Exit':'Focus');
  window.scrollTo(0,0);
 }
+// Companion data never enters the editor profiles or backup JSON.
+const cardBridge=android&&typeof android.partyCard==='function';
+const liveBridge=android&&typeof android.pollParty==='function';
+let linkedCard=cardBridge&&android.hasCard(),busyCard='',records=[],picked=0,example=false;
+let live=false,liveBusy=false,frame=null,liveState='',liveTimer,cardTimer,lastSample='';
+let cardMessage='',temporary=false,waitingRecords=null,shownTeam='';
+const partyDemo={
+ location:'Rim Elm',frames:2602800,gold:16470,party:[
+ {hero:'Vahn',level:24,hp:1180,maxHp:1325,mp:58,maxMp:84,ap:64},
+ {hero:'Noa',level:23,hp:436,maxHp:1092,mp:92,maxMp:115,ap:38},
+ {hero:'Gala',level:22,hp:1250,maxHp:1460,mp:68,maxMp:90,ap:80}],
+ enemies:[{hp:622,maxHp:1350},{hp:148,maxHp:940}],battle:true};
+const clock=frames=>[Math.floor(frames/216000),Math.floor(frames/3600)%60,Math.floor(frames/60)%60].map(n=>String(n).padStart(2,'0')).join(':');
+const fmt=n=>n.toLocaleString('en-US');
+const showSave=()=>records.find(s=>s.block===picked)||records[0];
+const activeParty=()=>live?frame:example?partyDemo:showSave();
+const visible=()=>!document.hidden&&['party','arts'].includes(page);
+function openEditor(){focusMode(false);switchTab('patches');window.scrollTo(0,0)}
+function meter(label,value,max){
+ const width=max?Math.min(100,100*value/max):0;
+ return `<div class="gauge ${label.toLowerCase()} ${label==='HP'&&width<=25?'critical':''}">
+ <div><b>${label}</b><strong>${value} <span>/ ${max}</span></strong></div><i><u style="width:${width.toFixed(1)}%"></u></i></div>`;
+}
+function member(m){
+ const element=({Vahn:'flame',Noa:'wind',Gala:'storm'})[m.hero];
+ return `<article class="member ${element}">
+  <div class="portrait">${icon(element)}<strong>${esc(m.name||m.hero)}</strong><span>Lv ${m.level}</span></div>
+  ${meter('HP',m.hp,m.maxHp)}${meter('MP',m.mp,m.maxMp)}
+  <button data-arts-for="${m.hero}" aria-label="${m.hero} Arts">${icon('swords')} Arts ${m.ap==null?'':`<b>${m.ap} AP</b>`}</button></article>`;
+}
+function drawParty(){
+ const data=activeParty(),has=!!data;
+ $('cardIntro').textContent=liveBridge?'Follow HP, MP, AP and enemy health in RetroArch. You can also open a DuckStation memory card or try a sample battle.':'Open a 128 KB DuckStation memory card to see your saved party. Live play requires the Android preview.';
+ $('noCard').hidden=has||live||linkedCard;
+ $('liveStart').hidden=!liveBridge;
+ $('firstCard').textContent=cardBridge?'Link card':'Open card';
+ $('saveLabel').textContent=live?(has?(data.paused?'Paused':data.battle?'Live · Battle':'Live · Field'):'RetroArch · Waiting'):example?'Sample battle · Simulated':has?'Memory card · Saved party':'Mistfall · SCUS-94254';
+ $('scene').textContent=live?(has?data.battle?'Battle status':'Field party':'Live companion'):has?data.location:'Party companion';
+ $('resources').hidden=!has;
+ const team=has?data.party.map(member).join(''):'';
+ if(shownTeam!==team){$('partyGrid').innerHTML=team;shownTeam=team}
+ $('opponents').innerHTML=has&&data.battle?data.enemies.map((e,i)=>`<div><span>Foe ${i+1}</span>${meter('HP',e.hp,e.maxHp)}</div>`).join(''):'';
+ $('opponents').hidden=!has||!data.battle;
+ if(has){
+   $('playTime').innerHTML=icon('clock')+clock(data.frames);
+   $('wallet').innerHTML=icon('coin')+fmt(data.gold)+' G';
+ }
+ $('cardTools').hidden=!has&&!linkedCard&&!live;
+ $('changeCard').hidden=!!live||!!linkedCard;
+ $('changeCard').textContent=cardBridge?'Link card':'Open card';
+ $('refreshCard').hidden=live||!linkedCard;
+ $('forgetCard').hidden=live;
+ $('forgetCard').textContent=linkedCard?'Unlink':'Close';
+ $('toggleLive').hidden=!liveBridge;
+ $('toggleLive').textContent=live?'Disconnect':'Go live';
+ $('saveSlot').hidden=live||example||!records.length;
+ if(!$('saveSlot').hidden){
+   $('saveSlot').innerHTML='<option value="0">Most playtime</option>'+records.map(r=>`<option value="${r.block}">Block ${r.block} · ${clock(r.frames)}</option>`).join('');
+   $('saveSlot').value=String(picked);
+ }
+ $('cardState').textContent=live?liveState:cardMessage||(example?'Sample only · Tap a hero’s Arts.':has?linkedCard?(temporary?'This session only · Read only':'Read only · Checks for saves every 12s'):'Read only · Reopen after saving.':'Your CHD stays in the emulator.');
+ $('cardHelp').innerHTML=icon('book')+(live?'Live setup':'Card help');
+ for(const id of ['firstCard','changeCard','refreshCard','forgetCard','toggleLive','liveStart'])$(id).disabled=!!busyCard;
+}
+function cardHelp(){
+ if(live)return liveSetup();
+ modal('Read a saved party',`<p>Make a regular save in the USA version of Legaia. Choose its 128 KB memory card (.mcd), not a save state. An exported copy works too.</p>
+ <p>Use DuckStation’s export or backup tools if Android hides the card. Keep the original in place. This does not need the Cheats folder.</p>
+ <p>${cardBridge?'Mistfall requests read access to one file. It rechecks it while Party is visible. Re-exported copies may need to be selected again. Unlink releases access.':'Reopen the file to see changes.'} The first choice shows the longest play time. Pick a specific card block to follow a different playthrough.</p>
+ <button class="gold" data-action="close">Got it</button>`);
+}
+function cardAction(action){
+ if(busyCard||live)return;
+ busyCard=action;
+ if(action!=='refresh')drawParty();
+ try{android.partyCard(action)}catch{window.mistfallCard('failed')}
+}
+function chooseCard(){
+ if(cardBridge)cardAction('choose');
+ else $('cardFile').click();
+}
+function acceptRecords(saves,reset){
+ if(reset||!saves.some(s=>s.block===picked))picked=0;
+ records=saves;example=false;cardMessage='';drawParty();
+}
+function forgetCard(){
+ if(linkedCard)return cardAction('clear');
+ records=[];picked=0;example=false;cardMessage='';drawParty();
+}
+function sampleParty(){if(live||busyCard||linkedCard)return;example=true;cardMessage='';drawParty()}
+$('saveSlot').onchange=()=>{picked=Number($('saveSlot').value);drawParty()};
+$('cardFile').onchange=async()=>{
+ const file=$('cardFile').files[0];if(!file)return;
+ try{
+   if(file.size!==131072)throw Error('Choose a 128 KB DuckStation .mcd file.');
+   acceptRecords(MistCard.read(new Uint8Array(await file.arrayBuffer())),true);
+ }catch(e){toast(e.message)}
+ finally{$('cardFile').value=''}
+};
+window.mistfallCard=value=>{
+ const action=busyCard;busyCard='';
+ try{
+   if(value==='cleared'){linkedCard=false;temporary=false;records=[];picked=0;cardMessage='';example=false}
+   else if(value==='remembered'||value==='temporary'){
+     linkedCard=true;temporary=value==='temporary';acceptRecords(waitingRecords,true);waitingRecords=null;
+   }else if(value==='failed')throw Error('Card unavailable. Unlink or choose a readable .mcd file.');
+   else if(value==='size')throw Error('Choose a 128 KB DuckStation .mcd file.');
+   else if(value!=='cancelled'){
+     const saves=MistCard.read(Uint8Array.from(atob(value),c=>c.charCodeAt(0)));
+     if(action==='choose'){waitingRecords=saves;cardAction('remember');return}
+     if(!cardMessage&&JSON.stringify(records)===JSON.stringify(saves)){scheduleCard();return}
+     acceptRecords(saves,false);
+   }
+ }catch(e){waitingRecords=null;cardMessage=e.message;if(action==='refresh')records=[];else toast(e.message)}
+ drawParty();scheduleCard();
+};
+function scheduleCard(){
+ clearTimeout(cardTimer);
+ if(!document.hidden&&page==='party'&&linkedCard&&!live&&!busyCard)
+   cardTimer=setTimeout(()=>cardAction('refresh'),12000);
+}
+function watchCard(){
+ clearTimeout(cardTimer);clearTimeout(liveTimer);
+ if(!visible()){if(live){frame=null;lastSample='';liveState='Reconnecting…';if(page==='party')drawParty();if(page==='arts')updateBudget()}return}
+ if(live)pollLive();
+ else if(page==='party'&&linkedCard&&!busyCard)cardAction('refresh');
+}
+document.addEventListener('visibilitychange',watchCard);
+
+function liveSetup(){
+ modal('Connect to RetroArch',`<p>Use the recent Android 64-bit nightly with <b>Sony – PlayStation (SwanStation)</b>. Load your US Legaia CHD with your own BIOS. Keep “Legaia” in the game filename.</p>
+ <h3>First test on the Thor</h3>
+ <p>After you download the core, disconnect Wi-Fi and Ethernet. In RetroArch, enable <b>Settings → Network → Network Commands</b> on port 55355. Restart RetroArch and load a game in the field. Put Mistfall on the lower display.</p>
+ <p class="betaNotice">Network Commands can let other devices control RetroArch. Stay offline for this test and disable it before reconnecting. For regular use, restrict it to this device in a build supporting <b>network_cmd_bind_address</b>.</p>
+ <pre>network_cmd_bind_address = "127.0.0.1"</pre>
+ <p>Mistfall only requests status and game stats from 127.0.0.1. Confirm your disc is SCUS-94254. If RetroArch pauses when you tap the lower screen, check Pause Content When Not Active.</p>
+ <div class="inline flow">${live?'':'<button class="gold" data-action="connectLive">Connect</button>'}<button class="ghost" data-action="close">Close</button></div>`);
+}
+function connectLive(){
+ if(!liveBridge||busyCard)return;
+ $('modal').close();live=true;example=false;frame=null;lastSample='';liveState='Looking for RetroArch…';
+ drawParty();watchCard();
+}
+function stopLive(){
+ live=false;frame=null;lastSample='';clearTimeout(liveTimer);drawParty();watchCard();
+}
+function pollLive(){
+ if(!live||!visible()||liveBusy)return;
+ liveBusy=true;
+ try{android.pollParty()}catch{window.mistfallLive('offline')}
+}
+window.mistfallLive=raw=>{
+ liveBusy=false;
+ if(!live||!visible())return;
+ if(lastSample!==raw){
+   const messages={offline:'No reply. Check Network Commands and port 55355.',protocol:'The core did not return game stats. Check the RetroArch build.',noGame:'Load your Legaia CHD in RetroArch.',wrongGame:'Use a PS1 game with Legaia in its filename.',loading:'Waiting for the field or a battle…'};
+   frame=null;
+   if(raw.startsWith('{')){try{frame=JSON.parse(raw)}catch{}}
+   liveState=frame?(frame.paused?'RetroArch is paused.':'Connected · Read only'):messages[raw]||'No game data.';
+   lastSample=raw;
+   if(page==='party')drawParty();
+   else updateBudget();
+ }
+ clearTimeout(liveTimer);
+ liveTimer=setTimeout(pollLive,frame?420:1400);
+};
+function updateBudget(){
+ const p=activeParty()?.party.find(m=>m.hero===hero);
+ $('budget').hidden=p?.ap==null;
+ document.querySelectorAll('#artslist [data-cost]').forEach(el=>{
+   el.classList.toggle('within',p?.ap!=null&&Number(el.dataset.cost)<=p.ap);
+ });
+ if(!$('budget').hidden)$('budget').textContent=(example?'Sample · ':frame?.paused?'Paused · ':'')+hero+' · '+p.ap+' AP · '+Arts[hero].filter(a=>a[2]<=p.ap).length+' Arts within AP budget. Check unlocks and input space.';
+}
+
+
+// Stock PS1 clock on all profiles. Change rendering load and geometry only.
+const targets=[
+ ['Performance',2,false,'Lower GPU load. Use this first if audio crackles or gameplay slows.'],
+ ['Balanced',3,true,'A starting point for the Thor. Smoother geometry and sharper 3D.'],
+ ['Clarity',5,true,'Highest rendering load here. Try this if Balanced holds full speed.']
+];
+let quality=1;
+function drawVisuals(){
+ $('visualPresets').innerHTML=targets.map(([title,x],i)=>`<button data-quality="${i}" aria-pressed="${quality===i}"><b>${x}×</b>${title}</button>`).join('');
+ const [title,x,pgxp,detail]=targets[quality];
+ $('qualityNote').textContent=detail;
+ $('features').innerHTML=`<span>Internal scale <b>${x}×</b></span><span>PGXP <b>${pgxp?'On':'Off'}</b></span><span>True color <b>On</b></span><span>CPU clock <b>100%</b></span>`;
+}
+function settingsText(){
+ const [,scale,pgxp]=targets[quality];
+ const keys={CPU_ExecutionMode:'Recompiler',CPU_Overclock:100,GPU_Renderer:'Auto',
+  GPU_ResolutionScale:scale,GPU_MSAA:1,GPU_TrueColor:true,GPU_PGXPEnable:pgxp,
+  GPU_PGXPTextureCorrection:pgxp,GPU_PGXPCPU:false,GPU_PGXPDepthBuffer:false,GPU_WidescreenHack:false};
+ return Object.entries(keys).map(([k,v])=>`swanstation_${k} = "${v}"\n`).join('');
+}
+function exportVisuals(){
+ modal('Save SwanStation options',`<p>${targets[quality][0]} · ${targets[quality][1]}× for RetroArch. Close the game first. Match the exact CHD name below, leaving off the extension.</p>
+ <label for="gameName">Game filename without .chd</label>
+ <input id="gameName" type="text" maxlength="124" value="Legend of Legaia (USA)" autocomplete="off">
+ <p>Save the <b>.opt</b> in RetroArch’s <b>config/SwanStation</b> folder. Open the game once to create the folder. If a game options file already exists, back it up first. Avoid names ending in “(1)”.</p>
+ <details><summary>View the settings</summary><pre>${esc(settingsText())}</pre></details>
+ <p id="modalmsg" role="status"></p><button class="gold wide" data-action="writeOpt">Save .opt file</button>`);
+}
+function writeOpt(){
+ const name=$('gameName').value.trim().replace(/\.chd$/i,'');
+ if(!/^[A-Za-z0-9][A-Za-z0-9 _.,()\[\]!-]{0,119}$/.test(name))throw Error('Use a plain game name, up to 120 characters. Leave out folders.');
+ download(settingsText(),name+'.opt');
+}
+function visualHelp(){
+ modal('Graphics and speed',`<p><b>RetroArch</b> · Use the SwanStation core with a hardware renderer. Select a preset and save the game-specific file. Reload the CHD and check Quick Menu → Core Options → Internal Resolution Scale.</p>
+ <p>To undo, close the game and remove the game-specific .opt file or restore your backup. These options do not carry over DuckStation patches.</p>
+ <p><b>DuckStation</b> · In Legaia’s graphics settings, choose hardware rendering and match the scale and PGXP Geometry Correction shown here. Try disabling PGXP or reducing the multiplier if a scene glitches.</p>
+ <p>Higher resolution sharpens 3D edges. It cannot add missing texture detail or raise a game’s frame cap. Compare the same battle and town with each preset.</p><button class="gold" data-action="close">Got it</button>`);
+}
+let startTouch=null;
+const views=['party','arts','visuals'];
+document.addEventListener('touchstart',e=>{
+ startTouch=document.body.classList.contains('focus')&&!$('modal').open&&e.touches.length===1&&
+ !e.target.closest('input,select,textarea,button,summary,pre')?e.touches[0]:null;
+},{passive:true});
+document.addEventListener('touchend',e=>{
+ const start=startTouch;startTouch=null;
+ if(!start||!views.includes(page)||$('modal').open||!e.changedTouches.length)return;
+ const to=e.changedTouches[0],dx=to.clientX-start.clientX,dy=to.clientY-start.clientY;
+ if(Math.abs(dx)<58||Math.abs(dx)<2*Math.abs(dy))return;
+ switchTab(views[(views.indexOf(page)+(dx<0?1:2))%3]);window.scrollTo(0,0);
+},{passive:true});
+document.addEventListener('touchcancel',()=>{startTouch=null},{passive:true});
+
+
 const arrows={U:'↑',D:'↓',L:'←',R:'→'};
 const digits=(s,n=0)=>Array.from(s,(c,i)=>`<span class="arrow${i<n?' found':''}">${arrows[c]}</span>`).join('');
 function renderArts(){
@@ -367,7 +610,8 @@ function renderArts(){
  $('pad').innerHTML=Object.entries({...arrows,X:'⌫'}).map(([d,a])=>`<button class="ghost" aria-label="${({U:'Up',D:'Down',L:'Left',R:'Right',X:'Backspace'})[d]}" data-dir="${d}">${a}</button>`).join('');
  const items=Arts[hero].map(([name,combo,ap,kind],i)=>({name,combo,ap,kind,i,fav:stars.includes(hero+':'+combo)})).filter(a=>a.combo.startsWith(seq)&&(!pinnedOnly||a.fav)).sort((a,b)=>Number(b.fav)-Number(a.fav));
  $('seq').innerHTML=digits(seq,seq.length)+' '+items.length+' matching Arts';
- $('artslist').innerHTML=items.map(x=>`<div class="move"><strong>${esc(x.name)}${x.kind==="regular"?"":`<span class="tag">${esc(x.kind)}</span>`}</strong><div class="digits" aria-label="${x.combo}">${digits(x.combo,seq.length)}</div><span class="ap">${x.ap==null?'':esc(x.ap)+' AP'}</span><button class="iconbtn" aria-label="Favorite ${esc(x.name)}" data-star="${x.i}" aria-pressed="${x.fav}">${icon('star')}</button></div>`).join('')||'<div class="pad">No match. Clear your sequence or show all Arts.</div>';
+ $('artslist').innerHTML=items.map(x=>`<div class="move"><strong>${esc(x.name)}${x.kind==="regular"?"":`<span class="tag">${esc(x.kind)}</span>`}</strong><div class="digits" aria-label="${x.combo}">${digits(x.combo,seq.length)}</div><span class="ap" data-cost="${x.ap}">${x.ap==null?'':esc(x.ap)+' AP'}</span><button class="iconbtn" aria-label="Favorite ${esc(x.name)}" data-star="${x.i}" aria-pressed="${x.fav}">${icon('star')}</button></div>`).join('')||'<div class="pad">No match. Clear your sequence or show all Arts.</div>';
+ updateBudget();
 }
 function direction(d){seq=d==='X'?seq.slice(0,-1):(seq+d).slice(0,9);renderArts()}
 
@@ -383,7 +627,7 @@ function guide(){
  <p>Link the same Cheats folder in both apps to use Apply &amp; launch. Open Legaia and enable Mistfall → Active profile after the first apply.</p><h3>Manual export</h3>`:'';
  modal(edition==='Thor'?'DuckStation on the Thor':'DuckStation setup',beta+steps+`<h3>Check your first battle</h3><p>Try Restored alone first. Compare the same fight and party from the same save before and after enabling it. Expect about 33% more EXP and twice the battle gold, with small rounding differences.</p>
  <h3>Switch profiles or undo</h3><p>Disable all previous Mistfall entries, shut down the game and boot from the CHD. Avoid auto-resume and old save states. Changes already recorded on your memory card stay there. Restore your backup to undo those.</p>
- <div class="thorOnly"><h3>Using both screens</h3><p>Open the Arts guide on the lower screen and tap Focus. Put DuckStation on the upper screen using the Thor’s app controls. Mistfall works independently, with no live link to the game.</p></div><div class="soloOnly"><h3>Single-screen shortcuts</h3><p>Use Arts to look up a move, then Back to settings to return to your previous tab. Star your go-to moves and tap Starred only for a short list.</p></div>
+ <div class="thorOnly"><h3>Using both screens</h3><p>Tap Party for your saved team or Arts → Focus for the combo guide. Put DuckStation on the upper screen using the Thor’s app controls. Mistfall works independently, with no live link to the game.</p></div><div class="soloOnly"><h3>Single-screen shortcuts</h3><p>Use Arts to look up a move, then Back to settings to return to your previous tab. Star your go-to moves and tap Starred only for a short list.</p></div>
  <p class="warn">Menu names vary by build. Hardcore achievements may block codes. The app cannot see which codes DuckStation has enabled.</p>
  <button class="gold wide" data-action="close">Got it</button>`);
 }
@@ -456,6 +700,9 @@ function preset(name){
 Object.assign(actions,{
  saveNow:()=>{if(!$('saveNow').hidden)download(Mist.output(s,mods),'Mistfall-SCUS-94254.cht')},
  savedArts:()=>{$('modal').close();actions.lower()},
+ toggleLive:()=>live?stopLive():liveSetup(),connectLive,visualHelp,exportVisuals,writeOpt,
+ showVisuals:()=>switchTab('visuals'),showParty:()=>switchTab('party'),showArts:()=>actions.lower(),editor:openEditor,
+ chooseCard,refreshCard:()=>cardAction('refresh'),forgetCard,sampleParty,cardHelp,
  updates,backup,restore:()=>$('backupFile').click(),lower:()=>{switchTab('arts');focusMode(true)},quickArts,returnEditor,pinned,guide,sources,review,copy,saveProfile,close:()=>$('modal').close(),reset:()=>preset('Original'),
  download:()=>{download($('out').value,'Mistfall-SCUS-94254'+(single?'-'+single:'')+'.'+format);if(!android)$('modalmsg').textContent='Check Downloads. If no file appears, use Copy.'},
  importMods:()=>addMods($('modtext').value),openMods:()=>$('modFile').click(),openProfile:()=>$('profileFile').click(),
@@ -483,16 +730,20 @@ document.addEventListener('click',e=>{
    if(d.load){loadProfile(profiles[+d.load].raw,false);return}
    if(d.delete){if(confirm('Delete this saved profile?')){profiles.splice(+d.delete,1);store();renderProfiles()}return}
    if(d.format){format=d.format;document.querySelectorAll('[data-format]').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.format===format)));preview();return}
+   if(d.quality){quality=Number(d.quality);drawVisuals();return}
+   if(d.artsFor){hero=d.artsFor;seq='';if(pinnedOnly)pinned();actions.lower();return}
    if(d.hero){hero=d.hero;seq='';renderArts();return}
    if(d.dir){direction(d.dir);return}
    if(d.star){const key=hero+':'+Arts[hero][+d.star][1];stars=stars.includes(key)?stars.filter(x=>x!==key):[...stars,key];store();renderArts()}
  }catch(ex){error(ex)}
 });
 document.addEventListener('keydown',e=>{
- if(page!=='arts'||$('modal').open||e.ctrlKey||e.altKey||e.metaKey)return;
+ if($('modal').open||e.ctrlKey||e.altKey||e.metaKey)return;
+ if((page==='party'||page==='visuals')&&e.key==='Escape'){openEditor();return}
+ if(page!=='arts')return;
  if(e.key==='Escape')focusMode(false);
  const key=({ArrowUp:'U',ArrowDown:'D',ArrowLeft:'L',ArrowRight:'R',Backspace:'X'})[e.key];
  if(key){e.preventDefault();direction(key)}
 });
-render();switchTab('patches');
+render();switchTab(cardBridge?'party':'patches');
 })();

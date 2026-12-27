@@ -33,12 +33,13 @@ def verify(path, tool, official=True):
     version = json.loads((ROOT/'version.json').read_text())['version']
     check(meta[ANDROID+'versionName'] == version, 'Manifest and editor versions differ')
     info = run(*tool('aapt'), 'dump', 'badging', path, capture=True)
-    for key in ["name='com.mistfall.legaia'", "versionName='"+version+"'",
-                "versionCode='"+meta[ANDROID+'versionCode']+"'", "application-label:'Mistfall'",
+    for key in ["name='com.mistfall.legaia.preview'", "versionName='"+version+"'",
+                "versionCode='"+meta[ANDROID+'versionCode']+"'", "application-label:'Mistfall Preview'",
                 "launchable-activity: name='com.mistfall.legaia.MainActivity'",
                 "sdkVersion:'26'", "targetSdkVersion:'34'"]:
         check(key in info, 'Missing package metadata '+key)
-    check('uses-permission' not in info, 'Unexpected permission')
+    check([line.strip() for line in info.splitlines() if line.startswith('uses-permission')] ==
+          ["uses-permission: name='android.permission.INTERNET'"], 'Unexpected permissions')
     with ZipFile(path) as package:
         check(package.testzip() is None, 'APK archive error')
         check(package.read('assets/Mistfall-Thor.html') == EDITOR.read_bytes(), 'Editor mismatch')
@@ -85,6 +86,7 @@ def main():
           'Use existing private signing files outside the working tree')
     run(sys.executable, ROOT/'build.py')
     run('node', 'test.cjs')
+    run('node', 'card-test.cjs')
     run('node', 'starters.cjs')
     run('node', 'interaction-test.cjs')
     out = HERE/'build/local.apk' if args.local else APP

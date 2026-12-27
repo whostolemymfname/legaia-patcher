@@ -24,7 +24,13 @@ import java.util.concurrent.Executors;
 
 /** Single offline screen. Only the bundled editor gets access to the Android bridge. */
 public final class MainActivity extends Activity {
-    private static final int OPEN = 10, SAVE = 11, TREE = 12;
+    private static final int OPEN = 10, SAVE = 11, TREE = 12, CARD = 13;
+    private PartyCard card;
+    private boolean liveBusy;
+    private static final Executor LIVE_WORKER = Executors.newSingleThreadExecutor();
+    private Uri candidate;
+    private boolean readingCard;
+    private static final Executor CARD_WORKER = Executors.newSingleThreadExecutor();
     private static final Executor FOLDER_WORKER = Executors.newSingleThreadExecutor();
     private CheatFolder folder;
     private boolean folderBusy;
@@ -35,6 +41,7 @@ public final class MainActivity extends Activity {
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
         folder = new CheatFolder(this);
+        card = new PartyCard(this);
         editor = new WebView(this);
         editor.setBackgroundColor(0xff09131d);
         setContentView(editor);
@@ -118,7 +125,85 @@ public final class MainActivity extends Activity {
     }
 
     // Bridge calls originate on the WebView worker. All UI state belongs to the main thread.
+    private void cardResult(String value) {
+        readingCard = false;
+        // Only a fixed status or unwrapped standard Base64. Never a filename, URI or exception.
+        if (editor != null) editor.evaluateJavascript("window.mistfallCard('" + value + "')", null);
+    }
+
+    private void readCard(final Uri uri) {
+        readingCard = true;
+        CARD_WORKER.execute(new Runnable() {
+            @Override public void run() {
+                String value;
+                try {
+                    value = card.read(uri);
+                } catch (IOException | RuntimeException ex) {
+                    value = "failed";
+                }
+                final String result = value;
+                runOnUiThread(new Runnable() {
+                    @Override public void run() { cardResult(result); }
+                });
+            }
+        });
+    }
+
     public final class Documents {
+        @JavascriptInterface public void pollParty() {
+            runOnUiThread(new Runnable() {
+                @Override public void run() {
+                    if (editor == null || liveBusy) return;
+                    liveBusy = true;
+                    LIVE_WORKER.execute(new Runnable() {
+                        @Override public void run() {
+                            final String result = LiveParty.poll();
+                            runOnUiThread(new Runnable() {
+                                @Override public void run() {
+                                    liveBusy = false;
+                                    if (editor != null) editor.evaluateJavascript(
+                                            "window.mistfallLive(" + org.json.JSONObject.quote(result) + ")", null);
+                                }
+                            });
+                        }
+                    });
+                }
+            });
+        }
+
+        @JavascriptInterface public boolean hasCard() { return card.current() != null; }
+
+        @JavascriptInterface public void partyCard(final String action) {
+            runOnUiThread(new Runnable() {
+                @Override public void run() {
+                    if (editor == null || readingCard) return;
+                    if ("choose".equals(action)) {
+                        readingCard = true;
+                        candidate = null;
+                        try {
+                            startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
+                                    .addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
+                                    .addFlags(PartyCard.READ | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION), CARD);
+                        } catch (RuntimeException ex) {
+                            cardResult("failed");
+                        }
+                    } else if ("remember".equals(action) && candidate != null) {
+                        boolean saved = card.remember(candidate);
+                        candidate = null;
+                        cardResult(saved ? "remembered" : "temporary");
+                    } else if ("refresh".equals(action)) {
+                        readCard(card.current());
+                    } else if ("clear".equals(action)) {
+                        candidate = null;
+                        card.clear();
+                        cardResult("cleared");
+                    } else {
+                        cardResult("failed");
+                    }
+                }
+            });
+        }
+
         @JavascriptInterface public String linkedFolder() { return folder.label(); }
 
         @JavascriptInterface public void linkBeta() {
@@ -195,7 +280,8 @@ public final class MainActivity extends Activity {
         }
 
         @JavascriptInterface public void save(final String name, final String text) {
-            if (name == null || !name.matches("Mistfall-[A-Za-z0-9.-]{1,96}\\.(cht|txt|json)")
+            boolean options = name != null && name.matches("[A-Za-z0-9][A-Za-z0-9 _.,()\\[\\]!-]{0,119}\\.opt");
+            if (name == null || (!options && !name.matches("Mistfall-[A-Za-z0-9.-]{1,96}\\.(cht|txt|json)"))
                     || text == null || text.length() > 10000000) return;
             runOnUiThread(new Runnable() {
                 @Override public void run() {
@@ -244,7 +330,14 @@ public final class MainActivity extends Activity {
         super.onActivityResult(request, result, data);
         final Uri url = result == RESULT_OK && data != null ? data.getData() : null;
         boolean valid = url != null && "content".equals(url.getScheme());
-        if (request == TREE) {
+        if (request == CARD) {
+            if (!valid) {
+                cardResult(result == RESULT_OK ? "failed" : "cancelled");
+                return;
+            }
+            candidate = url;
+            readCard(url);
+        } else if (request == TREE) {
             if (!valid) {
                 syncResult(result == RESULT_OK ? "denied" : "cancelled");
                 return;

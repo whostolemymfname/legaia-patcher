@@ -1,11 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="com.mistfall.legaia" android:versionCode="3" android:versionName="0.3.0">
+    package="com.mistfall.legaia.preview" android:versionCode="4" android:versionName="0.4.0-preview.1">
     <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="34" />
+    <!-- DatagramSocket to RetroArch on 127.0.0.1 only. The WebView stays offline. -->
+    <uses-permission android:name="android.permission.INTERNET" />
     <queries>
         <package android:name="com.github.stenzek.duckstation" />
     </queries>
-    <application android:label="Mistfall" android:icon="@drawable/mistfall"
+    <application android:label="Mistfall Preview" android:icon="@drawable/mistfall"
         android:allowBackup="false" android:usesCleartextTraffic="false"
         android:hardwareAccelerated="true" android:resizeableActivity="true"
         android:theme="@android:style/Theme.Material.NoActionBar">
