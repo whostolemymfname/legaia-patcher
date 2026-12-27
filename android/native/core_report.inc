@@ -73,6 +73,10 @@ RETRO_API void mistfall_video_info(MistfallVideo *out)
    out->downsample = out->gpu && GPU_HW_IS_DOWNSAMPLING();
    out->smooth = out->gpu && g_gpu_hw.texture_filter == GPU_TEXTURE_FILTER_BILINEAR_BIN_ALPHA;
    if (out->gpu && g_gpu_hw.texture_filter == GPU_TEXTURE_FILTER_XBR_BIN_ALPHA) out->smooth = 2;
+   if (out->gpu && g_gpu_hw.texture_filter == GPU_TEXTURE_FILTER_JINC2_BIN_ALPHA) out->smooth = 3;
+   out->chroma = out->gpu && g_settings.gpu_24bit_chroma_smoothing;
+   out->precise = out->pgxp && g_settings.gpu_pgxp_preserve_proj_fp;
+   out->hd = out->gpu && g_settings.enable_vram_write_replacements;
    if (!display->texture)
       return;
    /* Measure the visible source before output scaling, borders and the Android blit.

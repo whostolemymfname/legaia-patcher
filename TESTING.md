@@ -1,4 +1,12 @@
-# Mistfall Play 0.5.0-alpha.6
+# Mistfall Play 0.5.0-alpha.7
+
+## Alpha 7 quick check
+
+1. Export your card and install the signed update over Mistfall Play. Select **5× Clarity**, **Sharp**, **Crisp** and **PGXP Auto**. Compare a roofline in Rim Elm using **Settings → Original 1×** and **Enhanced**. Move slightly with each switch. The first line should return to 5×. Quit during Original preview and verify that Play still shows Clarity.
+2. Try **Edge AA** on a diagonal and check that the readout shows it. Compare JINC2, Sharp, PGXP Precise and Off in town and battle. Check text, shadows, audio, frame pacing and the reported speed. Try Smooth movie colors during a 24-bit movie. It stays at native resolution.
+3. [Scan one transition in Rim Elm](PLAY.md#scan-rim-elm) without a pack. Check the count increases, stop and export. Confirm the CSV header and that a second export after quitting matches. Repeat on a single screen. Scanning starts off in the next session.
+4. If you have compatible artwork, import it in **Visuals → HD textures**. Verify a cancelled or invalid replacement leaves it installed. Check the match counter with the pack enabled, then disabled, entering the same area each time. The running total should stop increasing when disabled. Reload the area when comparing.
+5. If reporting a problem, include the app version, where you stood, your graphics choices and the first two lines of Settings. For a texture test include only the CSV and optional screenshot.
 
 ## Check the update on the Thor
 
@@ -35,8 +43,10 @@ Use your own US SCUS-94254 CHD and keep the original card. Start with a fresh ga
 - JavaScript tests covered 20,480 combinations, 7,680 incompatible sets, 60 Arts, card parsing, launch choices, controls and persistence. Chromium with a simulated Android bridge checked the live resolution panel from 320 to 1280 CSS pixels wide.
 - Java probes covered the 500 G opening seed, unchanged game RAM, subsequent balances, party and enemy data, card storage, player input and playback timing.
 - Linux Mesa and the bundled OpenBIOS booted an original synthetic CHD. The test program started at frame 183 with Fast Boot versus 556 with the intro. The 318 × 220 triangle test measured 176 distinct edge positions at 1×, 528 at 3× and 803 at 5×. The probe also covered 4×, 6×, xBR, output sampling and software fallback.
-- The offline JNI probe used the real rcheevos client, a synthetic CHD and canned HTTP responses for login, token errors, session setup, a Softcore unlock, unknown games, logout and stale replies. A separate mocked worker check verified signed-out and patched games skipped identification. No user credentials or live unlocks were used.
-- Still to verify on hardware are Thor rendering and speed with the retail game, the opening balance against your menu, Android Keystore, online service acceptance and real unlocks.
+- A synthetic 8 × 8 upload rendered a 40 × 40 replacement with 40 stripe transitions at 5× on Mesa GLES. The same pattern survived Edge AA. The test also covered live pack changes, disabled scans, session reset, CSV counts and matches. The geometry probe switched JINC2, PGXP, movie smoothing and Original preview and measured the same edge count after restoring 5×.
+- JVM tests checked PNG and ZIP validation, failed imports, pack replacement, recovery and scan persistence. The JVM tests substitute the final Android bitmap encoder. Chromium with a simulated bridge exercised the scan and export menus at eight widths from 320 to 1280 CSS pixels.
+- The offline JNI probe used the real rcheevos client, a synthetic CHD and canned HTTP responses for login, token errors, session setup, a Softcore unlock, unknown games, immediate exit after the last award, logout and stale replies. A separate mocked worker check verified signed-out and patched games skipped identification. No user credentials or live unlocks were used.
+- Still to verify on hardware are Thor rendering and speed with the retail game, Android PNG decoding, actual Legaia replacement matches, the opening balance against your menu, Android Keystore, online service acceptance and real unlocks.
 
 ## Repeat the desktop boot probe
 
@@ -47,6 +57,8 @@ source_dir=$(python3 android/native/prepare_core.py android/build/desktop)
 cmake -S "$source_dir" -B android/build/linux -DCMAKE_BUILD_TYPE=RelWithDebInfo -DGIT_HASH=da9ec3df -DGIT_VERSION=da9ec3df
 cmake --build android/build/linux --target swanstation_libretro --parallel 4
 bash android/tests/boot/run.sh "$source_dir" "$PWD/android/build/linux"
+# Also requires ImageMagick for the generated stripe pattern
+bash android/tests/boot/textures.sh "$source_dir" "$PWD/android/build/linux"
 ```
 
 The core may log that there is no disk control interface. This host supports one disc. The probe verifies the disc identifier, code execution, nonblank frames, audio, scaled GPU targets, GL errors and patch writes.

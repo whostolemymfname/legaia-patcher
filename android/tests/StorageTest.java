@@ -137,12 +137,33 @@ public final class StorageTest {
         validate(file, chd.array(), PlayerFiles.GAME, false);
     }
 
+    private static void scans(File folder) throws IOException {
+        File root=new File(folder,"player");
+        PlayerFiles files=new PlayerFiles(null,root);
+        check(!files.hasScan());
+        rejects(new Operation() { public void run() throws IOException { files.readScan(); } });
+        String first="filename,width,height,uploads,hits\nvram-write-c907ecc1d9338446926d9be322c2ce9a.png,8,8,1,0\n";
+        files.saveScan(first);
+        PlayerFiles reopened=new PlayerFiles(null,root);
+        check(reopened.hasScan() && first.equals(reopened.readScan()));
+        rejects(new Operation() { public void run() throws IOException { reopened.saveScan(""); } });
+        check(first.equals(reopened.readScan()));
+        reopened.saveScan(first.replace(",1,0",",2,1"));
+        check(files.readScan().endsWith(",2,1\n"));
+        check(!files.hasCard() && !files.hasBios() && !files.ready());
+        Files.delete(new File(root,"textures.csv").toPath());
+        Files.delete(new File(root,"system").toPath());
+        Files.delete(new File(root,"saves").toPath());
+        Files.delete(root.toPath());
+    }
+
     public static void main(String[] args) throws IOException {
         File folder = Files.createTempDirectory("mistfall-storage-").toFile();
         try {
+            scans(folder);
             persistence(folder);
             headers(new File(folder, "candidate"));
-            System.out.println("PASS card persistence, backups, external changes and card/BIOS/CD CHD checks");
+            System.out.println("PASS scan and card persistence, backups, external changes and card/BIOS/CD CHD checks");
         } finally {
             for (File f : folder.listFiles()) Files.deleteIfExists(f.toPath());
             Files.delete(folder.toPath());

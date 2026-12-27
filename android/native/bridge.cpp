@@ -3,6 +3,8 @@
 #include <cstring>
 #include <cstdio>
 
+#include <vector>
+#include "mistfall_textures.h"
 #include "player.h"
 #include "video.h"
 
@@ -10,6 +12,7 @@ namespace {
 constexpr int kCard = 131072;
 constexpr int kSamples = 32768;
 int16_t scratch[kSamples];
+bool scanning = false;
 struct Utf {
     JNIEnv* env;
     jstring text;
@@ -29,10 +32,14 @@ bool surface(JNIEnv* env, jobject target, bool init) {
 
 extern "C" JNIEXPORT jint JNICALL JNI(launch)(JNIEnv* env, jclass, jobject target,
         jstring path, jstring system, jstring save, jint scale, jstring codes, jbyteArray card, jint aspect,
-        jint texture, jboolean crisp, jboolean fastBoot, jboolean nativeGpu) {
+        jint texture, jboolean crisp, jboolean fastBoot, jboolean nativeGpu,
+        jint pgxp, jboolean movies, jboolean edge, jboolean hd) {
+    mistfall_textures_reset();
+    scanning = false;
     if (!surface(env,target,true) || !player::setAspect(aspect)) return 1;
     video::setCrisp(crisp);
-    if (!player::setFastBoot(fastBoot) || !player::setTexture(texture)) return 2;
+    video::setEdgeAA(edge && (scale > 1 || nativeGpu));
+    if (!player::setEffects(pgxp,movies,hd,false) || !player::setFastBoot(fastBoot) || !player::setTexture(texture)) return 2;
     Utf game(env,path), bios(env,system), dir(env,save), mods(env,codes);
     if (!game.value || !bios.value || !dir.value || !mods.value ||
             !player::boot(game.value,bios.value,dir.value,scale,nativeGpu)) return 2;
@@ -62,25 +69,39 @@ extern "C" JNIEXPORT jobject JNICALL JNI(memory)(JNIEnv* env,jclass,jboolean car
 extern "C" JNIEXPORT jdouble JNICALL JNI(rate)(JNIEnv*,jclass) { return player::fps(); }
 extern "C" JNIEXPORT jstring JNICALL JNI(videoInfo)(JNIEnv* env,jclass) {
     const auto v = player::videoInfo();
-    char info[384];
+    char info[640];
     std::snprintf(info,sizeof(info),"{\"gpu\":%u,\"scale\":%u,\"rgb24\":%u,\"pgxp\":%u,"
         "\"downsample\":%u,\"baseWidth\":%u,\"baseHeight\":%u,\"width\":%u,\"height\":%u,\"smooth\":%u,"
-        "\"wide\":%u,\"outWidth\":%u,\"outHeight\":%u}",
+        "\"wide\":%u,\"outWidth\":%u,\"outHeight\":%u,\"chroma\":%u,\"precise\":%u,\"edge\":%u,"
+        "\"hd\":%u,\"scan\":%u,\"found\":%u,\"hits\":%u}",
         v.gpu,v.scale,v.rgb24,v.pgxp,v.downsample,v.baseWidth,v.baseHeight,v.width,v.height,
-        v.smooth,v.wide,video::outputWidth(),video::outputHeight());
+        v.smooth,v.wide,video::outputWidth(),video::outputHeight(),v.chroma,v.precise,
+        unsigned(video::edgeAA()),v.hd,unsigned(scanning),mistfall_textures_count(),mistfall_textures_hits());
     return env->NewStringUTF(info);
 }
 extern "C" JNIEXPORT jboolean JNICALL JNI(setAspect)(JNIEnv*,jclass,jint mode) {
     return player::setAspect(mode);
 }
-extern "C" JNIEXPORT jboolean JNICALL JNI(setScale)(JNIEnv*,jclass,jint scale) {
-    return player::setScale(scale);
+extern "C" JNIEXPORT jboolean JNICALL JNI(applyVisuals)(JNIEnv*,jclass,jint scale,jint texture,jboolean crisp,
+        jint pgxp,jboolean movies,jboolean edge,jboolean hd,jboolean preview) {
+    if (scale < 1 || scale > 6 || texture < 0 || texture > 3 || pgxp < 0 || pgxp > 3) return false;
+    if (!player::setScale(preview ? 1 : scale) || !player::setTexture(preview ? 0 : texture) ||
+        !player::setEffects(pgxp,movies,hd,preview)) return false;
+    video::setCrisp(preview || crisp);
+    video::setEdgeAA(!preview && edge);
+    return true;
 }
-extern "C" JNIEXPORT jboolean JNICALL JNI(setTexture)(JNIEnv*,jclass,jint mode) {
-    return player::setTexture(mode);
+extern "C" JNIEXPORT void JNICALL JNI(scan)(JNIEnv*,jclass,jboolean enabled) {
+    scanning = enabled;
+    mistfall_textures_scan(scanning);
 }
-extern "C" JNIEXPORT void JNICALL JNI(setCrisp)(JNIEnv*,jclass,jboolean enabled) {
-    video::setCrisp(enabled);
+extern "C" JNIEXPORT jstring JNICALL JNI(scanCsv)(JNIEnv* env,jclass) {
+    if (!mistfall_textures_count()) return nullptr;
+    const size_t n = mistfall_textures_csv(nullptr,0);
+    if (!n || n > 2048*96+128) return nullptr;
+    std::vector<char> data(n+1);
+    if (mistfall_textures_csv(data.data(),data.size()) != n) return nullptr;
+    return env->NewStringUTF(data.data());
 }
 extern "C" JNIEXPORT void JNICALL JNI(close)(JNIEnv*,jclass) {
     player::stop();

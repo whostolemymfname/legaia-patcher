@@ -116,7 +116,7 @@ final class Retro {
         tick(false);
         request("r=awardachievement" + AUTH + "&a=42&h=0" + hash + "&v=").reply(200, AWARD);
         expect("active 1/1 Fixture unlock");
-        tick(false);
+        // Quit before the next frame while rcheevos still has a pending mastery event.
         endGame();
         setFlag(false);
         tick(false);

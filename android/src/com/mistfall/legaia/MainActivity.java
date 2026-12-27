@@ -112,14 +112,28 @@ public final class MainActivity extends Activity {
             }});
         }
         @JavascriptInterface public void videoOptions(final int texture, final boolean crisp,
-                                                      final boolean fastBoot, final boolean nativeGpu) {
+                                                      final boolean fastBoot, final boolean nativeGpu,
+                                                      final int scale, final int pgxp, final boolean movies,
+                                                      final boolean edge, final boolean hd, final boolean preview) {
+            if (texture<0 || texture>3 || scale<1 || scale>6 || pgxp<0 || pgxp>3) return;
             runOnUiThread(new Runnable() { @Override public void run() {
-                if (editor!=null) screen.videoOptions(texture,crisp,fastBoot,nativeGpu);
+                if (editor!=null) screen.videoOptions(new VisualOptions(texture,crisp,fastBoot,
+                        nativeGpu,scale,pgxp,movies,edge,hd,preview));
             }});
         }
         @JavascriptInterface public String playerInfo() {
             return "{\"ready\":"+files.ready()+",\"name\":"+JSONObject.quote(files.gameName())+
-                    ",\"bios\":"+files.hasBios()+",\"card\":"+files.hasCard()+"}";
+                    ",\"bios\":"+files.hasBios()+",\"card\":"+files.hasCard()+
+                    ",\"textures\":"+files.textureCount()+"}";
+        }
+        @JavascriptInterface public boolean scanReady() { return files.hasScan(); }
+        @JavascriptInterface public void exportScan() {
+            try { save("Mistfall-textures.csv",files.readScan()); }
+            catch (IOException ex) {
+                runOnUiThread(new Runnable() {
+                    @Override public void run() { saved("failed"); }
+                });
+            }
         }
         @JavascriptInterface public void launchGame(final int scale,final String codes,
                                                    final boolean two,final boolean touch) {
@@ -144,7 +158,7 @@ public final class MainActivity extends Activity {
         @JavascriptInterface public void fileForGame(final int kind) {
             runOnUiThread(new Runnable() {
                 @Override public void run() {
-                    if (kind<1 || kind>4 || editor==null || importing || screen.running()) return;
+                    if (kind<1 || kind>PlayerFiles.PACK || editor==null || importing || screen.running()) return;
                     importing=true;
                     Intent request = new Intent(kind==PlayerFiles.EXPORT ?
                             Intent.ACTION_CREATE_DOCUMENT : Intent.ACTION_OPEN_DOCUMENT);
@@ -178,13 +192,14 @@ public final class MainActivity extends Activity {
 
         @JavascriptInterface public void save(final String name, final String text) {
             boolean options = name != null && name.matches("[A-Za-z0-9][A-Za-z0-9 _.,()\\[\\]!-]{0,119}\\.opt");
-            if (name == null || (!options && !name.matches("Mistfall-[A-Za-z0-9.-]{1,96}\\.(cht|txt|json)"))
+            if (name == null || (!options && !"Mistfall-textures.csv".equals(name) && !name.matches("Mistfall-[A-Za-z0-9.-]{1,96}\\.(cht|txt|json)"))
                     || text == null || text.length() > 10000000) return;
             runOnUiThread(new Runnable() {
                 @Override public void run() {
                     if (editor == null || pending != null) return;
                     pending = text;
                     String mime = name.endsWith(".json") ? "application/json"
+                            : name.endsWith(".csv") ? "text/csv"
                             : name.endsWith(".txt") ? "text/plain" : "application/octet-stream";
                     try {
                         startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT)
@@ -227,13 +242,14 @@ public final class MainActivity extends Activity {
         super.onActivityResult(request, result, data);
         final Uri url = result == RESULT_OK && data != null ? data.getData() : null;
         boolean valid = url != null && "content".equals(url.getScheme());
-        if (request>PLAYER && request<=PLAYER+4) {
+        if (request>PLAYER && request<=PLAYER+PlayerFiles.PACK) {
             if (!valid) { transferDone(""); return; }
             importing=true;
             final int kind=request-PLAYER;
             CARD_WORKER.execute(new Runnable() {
                 @Override public void run() {
                     String status;
+                    boolean installed=false;
                     try {
                         status=files.transfer(kind,url,new PlayerFiles.Progress() {
                             @Override public void update(final int percent) {
@@ -244,10 +260,12 @@ public final class MainActivity extends Activity {
                                 });
                             }
                         });
+                        installed=kind==PlayerFiles.PACK;
                     } catch (IOException ex) { status=ex.getMessage(); }
                     catch (RuntimeException ex) { status="Cannot open this document. Choose a local file."; }
                     final String done=status==null?"Transfer interrupted. Please try again.":status;
-                    runOnUiThread(new Runnable() { @Override public void run() { transferDone(done); } });
+                    final boolean newPack=installed;
+                    runOnUiThread(new Runnable() { @Override public void run() { transferDone(done,newPack); } });
                 }
             });
             return;
@@ -285,9 +303,10 @@ public final class MainActivity extends Activity {
         }
     }
 
-    void transferDone(String message) {
+    void transferDone(String message) { transferDone(message,false); }
+    private void transferDone(String message,boolean newPack) {
         importing=false;
-        if (editor!=null) editor.evaluateJavascript("window.mistfallHome("+JSONObject.quote(message)+")",null);
+        if (editor!=null) editor.evaluateJavascript("window.mistfallHome("+JSONObject.quote(message)+","+newPack+")",null);
     }
     @Override public boolean dispatchKeyEvent(KeyEvent event) {
         return (screen!=null && screen.key(event)) || super.dispatchKeyEvent(event);

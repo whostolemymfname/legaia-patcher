@@ -20,12 +20,13 @@ def notices(source: Path, rc: Path) -> str:
         'SwanStation and DuckStation contributors\n'
         'GNU General Public License, version 3\n'
         f'https://github.com/libretro/swanstation/tree/{prepare_core.REV}\n'
-        'Mistfall changes, 2026-12-27: add a read-only CHD cursor, report the disc and active renderer, clear display borders to opaque black, fix VRAM readback when switching scales, and name the '
+        'Mistfall changes, 2026-12-27: add a read-only CHD cursor, report the disc and active renderer, count texture matches and support opt-in VRAM upload metadata scans, clear display borders to opaque black, fix VRAM readback when switching scales, and name the '
         'shared library libswancore.so. See android/native/prepare_core.py in Mistfall.',
         (source / 'LICENSE').read_text(encoding='utf-8').strip(),
         'OpenBIOS (PCSX-Redux)\n' +
         (source / 'dep/openbios/LICENSE.txt').read_text(encoding='utf-8').strip(),
         f'Official rcheevos client · https://github.com/RetroAchievements/rcheevos/tree/{achievements.REV}\n' +
+        'Mistfall change to src/rc_client.c: skip a pending mastery notification after game unload.\n' +
         (rc / 'LICENSE').read_text(encoding='utf-8').strip(),
         'libretro API header\n' + notice + end,
     )) + '\n'

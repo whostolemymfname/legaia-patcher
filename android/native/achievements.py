@@ -23,6 +23,17 @@ def prepare(cache: Path) -> Path:
         shutil.rmtree(root)
     with tarfile.open(archive) as src:
         src.extractall(cache, filter='data')
+    # A final award can queue mastery between frames. On unload rcheevos
+    # detaches client->game before flushing pending UI events for the old game.
+    client = root/'src/rc_client.c'
+    code = client.read_bytes()
+    marker = (b'static void rc_client_raise_mastery_event(rc_client_t* client, rc_client_subset_info_t* subset)\n'
+              b'{\n  rc_client_event_t client_event;\n')
+    if code.count(marker) != 1:
+        raise ValueError('Unexpected rcheevos mastery event implementation')
+    client.write_bytes(code.replace(marker, marker +
+        b'\n  /* Mistfall: the game may have been unloaded before the next frame. */\n'
+        b'  if (!client->game)\n    return;\n'))
     return root
 
 

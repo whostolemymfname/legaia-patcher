@@ -1,5 +1,14 @@
 # Mistfall releases
 
+## 0.5.0-alpha.7 · Graphics and HD texture tools
+
+- Compare **Original 1×** and **Enhanced** in the same game session. The preview leaves the saved graphics preset, aspect ratio, card and patch choices alone.
+- Added Edge AA, JINC2 filtering, PGXP Auto / Off / On / Precise and 24-bit movie color smoothing. Edge AA runs on the final picture so texture replacement stays available. Frame timing recovers after long stalls.
+- Import a SwanStation VRAM replacement ZIP or PNG under **Visuals → HD textures**. Switch the pack during play, revisit an area and check matched uploads. The first build includes the tools only. There is no bundled HD artwork.
+- The optional scan creates a local CSV of replacement filenames, dimensions and counts. [Rim Elm instructions](PLAY.md#hd-textures).
+- Fixed a rare crash when exiting immediately after a final achievement unlock. Achievement eligibility is unchanged. No additional Android permissions.
+- [Update over the current Play app](PLAY.md) and [test on the Thor](TESTING.md).
+
 ## 0.5.0-alpha.6 · Fast Boot, graphics and achievements
 
 - Skip the OpenBIOS intro by default. Choose **Show BIOS** in Settings to restore it.

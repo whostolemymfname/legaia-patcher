@@ -800,3 +800,17 @@ body.focus[data-companion=true] .companionBar button:not([aria-pressed=true]){co
 #achievements h3,#achievements p{margin:0 0 7px}
 #achievements strong{color:var(--mint)}
 #achievements a{font-size:13px}
+/* Keep the comparison within reach on the lower display. */
+.sessionPanel .compare{margin:10px 0 12px}
+.compare>.outline{font-size:13px;min-height:44px}
+.packSheet section{padding:13px 15px;margin:0 0 12px;border-radius:12px;border:1px solid var(--line);background:var(--inset)}
+.packSheet strong{font:600 17px Georgia,serif;color:var(--gold)}
+.packSheet .choice{min-width:132px}
+.packSheet .liveReadout{margin:5px 0;font-size:14px}
+.packSheet #modalmsg{margin-bottom:0}
+.packSheet .pill{font-size:11px}
+.packSheet .switchRow button{min-height:44px}
+@media(max-width:535px){
+ .compare>.outline{order:1}
+ .liveRow .choice button{min-width:0}
+}

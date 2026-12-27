@@ -17,6 +17,8 @@ void reset();
 void pixel(retro_pixel_format format);
 bool setAspect(unsigned mode); // 0 = 4:3, 1 = 16:9, 2 = stretch to surface.
 void setCrisp(bool enabled); // Nearest sampling even on reduction. Defaults to true.
+void setEdgeAA(bool enabled); // Optional diagonal smoothing, in place of the normal blit.
+bool edgeAA(); // True only when the last displayed frame used edge smoothing.
 // Presented rectangle, in physical output pixels, excluding our black bars.
 unsigned outputWidth();
 unsigned outputHeight();

@@ -17,6 +17,12 @@ gpu(0x1814, 0, 0x08000001, 0x05000000, 0x06c60260, 0x07042018, 0x03000000)
 gpu(0x1810, 0xe1000400, 0xe3000000, 0xe403bd3f, 0xe5000000)
 picture = (0x02201008, 0, 0x00f00140,
            0x20ffe888, 0x00200020, 0x00d00020, 0x00200120)
+if '--textures' in sys.argv[2:]:
+    # Each redraw uploads an 8x8 red direct-color texture and uses it on a
+    # quad centered near (160,120). The desktop test replaces just this upload.
+    picture += (0xa0000000, 0x00000200, 0x00080008, *([0x001f001f]*32),
+                0xe1000508, 0x2d808080, 0x007800a0, 0, 0x007800a8, 0x01080008,
+                0x008000a0, 0x00000800, 0x008000a8, 0x00000808)
 gpu(0x1810, *picture)
 
 code += [

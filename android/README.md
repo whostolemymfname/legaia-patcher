@@ -20,6 +20,16 @@ The local package goes to `android/build/local.apk`. Use a separate test device 
 
 [PlayerScreen](src/com/mistfall/legaia/PlayerScreen.java) reapplies immersive mode on window focus and restores the regular layout on exit. [The native renderer](native/video.cpp) fits the frame to the current EGL surface, tracks the visible output dimensions after each successful swap and uses nearest sampling for Crisp or enlargement and linear sampling for Auto reduction. Mode 0 fits 4:3. Mode 1 fits 16:9 and enables SwanStation’s widescreen projection. Mode 2 stretches a 4:3 source to fill the surface. None of the modes changes the internal GPU scale.
 
+### Rendering and texture packs
+
+`VisualOptions` carries an immutable snapshot across the UI and emulation threads. The temporary 1× comparison applies resolution, filtering and other changes together before the next core frame. The status readout reports the renderer’s values. Optional Edge AA performs one GLES 3 pass in place of a blit. The pinned core skips VRAM replacements with multisampling, so the host keeps its MSAA setting at one sample. A long stall resets the frame deadline without changing emulated time or skipping game logic.
+
+[TexturePacks](src/com/mistfall/legaia/TexturePacks.java) stages, validates and re-encodes PNGs in private storage before swapping the `system/swanstation/textures/SCUS-94254` directory. The picker accepts a single matching PNG or a standard ZIP up to 256 MiB. Limits include 4,096 entries, 2,048 matching images, 512 MiB expanded data, 16 MiB per source PNG, sides up to 4,096 pixels and 128 Mi pixels in total. Nested folders are flattened. The importer rejects duplicate IDs and unsafe paths.
+
+[The scanner](native/mistfall_textures.inc) observes only the existing OpenGL replacement path and uses the core's own VRAM write hashing convention. The emulator worker owns the fixed-size 2,048-row table. It counts successful matches with or without scanning. The metadata list stays off until requested. CSV snapshots use atomic replacement in private storage and Android’s document picker for export. See the [device workflow](../PLAY.md#hd-textures) and [desktop tests](../TESTING.md).
+
+The pinned rcheevos build skips an outstanding mastery notification if the game has already unloaded. The offline test ends a session immediately after its final unlock response.
+
 Do not add game images, user cards, commercial firmware, passwords or signing keys to the repository. Keep corresponding source, notices and build instructions available to recipients of these binaries. The stable editor's legacy helpers have no registered DuckStation folder or network bridge in this package.
 
 ## Alpha build record

@@ -1,9 +1,9 @@
 #!/bin/bash
 # Linux, Mesa, pycdlib, chdman. Supply a prepared source tree and desktop core build.
 set -eu
-cd "$(dirname "$0")"
 source_root=$(realpath "$1")
 core=$(realpath "$2")
+cd "$(dirname "$0")"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 python3 disc.py "$work"

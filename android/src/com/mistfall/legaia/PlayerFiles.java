@@ -12,20 +12,26 @@ import java.util.Arrays;
 
 /** Import into private storage once. SwanStation needs seekable local files. */
 final class PlayerFiles {
-    static final int GAME=1, BIOS=2, CARD=3, EXPORT=4;
+    static final int GAME=1, BIOS=2, CARD=3, EXPORT=4, PACK=5;
     interface Progress { void update(int percent); }
     private final Context app;
-    private final File root, game, bios, saves, card;
+    private final File root, game, bios, saves, card, report;
+    private final TexturePacks packs;
 
     PlayerFiles(Context context) {
-        app=context.getApplicationContext();
-        root=new File(app.getFilesDir(),"player");
+        this(context.getApplicationContext(),new File(context.getFilesDir(),"player"));
+    }
+    PlayerFiles(Context context, File directory) {
+        app=context;
+        root=directory;
         game=new File(root,"Legaia.chd");
         bios=new File(new File(root,"system"),"scph5501.bin");
         saves=new File(root,"saves");
         card=new File(saves,"Legaia.srm");
         bios.getParentFile().mkdirs();
         saves.mkdirs();
+        packs=new TexturePacks(new File(systemDir()));
+        report=new File(root,"textures.csv");
     }
     String gamePath() { return game.getPath(); }
     String systemDir() { return bios.getParent(); }
@@ -35,6 +41,21 @@ final class PlayerFiles {
     boolean hasCard() { return card.isFile(); }
     boolean hasBios() { return bios.isFile(); }
     String gameName() { return app.getSharedPreferences("player",0).getString("title","Legaia.chd"); }
+
+    int textureCount() { return packs.count(); }
+    boolean hasScan() { return report.isFile() && report.length()>0 && report.length()<200000; }
+    String readScan() throws IOException {
+        if (!hasScan()) throw new IOException("Stop a scan with at least one texture first.");
+        return new String(Files.readAllBytes(report.toPath()),java.nio.charset.StandardCharsets.US_ASCII);
+    }
+    void saveScan(String csv) throws IOException {
+        if (csv==null || csv.isEmpty() || csv.length()>=200000) throw new IOException("Invalid scan size.");
+        File temp=File.createTempFile("scan-",".part",root);
+        try {
+            Files.write(temp.toPath(),csv.getBytes(java.nio.charset.StandardCharsets.US_ASCII));
+            Files.move(temp.toPath(),report.toPath(),StandardCopyOption.ATOMIC_MOVE,StandardCopyOption.REPLACE_EXISTING);
+        } finally { temp.delete(); }
+    }
 
     static void check(File temp,int type) throws IOException {
         try (DataInputStream in=new DataInputStream(new FileInputStream(temp))) {
@@ -79,6 +100,7 @@ final class PlayerFiles {
             }
             return "Memory card exported.";
         }
+        if (kind!=GAME && kind!=BIOS && kind!=CARD && kind!=PACK) throw new IOException("Unknown import.");
         File dest=kind==GAME?game:kind==BIOS?bios:card;
         if (kind==CARD && hasCard()) throw new IOException("Mistfall already has a card. Your existing saves were kept.");
         long size=-1;
@@ -90,6 +112,12 @@ final class PlayerFiles {
                 if (!c.isNull(1)) size=c.getLong(1);
             }
         } catch (RuntimeException ignored) { /* Not all providers can report size. */ }
+        if (kind==PACK) {
+            try (InputStream in=app.getContentResolver().openInputStream(uri)) {
+                if (in==null) throw new IOException("Cannot open the texture pack.");
+                return packs.install(in,name);
+            }
+        }
         long max=kind==GAME?1200L*1024*1024:kind==BIOS?524288:131072;
         if (size>max) throw new IOException("This file is too large. Check your selection.");
         long available=root.getUsableSpace()-32L*1024*1024;

@@ -99,7 +99,7 @@ final class Retro {
     }
 
     private static void send(long request,String url,byte[] post,String clause) {
-        RetroHttp.request(url,post,"MistfallPlay/0.5.0-alpha.6 (Android; SwanStation) "+clause,
+        RetroHttp.request(url,post,"MistfallPlay/0.5.0-alpha.7 (Android; SwanStation) "+clause,
             new RetroHttp.Reply() {
                 @Override public void accept(int code,byte[] body) {
                     Swan.WORKER.execute(new Runnable() {

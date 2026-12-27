@@ -17,16 +17,18 @@ import java.util.concurrent.locks.LockSupport;
 final class Swan implements Runnable {
     private static native int launch(Surface target, String game, String system, String saves,
                                      int scale, String codes, byte[] card, int aspect, int texture,
-                                     boolean crisp, boolean fastBoot, boolean nativeGpu);
+                                     boolean crisp, boolean fastBoot, boolean nativeGpu,
+                                     int pgxp, boolean movies, boolean edge, boolean hd);
     private static native boolean display(Surface target);
     private static native int step(int buttons, short[] audio, boolean present);
     private static native ByteBuffer memory(boolean card);
     private static native double rate();
     private static native String videoInfo();
-    private static native boolean setScale(int n);
+    private static native boolean applyVisuals(int scale,int texture,boolean crisp,int pgxp,
+                                                boolean movies,boolean edge,boolean hd,boolean preview);
+    private static native void scan(boolean enabled);
+    private static native String scanCsv();
     private static native boolean setAspect(int mode);
-    private static native boolean setTexture(int mode);
-    private static native void setCrisp(boolean enabled);
     private static native void close();
     static final ScheduledExecutorService WORKER = Executors.newSingleThreadScheduledExecutor();
 
@@ -38,8 +40,9 @@ final class Swan implements Runnable {
 
     private final PlayerFiles files;
     private final PlayerPad pad;
-    private final int scale, initialAspect, texture;
-    private final boolean crisp, fastBoot, nativeGpu;
+    private final int scale, initialAspect;
+    private final VisualOptions initial;
+    private boolean recording;
     private final String codes;
     private final Listener listener;
     private final short[] pcm = new short[32768];
@@ -47,20 +50,17 @@ final class Swan implements Runnable {
     private AudioTrack speaker;
     private boolean started, ended, bound, playing, scheduled, saveWarning;
     private volatile boolean closing;
-    private long nextFrame, lastStats, lastCheck, speedStart;
+    private long lastStats, lastCheck, speedStart;
     private int frames, speed;
     private String previous = "", lastVideo = "";
     private final Playback clock = new Playback();
 
     Swan(PlayerFiles files, PlayerPad pad, int scale, String codes, Listener listener, int aspect,
-         int texture, boolean crisp, boolean fastBoot, boolean nativeGpu) {
+         VisualOptions options) {
         this.files = files;
         this.pad = pad;
         this.scale = scale;
-        this.texture=texture;
-        this.crisp=crisp;
-        this.fastBoot=fastBoot;
-        this.nativeGpu=nativeGpu;
+        initial=options;
         initialAspect = aspect;
         this.codes = codes;
         this.listener = listener;
@@ -110,7 +110,8 @@ final class Swan implements Runnable {
         boolean ok = false;
         try {
             int result = launch(surface,files.gamePath(),files.systemDir(),files.saveDir(),scale,codes,card,initialAspect,
-                                texture,crisp,fastBoot,nativeGpu);
+                                initial.texture,initial.crisp,initial.fastBoot,initial.nativeGpu,
+                                initial.pgxp,initial.movies,initial.edge,initial.hd);
             if (result == 1) throw new IOException("Could not open the GLES display.");
             if (result == 3) throw new IOException("This disc was not identified as SCUS-94254. Check your US Legaia CHD.");
             if (result != 0) throw new IOException("Boot failed. Try 1× compatibility mode and check the CHD and BIOS.");
@@ -184,10 +185,7 @@ final class Swan implements Runnable {
             }
             if (now-lastStats >= 250) { stats(false); lastStats = now; }
             if (now-lastCheck >= 250) { save(now,false); lastCheck = now; }
-            long interval = clock.interval(rate());
-            if (nextFrame < start-interval*3) nextFrame = start;
-            nextFrame += interval;
-            long wait = nextFrame-System.nanoTime();
+            long wait = clock.delay(start,System.nanoTime(),rate());
             if (wait > 0) LockSupport.parkNanos(wait);
             schedule();
         } catch (RuntimeException ex) { finish("Emulation stopped unexpectedly."); }
@@ -204,7 +202,7 @@ final class Swan implements Runnable {
         });
     }
 
-    void graphics(final String request) {
+    void graphics(final String request,final VisualOptions v) {
         WORKER.execute(new Runnable() {
             @Override public void run() {
                 if (!started || ended || closing) return;
@@ -212,15 +210,13 @@ final class Swan implements Runnable {
                 switch (request) {
                     case "aspect0": case "aspect1": case "aspect2":
                         ok=setAspect(request.charAt(6)-'0'); break;
-                    case "nearest": ok=setTexture(0); break;
-                    case "smooth": ok=setTexture(1); break;
-                    case "xbr": ok=setTexture(2); break;
-                    case "crisp": case "autoFilter":
-                        setCrisp("crisp".equals(request)); ok=true; break;
-                    case "scale1": case "scale2": case "scale3":
-                    case "scale4": case "scale5": case "scale6":
-                        ok=setScale(request.charAt(5)-'0'); break;
-                    default: return;
+                    case "scanOn": scan(true); recording=true; ok=true; break;
+                    case "scanOff":
+                        // Let single-screen players export without leaving their paused menu.
+                        stopScan(); stats(!playing); return;
+                    default:
+                        ok=applyVisuals(v.scale,v.texture,v.crisp,v.pgxp,v.movies,v.edge,v.hd,v.preview);
+                        clock.reset();
                 }
                 if (!ok) listener.problem("Choose a GPU preset before launching to change graphics live.");
                 lastStats=0;
@@ -228,11 +224,24 @@ final class Swan implements Runnable {
         });
     }
 
+    private void stopScan() {
+        scan(false);
+        recording=false;
+        try {
+            String csv=scanCsv();
+            if (csv!=null) files.saveScan(csv);
+            else listener.problem("No uploads yet. Start scanning before changing areas.");
+        } catch (IOException | RuntimeException ex) {
+            listener.problem("Could not save this scan. Check free space and try again.");
+        }
+    }
+
     private void resetTiming() {
         if (speaker != null) {
             try { speaker.pause(); speaker.flush(); } catch (RuntimeException ex) { audioLost(); }
         }
-        nextFrame = speedStart = frames = speed = 0;
+        clock.reset();
+        speedStart = frames = speed = 0;
     }
 
     private void suspend() {
@@ -264,6 +273,7 @@ final class Swan implements Runnable {
             save(SystemClock.elapsedRealtime(),true);
             if (saveWarning) error = "Could not save the latest card. Check free storage. The previous file was kept.";
             if (speaker != null) speaker.release();
+            if (recording) stopScan();
             Retro.stop();
             close();
             started = false;

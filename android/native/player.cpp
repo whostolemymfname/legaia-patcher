@@ -15,13 +15,14 @@ namespace player {
 namespace {
 constexpr int maxScale = 6;
 constexpr const char* scales[maxScale+1] = {nullptr, "1", "2", "3", "4", "5", "6"};
-constexpr const char* textures[] = {"Nearest", "BilinearBinAlpha", "xBRBinAlpha"};
+constexpr const char* textures[] = {"Nearest", "BilinearBinAlpha", "xBRBinAlpha", "JINC2BinAlpha"};
 struct Session {
     bool initialized = false, loaded = false, quitting = false, optionsChanged = false, present = true;
     std::string system, save, path;
     int scale = 3, bootScale = 3;
     unsigned verifyScaleIn = 0;
-    unsigned texture = 0;
+    unsigned texture = 0, pgxp = 0;
+    bool movies = false, hd = false, baseline = false;
     bool wide = false, fastBoot = true;
     uint16_t buttons = 0;
     double frequency = 60.0;
@@ -46,13 +47,19 @@ const char* option(const char* key) {
     key += 12;
     if (!strcmp(key,"GPU_Renderer")) return s.bootScale == 1 ? "Software" : "OpenGL";
     if (!strcmp(key,"GPU_ResolutionScale")) return scales[s.scale];
+    const bool enhanced = s.bootScale > 1 && !s.baseline;
     if (!strcmp(key,"GPU_PGXPEnable") || !strcmp(key,"GPU_PGXPTextureCorrection"))
-        return s.bootScale >= 3 ? "true" : "false";
+        return enhanced && (s.pgxp == 0 ? s.bootScale >= 3 : s.pgxp >= 2) ? "true" : "false";
+    if (!strcmp(key,"GPU_PGXPPreserveProjFP")) return enhanced && s.pgxp == 3 ? "true" : "false";
+    if (!strcmp(key,"GPU_ChromaSmoothing24Bit")) return enhanced && s.movies ? "true" : "false";
+    if (!strcmp(key,"TextureReplacements_EnableVRAMWriteReplacements")) return enhanced && s.hd ? "true" : "false";
+    // The core bypasses VRAM replacements with multisampling. Edge AA runs at presentation.
+    if (!strcmp(key,"GPU_MSAA")) return "1";
     if (!strcmp(key,"GPU_TextureFilter")) return textures[s.texture];
     if (!strcmp(key,"Display_AspectRatio")) return s.wide ? "16:9" : "4:3";
     if (!strcmp(key,"GPU_WidescreenHack")) return s.wide ? "true" : "false";
     if (!strcmp(key,"GPU_DownsampleMode")) return "Disabled";
-    if (!strcmp(key,"GPU_TrueColor")) return s.bootScale > 1 ? "true" : "false";
+    if (!strcmp(key,"GPU_TrueColor")) return enhanced ? "true" : "false";
     if (!strcmp(key,"CPU_ExecutionMode")) return "Recompiler";
     if (!strcmp(key,"MemoryCards_Card1Type")) return "Libretro";
     if (!strcmp(key,"MemoryCards_Card2Type")) return "None";
@@ -228,6 +235,17 @@ bool setTexture(unsigned mode) {
     if (mode >= sizeof(textures)/sizeof(textures[0]) || (s.loaded && !videoInfo().gpu)) return false;
     if (s.texture != mode) {
         s.texture = mode;
+        s.optionsChanged = s.loaded;
+    }
+    return true;
+}
+bool setEffects(unsigned pgxp, bool movies, bool hd, bool baseline) {
+    if (pgxp > 3) return false;
+    if (s.pgxp != pgxp || s.movies != movies || s.hd != hd || s.baseline != baseline) {
+        s.pgxp = pgxp;
+        s.movies = movies;
+        s.hd = hd;
+        s.baseline = baseline;
         s.optionsChanged = s.loaded;
     }
     return true;

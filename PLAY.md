@@ -2,7 +2,7 @@
 
 [Download Mistfall.apk](https://github.com/whostolemymfname/legaia-patcher/raw/refs/heads/thor-native/dist/Mistfall.apk) · [Changes](CHANGELOG.md) · [Device checks](TESTING.md)
 
-This is **0.5.0-alpha.6** for ARM64 Android. It installs beside Mistfall and Mistfall Preview. Keep your working setup and a separate copy of your save while testing. Mistfall Play includes SwanStation, the PS1 emulator, and OpenBIOS. Supply your own US Legend of Legaia disc image. No separate emulator, network commands, folder link or cheat import is needed.
+This is **0.5.0-alpha.7** for ARM64 Android. It installs beside Mistfall and Mistfall Preview. Keep your working setup and a separate copy of your save while testing. Mistfall Play includes SwanStation, the PS1 emulator, and OpenBIOS. Supply your own US Legend of Legaia disc image. No separate emulator, network commands, folder link or cheat import is needed.
 
 **Updating from an earlier Play alpha** — Export your card, then install this APK over Mistfall Play. Keep the existing installation and its storage. You should be able to go straight to Play.
 
@@ -60,7 +60,14 @@ Android Internet permission is used for optional sign-in and achievement traffic
 | Ultra | 6× GPU with PGXP | Highest GPU load. Check speed and audio. |
 | Compatibility | 1× software | First fallback for a graphics glitch or black screen. |
 
-Choose a preset before launch. With a GPU preset running, tap **Settings → 3D resolution** on the companion for 1× through 6×. Try **Sharp** textures and **Crisp** screen filtering first. **Smooth** blends neighboring texture pixels, while **xBR** smooths pixelated edges at a higher cost. Set the screen filter to **Auto** if downscaled details shimmer. Changing resolution or filtering resumes play if paused. The Thor panel stays visible as the core changes scale. Scale and filters persist on relaunch. The launch preset determines PGXP for that session. Live 1× keeps GPU rendering. To use the software renderer, launch with Compatibility.
+On the Thor, try **Visuals → 5× Clarity** with **Sharp** textures and **Crisp** output. During play, open **Settings** on the companion. On a single screen, swipe to the companion first. A graphics change resumes play. The lower screen stays open on a dual setup.
+
+- **Original 1×** temporarily uses native GPU resolution, Sharp textures and Crisp output. It switches off PGXP, true color, movie smoothing, Edge AA and replacement loading. **Enhanced** restores the saved options. The aspect ratio, game, patches and memory card stay in place. Editing a filter or scale also returns to Enhanced. Preview ends on quit.
+- **3D resolution** saves your choice from 1× to 6×. A live 1× selection keeps the GPU. Compatibility uses software rendering and requires a fresh launch.
+- **Texture filter** offers Sharp, Smooth, xBR and JINC2. Try JINC2 on scenery or xBR on pixelated edges. Both cost more GPU time and can soften text.
+- **Screen filter** offers Crisp for fine detail, Auto for less shimmer on reduction and Edge AA for smoother diagonals. Edge AA falls back to the regular filter if the shader cannot run. Check the readout to confirm it is active.
+- **PGXP geometry** reduces polygon wobble and texture warping. Auto follows the launch preset in the table. Precise retains extra projection precision. Switch it off if geometry breaks up.
+- **Movie colors → Smooth** reduces color fringing on 24-bit video by default. It cannot add detail to the opening movie.
 
 **To check 5×**, switch between 1× and 5× in Rim Elm. Walk a few steps after each switch so the game redraws the scene. Compare diagonal edges on Vahn or a building. Settings shows the base size, internal size, PGXP and final picture size. A 318 × 220 scene becomes 954 × 660 at 3× or 1590 × 1100 at 5×. If the readout still says 3× after a few seconds, save, quit and launch with 5× Clarity. The final size stays the same until the display or aspect choice changes. A software fallback means the chosen GPU mode did not take effect.
 
@@ -68,12 +75,35 @@ Choose a preset before launch. With a GPU preset running, tap **Settings → 3D 
 
 **Settings → Fast Boot → Skip BIOS** is on by default. It skips the console intro after Play. The app’s own opening is still skippable by touch. If a game fails to boot, select **Show BIOS**, **Original** and **1× Compatibility**. If OpenBIOS struggles, use **Settings → Add BIOS** with your own 512 KiB US PlayStation BIOS dump. Keep that file private. If the serial fails, check the disc region and CHD. The importer accepts v5 CD CHDs with 2448-byte units. Renaming another format is insufficient.
 
+## HD textures
+
+Alpha 7 includes the tools for testing artwork. It does not contain a Legaia HD pack. You can scan without installing one.
+
+### Scan Rim Elm
+
+1. Start the game using a GPU preset such as Balanced or Clarity. Near the village, open **Settings → HD textures → Start scan** on the companion.
+2. Enter Rim Elm. If you are already there, start indoors and walk outside so the game loads the street. Walk past the same storefront or roof for a few seconds. A short scan of one location is easiest to interpret.
+3. Choose **Stop scan → Export CSV**. Save `Mistfall-textures.csv` to Downloads. On a single screen, reopen the companion after walking. Stopping the scan leaves the menu open.
+4. For feedback, share the CSV with a short description of the route. An optional screenshot of that spot helps identify what to check. Keep your disc, firmware and memory card private.
+
+The scan runs only when enabled and keeps up to 2,048 unique filename and size combinations per game session. **Resume scan** continues the current list. A fresh launch starts a new list. Stopping or quitting with a nonempty scan replaces the last saved list. You can export that copy later from **Visuals → HD textures**. Export before scanning another area if you want to keep both.
+
+The CSV contains `filename,width,height,uploads,hits` for eligible video memory writes. It contains no images, account information, game files or saves. A single upload can describe a palette, a group of images or a temporary buffer. An ID alone cannot identify a specific roof, character or menu. The list helps narrow down candidates for an in-game test.
+
+### Try a replacement
+
+While the game is closed, use **Visuals → HD textures → Import pack**. Pick a normal ZIP of compatible PNGs, or one PNG with the exact name from the scan, such as `vram-write-<32 hexadecimal digits>.png`. Keep the source file. A successful import replaces the entire installed pack, even for one PNG, and enables it. A rejected import leaves the previous pack in place.
+
+Start with art you made or have permission to use. For a first test, preserve the original proportions and try an integer multiple of the reported width and height. Use the original filename. Generic PNGs and other emulators’ texture names will not match automatically.
+
+Switch the pack on or off from the HD textures panel. Re-enter the area to reload art already in video memory. **Matched uploads** counts all session matches, including repeats. A match confirms the core found a replacement. Check the result visually for colors, seams, text readability and incorrect transparency. If a replacement causes problems, quit and disable it in Visuals.
+
 ## Saves and updates
 
 Finish saving at a normal save point. Wait until the game has finished writing before pausing or closing. Choose **Quit → Quit game**, then **Settings → Export card** to keep a portable backup. This exports the whole card, including any other games on it. Store it privately with a new filename. Mistfall keeps its own card and never syncs it back to DuckStation automatically. Card import is disabled once a local card exists.
 
-**Uninstalling or clearing storage removes the imported disc, personal BIOS, card and settings.** Keep the original files. Use **Settings → Updates → Get latest Mistfall Play** and install over this package. Android handles installation. The JSON backup under Updates contains editor choices, mods, profiles and favorite Arts only. Export your card separately.
+**Uninstalling or clearing storage removes the imported disc, personal BIOS, card, settings, installed texture pack and saved scan.** Keep the original files. Use **Settings → Updates → Get latest Mistfall Play** and install over this package. Android handles installation. The JSON backup under Updates contains editor choices, mods, profiles and favorite Arts only. Export your card separately.
 
 ## Source and credits
 
-The [Android source and build guide](android/README.md) and [patch references](README.md#sources) are in this branch. The build uses [SwanStation at da9ec3d](https://github.com/libretro/swanstation/tree/da9ec3dfb4a286a55344b85914b94a56d5b501dd) under [GPLv3](https://github.com/libretro/swanstation/blob/da9ec3dfb4a286a55344b85914b94a56d5b501dd/LICENSE), [PCSX-Redux OpenBIOS](https://github.com/libretro/swanstation/blob/da9ec3dfb4a286a55344b85914b94a56d5b501dd/dep/openbios/LICENSE.txt) under MIT, the libretro API and [rcheevos](https://github.com/RetroAchievements/rcheevos/tree/1433173220a7eaede6a9ed7a18e94117be1821e0). [Build changes](android/native/prepare_core.py) expose the running disc identifier and renderer state, preserve the image during resolution changes, clear borders to opaque black and rename the library. [Notices](android/native/ThirdParty.txt) are also packaged in the APK. No retail disc, commercial BIOS or user saves are included.
+The [Android source and build guide](android/README.md) and [patch references](README.md#sources) are in this branch. The build uses [SwanStation at da9ec3d](https://github.com/libretro/swanstation/tree/da9ec3dfb4a286a55344b85914b94a56d5b501dd) under [GPLv3](https://github.com/libretro/swanstation/blob/da9ec3dfb4a286a55344b85914b94a56d5b501dd/LICENSE), [PCSX-Redux OpenBIOS](https://github.com/libretro/swanstation/blob/da9ec3dfb4a286a55344b85914b94a56d5b501dd/dep/openbios/LICENSE.txt) under MIT, the libretro API and [rcheevos](https://github.com/RetroAchievements/rcheevos/tree/1433173220a7eaede6a9ed7a18e94117be1821e0). [Build changes](android/native/prepare_core.py) expose the running disc identifier and renderer state, record texture matches and optional scan metadata, preserve the image during resolution changes, clear borders to opaque black and rename the library. [Notices](android/native/ThirdParty.txt) are also packaged in the APK. No retail disc, commercial BIOS or user saves are included.

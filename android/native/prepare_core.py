@@ -41,6 +41,26 @@ def prepare(cache):
              '   uniforms.resolution_scale = s_gl.vram.width / VRAM_WIDTH;\n   uniforms.average')
     if code.count(before) != 1:
         raise ValueError("Unexpected SwanStation OpenGL readback implementation")
+    code = code.replace(before, after)
+    # Keep the lookup and drawing conditions intact. Record metadata only for
+    # writes eligible for replacement, using the same thread as the renderer.
+    for name in ('mistfall_textures.h', 'mistfall_textures.inc'):
+        shutil.copyfile(here/name, gl.parent/name)
+    include = '#include "texture_replacements.h"'
+    before = """   if (!check_mask && g_gpu_hw.multisamples == 1 &&
+         (replacement = texture_replacements_find(data, GPU_XY_W(size) * GPU_XY_H(size))))
+      draw_replacement(replacement, position, size);"""
+    after = """   if (!check_mask && g_gpu_hw.multisamples == 1)
+   {
+      replacement = texture_replacements_find(data, GPU_XY_W(size) * GPU_XY_H(size));
+      if (mistfall_scan.recording || replacement)
+         mistfall_observe_write(data, GPU_XY_W(size), GPU_XY_H(size), replacement);
+      if (replacement)
+         draw_replacement(replacement, position, size);
+   }"""
+    if code.count(include) != 1 or code.count(before) != 1:
+        raise ValueError("Unexpected SwanStation OpenGL replacement path")
+    code = code.replace(include, include + '\n#include "mistfall_textures.inc"')
     gl.write_text(code.replace(before, after), encoding='utf-8')
     # A SurfaceView should not expose the window behind SwanStation's borders.
     display = root/'src/core/host_display_opengl.c'

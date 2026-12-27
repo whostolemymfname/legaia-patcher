@@ -114,15 +114,10 @@ final class PlayerScreen implements SurfaceHolder.Callback, Swan.Listener {
         if (foreground && !closing) immersive(main.getWindow(),true);
     }
     private boolean padOn, boosted, shortcut=true;
-    private int boost=200, aspect, texture;
-    private boolean crisp=true, fastBoot=true, nativeGpu;
+    private int boost=200, aspect;
+    private VisualOptions visuals=new VisualOptions(0,true,true,false,3,0,true,false,false,false);
 
-    void videoOptions(int mode, boolean sharp, boolean fast, boolean gpu) {
-        if (mode>=0 && mode<=2) texture=mode;
-        crisp=sharp;
-        fastBoot=fast;
-        nativeGpu=gpu;
-    }
+    void videoOptions(VisualOptions value) { visuals=value; }
 
     void options(boolean floating, int rate, boolean r3, int nextAspect) {
         menu.setVisibility(floating ? View.VISIBLE : View.GONE);
@@ -165,7 +160,7 @@ final class PlayerScreen implements SurfaceHolder.Callback, Swan.Listener {
         }
         paused = menuUp = closing = boosted = false;
         padOn=touch;
-        core=new Swan(files,pad,scale,codes,this,aspect,texture,crisp,fastBoot,nativeGpu);
+        core=new Swan(files,pad,scale,codes,this,aspect,visuals);
         main.getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         game.setVisibility(View.VISIBLE);
         if (panel.getHolder().getSurface().isValid()) core.bind(panel.getHolder().getSurface());
@@ -309,10 +304,10 @@ final class PlayerScreen implements SurfaceHolder.Callback, Swan.Listener {
         if ("touch".equals(what)) padOn=!padOn;
         else if ("single".equals(what)) { fold(); paused=false; menuUp=false; }
         else if ("toggle".equals(what)) { toggle(); return; }
-        else if (what!=null && what.matches("aspect[0-2]|scale[1-6]|smooth|nearest|xbr|crisp|autoFilter")) {
+        else if (what!=null && what.matches("aspect[0-2]|scale[1-6]|smooth|nearest|xbr|jinc|crisp|autoFilter|edge|effects|scanOn|scanOff")) {
             if (what.startsWith("aspect")) aspect=what.charAt(6)-'0';
-            core.graphics(what);
-            if (menuUp || paused) toggle();
+            core.graphics(what,visuals);
+            if (!"scanOff".equals(what) && (menuUp || paused)) toggle();
             return;
         } else return;
         sync();
