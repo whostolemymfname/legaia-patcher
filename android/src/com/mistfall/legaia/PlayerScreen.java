@@ -1,0 +1,301 @@
+package com.mistfall.legaia;
+
+import android.app.ActivityOptions;
+import android.app.Presentation;
+import android.content.Context;
+import android.content.DialogInterface;
+import android.content.Intent;
+import android.graphics.Color;
+import android.hardware.display.DisplayManager;
+import android.view.Display;
+import android.view.Gravity;
+import android.view.KeyEvent;
+import android.view.MotionEvent;
+import android.view.SurfaceHolder;
+import android.view.SurfaceView;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.WindowManager;
+import android.webkit.WebView;
+import android.widget.Button;
+import android.widget.FrameLayout;
+import android.widget.Toast;
+import org.json.JSONObject;
+import java.lang.ref.WeakReference;
+
+/** The main display always owns the game. Only the companion changes windows. */
+final class PlayerScreen implements SurfaceHolder.Callback, Swan.Listener {
+    static WeakReference<PlayerScreen> active = new WeakReference<>(null);
+    static final int FULL = View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+            | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_LAYOUT_STABLE;
+    private final MainActivity main;
+    private final WebView editor;
+    private final FrameLayout root, game;
+    private final SurfaceView panel;
+    private final Button menu;
+    private final PlayerPad pad;
+    private final PlayerFiles files;
+    private Swan core;
+    private Presentation presentation;
+    private CompanionActivity secondary;
+    private int target = -1;
+    private boolean foreground, menuUp, paused, dead, closing;
+    private float startX, startY;
+
+    PlayerScreen(MainActivity owner, WebView view, PlayerFiles storage) {
+        main = owner;
+        editor = view;
+        files = storage;
+        root = new FrameLayout(owner);
+        game = new FrameLayout(owner);
+        game.setBackgroundColor(Color.BLACK);
+        pad = new PlayerPad(owner);
+        panel = new SurfaceView(owner);
+        panel.getHolder().addCallback(this);
+        panel.setOnTouchListener(new View.OnTouchListener() {
+            @Override public boolean onTouch(View v,MotionEvent event) {
+                if (event.getActionMasked()==MotionEvent.ACTION_DOWN) {
+                    startX=event.getX();
+                    startY=event.getY();
+                } else if (event.getActionMasked()==MotionEvent.ACTION_UP) {
+                    float dx=event.getX()-startX, dy=event.getY()-startY;
+                    if (Math.abs(dx)>dp(60) && Math.abs(dx)>Math.abs(dy)*2) toggle();
+                }
+                return true;
+            }
+        });
+        game.addView(panel);
+        game.addView(pad.touchView());
+        menu = new Button(owner);
+        menu.setText("Menu");
+        menu.setAllCaps(false);
+        menu.setTextSize(13);
+        menu.setTextColor(0xfff6d996);
+        menu.setBackgroundColor(0x89091520);
+        menu.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { toggle(); }
+        });
+        game.addView(menu,new FrameLayout.LayoutParams(dp(70),dp(44),Gravity.END|Gravity.TOP));
+        game.setVisibility(View.GONE);
+        root.addView(game);
+        root.addView(editor);
+        owner.setContentView(root);
+    }
+
+    private int dp(int size) {
+        return Math.round(size*main.getResources().getDisplayMetrics().density);
+    }
+    boolean running() { return core != null; }
+    private boolean dual() { return presentation != null || secondary != null; }
+    private void call(String expression) {
+        if (!dead) editor.evaluateJavascript("window."+expression,null);
+    }
+    private void move(FrameLayout host) {
+        if (editor.getParent()==host) return;
+        if (editor.getParent()!=null) ((ViewGroup)editor.getParent()).removeView(editor);
+        host.addView(editor,new FrameLayout.LayoutParams(-1,-1));
+    }
+    private void sync() {
+        if (dead || core==null) return;
+        boolean pause = paused || menuUp || !foreground || closing;
+        if (pause) pad.clear();
+        core.play(!pause);
+        pad.touchView().setVisibility(!pause && padOn ? View.VISIBLE : View.GONE);
+        editor.setVisibility(dual() || menuUp ? View.VISIBLE : View.INVISIBLE);
+        if (menuUp) editor.bringToFront();
+        menu.setText(dual() ? (paused ? "Play" : "Pause") : "Menu");
+        call("mistfallMode("+dual()+","+pause+","+padOn+")");
+        if (!pause) immersive();
+    }
+    private boolean padOn;
+    private void immersive() {
+        main.getWindow().getDecorView().setSystemUiVisibility(FULL);
+    }
+
+    void begin(int scale,String codes,boolean two,boolean touch) {
+        if (running() || dead) return;
+        if (!files.ready()) { main.transferDone("Choose your CHD first."); return; }
+        if ((scale!=1 && scale!=2 && scale!=3 && scale!=5) || codes==null || codes.length()>90000 ||
+                !validCodes(codes)) {
+            main.transferDone("Recheck the selected patches or scale."); return;
+        }
+        paused = menuUp = closing = false;
+        padOn=touch;
+        core=new Swan(files,pad,scale,codes,this);
+        main.getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        game.setVisibility(View.VISIBLE);
+        if (panel.getHolder().getSurface().isValid()) core.bind(panel.getHolder().getSurface());
+        if (two) trySecondScreen();
+        sync();
+    }
+
+    private static boolean validCodes(String text) {
+        if (text.isEmpty()) return true;
+        boolean test=false;
+        for (String op:text.split("\\+",-1)) {
+            if (!op.matches("(?:[89D3AE]0)[0-9A-F]{6} (?:[0-9A-F]{4}|[0-9A-F]{8})")) return false;
+            char c=op.charAt(0);
+            int width=(c=='3'||c=='E')?1:(c=='9'||c=='A')?4:2;
+            int addr=Integer.parseInt(op.substring(2,8),16);
+            if (addr>0x200000-width || addr%width!=0 || op.length()!=(width==4?17:13)) return false;
+            boolean condition=c=='D'||c=='E'||c=='A';
+            if (test && condition) return false;
+            test=condition;
+        }
+        return !test;
+    }
+
+    private void trySecondScreen() {
+        DisplayManager dm=(DisplayManager)main.getSystemService(Context.DISPLAY_SERVICE);
+        Display home=main.getWindowManager().getDefaultDisplay();
+        for (Display display:dm.getDisplays()) {
+            int id=display.getDisplayId();
+            if (id==home.getDisplayId() || id==Display.DEFAULT_DISPLAY || !display.isValid()
+                    || display.getState()==Display.STATE_OFF || (display.getFlags()&Display.FLAG_PRIVATE)!=0)
+                continue;
+            if ((display.getFlags()&Display.FLAG_PRESENTATION)!=0) {
+                try { if (present(display)) return; }
+                catch (RuntimeException unavailable) { move(root); }
+            }
+            // Some Android builds expose the lower panel as a second internal display only.
+            target=id;
+            active=new WeakReference<>(this);
+            try {
+                ActivityOptions options=ActivityOptions.makeBasic().setLaunchDisplayId(id);
+                main.startActivity(new Intent(main,CompanionActivity.class)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_MULTIPLE_TASK
+                                | Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS),options.toBundle());
+                return;
+            } catch (RuntimeException ex) { target=-1; active.clear(); }
+        }
+    }
+    private boolean present(Display display) {
+        final Presentation other=new Presentation(main,display) {
+            @Override public boolean dispatchKeyEvent(KeyEvent event) {
+                if (event.getKeyCode()==KeyEvent.KEYCODE_BACK) {
+                    if (event.getAction()==KeyEvent.ACTION_UP) toggle();
+                    return true;
+                }
+                return key(event) || super.dispatchKeyEvent(event);
+            }
+            @Override public boolean dispatchGenericMotionEvent(MotionEvent event) {
+                return motion(event) || super.dispatchGenericMotionEvent(event);
+            }
+        };
+        try {
+            FrameLayout holder=new FrameLayout(other.getContext());
+            other.setContentView(holder);
+            other.setOnDismissListener(new DialogInterface.OnDismissListener() {
+                @Override public void onDismiss(DialogInterface dialog) {
+                    if (presentation==other) {
+                        presentation=null;
+                        if (!dead) { move(root); if (running()) { menuUp=true; sync(); } }
+                    }
+                }
+            });
+            other.show();
+            other.getWindow().getDecorView().setSystemUiVisibility(FULL);
+            move(holder);
+            presentation=other;
+            return true;
+        } catch (RuntimeException ex) { other.dismiss(); move(root); return false; }
+    }
+    boolean attach(CompanionActivity other,FrameLayout host,int display) {
+        if (dead || !running() || display!=target || dual() || closing) return false;
+        secondary=other;
+        menuUp=false;
+        move(host);
+        sync();
+        return true;
+    }
+    void detached(CompanionActivity other) {
+        if (secondary!=other || dead) return;
+        secondary=null;
+        move(root);
+        menuUp=true;
+        sync();
+    }
+    private void fold() {
+        target=-1;
+        if (active.get()==this) active.clear();
+        if (!dead) move(root);
+        if (presentation!=null) {
+            Presentation old=presentation;
+            presentation=null;
+            old.dismiss();
+        }
+        if (secondary!=null) {
+            CompanionActivity old=secondary;
+            secondary=null;
+            old.finish();
+        }
+    }
+    void foreground(boolean visible) {
+        foreground=visible;
+        sync();
+    }
+    void toggle() {
+        if (!running() || closing) return;
+        if (dual()) paused=!paused;
+        else { menuUp=!menuUp; paused=false; }
+        sync();
+    }
+    void control(String what) {
+        if (!running() || closing) return;
+        if ("stop".equals(what)) { closing=true; sync(); core.stop(); return; }
+        if ("touch".equals(what)) padOn=!padOn;
+        else if ("single".equals(what)) { fold(); paused=false; menuUp=false; }
+        else { toggle(); return; }
+        sync();
+    }
+    boolean key(KeyEvent event) {
+        return running() && !menuUp && !paused && pad.key(event);
+    }
+    boolean motion(MotionEvent event) {
+        return running() && !menuUp && !paused && pad.motion(event);
+    }
+    @Override public void surfaceCreated(SurfaceHolder h) {
+        if (running()) core.bind(h.getSurface());
+    }
+    @Override public void surfaceChanged(SurfaceHolder h,int format,int w,int height) {}
+    @Override public void surfaceDestroyed(SurfaceHolder h) {
+        if (running()) core.bind(null);
+    }
+
+    @Override public void status(final String value,final int speed,final boolean gpu) {
+        main.runOnUiThread(new Runnable() {
+            @Override public void run() {
+                if (running() && !closing)
+                    call("mistfallStats("+JSONObject.quote(value)+","+speed+","+gpu+")");
+            }
+        });
+    }
+    @Override public void problem(final String message) {
+        main.runOnUiThread(new Runnable() {
+            @Override public void run() {
+                if (!dead) Toast.makeText(main,message,Toast.LENGTH_LONG).show();
+            }
+        });
+    }
+    @Override public void finished(final String error) {
+        main.runOnUiThread(new Runnable() {
+            @Override public void run() {
+                if (dead) return;
+                core=null;
+                pad.clear();
+                fold();
+                main.getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                main.getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_VISIBLE);
+                editor.setVisibility(View.VISIBLE);
+                game.setVisibility(View.GONE);
+                main.transferDone(error);
+            }
+        });
+    }
+    void destroy() {
+        dead=true;
+        if (core!=null) core.stop();
+        fold();
+        if (editor.getParent()!=null) ((ViewGroup)editor.getParent()).removeView(editor);
+    }
+}

@@ -1,0 +1,262 @@
+#include "video.h"
+
+#include <EGL/egl.h>
+#include <GLES3/gl3.h>
+#include <android/log.h>
+#include <dlfcn.h>
+#include <stdlib.h>
+
+namespace video {
+namespace {
+struct Renderer {
+    EGLDisplay display = EGL_NO_DISPLAY;
+    EGLConfig config = nullptr;
+    EGLContext context = EGL_NO_CONTEXT;
+    EGLSurface parking = EGL_NO_SURFACE, window = EGL_NO_SURFACE;
+    bool initialized = false, broken = false, resetCalled = false;
+    void* symbols = nullptr;
+    GLint major = 0, minor = 0, textureLimit = 0;
+    retro_hw_render_callback hw{};
+    retro_pixel_format format = RETRO_PIXEL_FORMAT_0RGB1555;
+
+    // The core renders into the lower-left rectangle of this target. Its size
+    // can change every frame, so keep storage for the advertised maximum.
+    GLuint fbo = 0, texture = 0;
+    unsigned maxW = 1024, maxH = 512, allocatedW = 0, allocatedH = 0;
+    uint32_t* rgba = nullptr;
+    size_t capacity = 0;
+};
+Renderer r;
+
+bool fail(const char* what) {
+    __android_log_print(ANDROID_LOG_ERROR, "MistfallVideo", "%s (EGL 0x%x)", what, eglGetError());
+    r.broken = true;
+    return false;
+}
+
+retro_proc_address_t RETRO_CALLCONV resolve(const char* name) {
+    if (!name) return nullptr;
+    // Some EGL implementations only resolve extensions through eglGetProcAddress.
+    if (r.symbols) {
+        void* fn = dlsym(r.symbols, name);
+        if (fn) return reinterpret_cast<retro_proc_address_t>(fn);
+    }
+    return reinterpret_cast<retro_proc_address_t>(eglGetProcAddress(name));
+}
+
+bool ensureTarget(unsigned w, unsigned h) {
+    if (r.broken || !w || !h) return false;
+    if (w <= r.allocatedW && h <= r.allocatedH) return true;
+    if (w > static_cast<unsigned>(r.textureLimit) || h > static_cast<unsigned>(r.textureLimit))
+        return fail("Frame exceeds the GLES texture limit");
+    if (!r.fbo) glGenFramebuffers(1, &r.fbo);
+    if (!r.texture) glGenTextures(1, &r.texture);
+    if (!r.fbo || !r.texture) return fail("Cannot create display target");
+
+    GLint oldTexture, oldDraw, oldBuffer;
+    glGetIntegerv(GL_TEXTURE_BINDING_2D, &oldTexture);
+    glGetIntegerv(GL_PIXEL_UNPACK_BUFFER_BINDING, &oldBuffer);
+    glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &oldDraw);
+    glBindBuffer(GL_PIXEL_UNPACK_BUFFER, 0);
+    glBindTexture(GL_TEXTURE_2D, r.texture);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL, 0);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, r.fbo);
+    glFramebufferTexture2D(GL_DRAW_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, r.texture, 0);
+    const bool ok = glCheckFramebufferStatus(GL_DRAW_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE;
+    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, oldDraw);
+    glBindTexture(GL_TEXTURE_2D, oldTexture);
+    glBindBuffer(GL_PIXEL_UNPACK_BUFFER, oldBuffer);
+    if (!ok) return fail("Incomplete display framebuffer");
+    r.allocatedW = w;
+    r.allocatedH = h;
+    return true;
+}
+
+uintptr_t RETRO_CALLCONV framebuffer() {
+    return ensureTarget(r.maxW, r.maxH) ? r.fbo : 0;
+}
+
+// Software frames use a top-left origin and possibly padded scan lines.
+// These are libretro's native-endian pixels on little-endian Android ARM64.
+bool upload(const void* data, unsigned w, unsigned h, size_t pitch) {
+    const bool xrgb = r.format == RETRO_PIXEL_FORMAT_XRGB8888;
+    if (w > 2048 || h > 1024 || pitch < w * (xrgb ? 4u : 2u) || pitch > (1u << 20))
+        return fail("Invalid software frame");
+    if (!ensureTarget(w, h)) return false;
+    const size_t pixels = size_t(w) * h;
+    if (pixels > r.capacity) {
+        void* next = realloc(r.rgba, pixels * sizeof(uint32_t));
+        if (!next) return fail("Cannot allocate software frame");
+        r.rgba = static_cast<uint32_t*>(next);
+        r.capacity = pixels;
+    }
+    for (unsigned y = 0; y < h; ++y) {
+        const auto* src = static_cast<const uint8_t*>(data) + y * pitch;
+        auto* out = r.rgba + (h - 1 - y) * w;
+        if (xrgb) {
+            for (unsigned x = 0; x < w; ++x, src += 4)
+                out[x] = 0xff000000u | (src[0] << 16) | (src[1] << 8) | src[2];
+        } else {
+            const bool rgb565 = r.format == RETRO_PIXEL_FORMAT_RGB565;
+            for (unsigned x = 0; x < w; ++x, src += 2) {
+                const unsigned v = src[0] | (src[1] << 8);
+                const unsigned red = (v >> (rgb565 ? 11 : 10)) & 31;
+                const unsigned green = (v >> 5) & (rgb565 ? 63 : 31);
+                const unsigned blue = v & 31;
+                const unsigned g8 = rgb565 ? (green << 2) | (green >> 4) : (green << 3) | (green >> 2);
+                out[x] = 0xff000000u | ((blue << 3 | blue >> 2) << 16) | (g8 << 8)
+                         | (red << 3 | red >> 2);
+            }
+        }
+    }
+    glBindBuffer(GL_PIXEL_UNPACK_BUFFER, 0);
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
+    glPixelStorei(GL_UNPACK_ROW_LENGTH, 0);
+    glPixelStorei(GL_UNPACK_SKIP_PIXELS, 0);
+    glPixelStorei(GL_UNPACK_SKIP_ROWS, 0);
+    glBindTexture(GL_TEXTURE_2D, r.texture);
+    glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, w, h, GL_RGBA, GL_UNSIGNED_BYTE, r.rgba);
+    glBindTexture(GL_TEXTURE_2D, 0);
+    return true;
+}
+} // namespace
+
+bool open(ANativeWindow* window) {
+    if (r.display != EGL_NO_DISPLAY) return fail("A display is already open");
+    r.display = eglGetDisplay(EGL_DEFAULT_DISPLAY);
+    if (r.display == EGL_NO_DISPLAY || !eglInitialize(r.display, nullptr, nullptr))
+        return fail("Cannot initialize EGL");
+    r.initialized = true;
+    const EGLint attrs[] = {
+        EGL_SURFACE_TYPE, EGL_WINDOW_BIT | EGL_PBUFFER_BIT, EGL_RENDERABLE_TYPE, EGL_OPENGL_ES3_BIT,
+        EGL_RED_SIZE, 8, EGL_GREEN_SIZE, 8, EGL_BLUE_SIZE, 8, EGL_ALPHA_SIZE, 8, EGL_NONE
+    };
+    EGLint count = 0;
+    if (!eglBindAPI(EGL_OPENGL_ES_API) ||
+        !eglChooseConfig(r.display, attrs, &r.config, 1, &count) || !count)
+        return fail("No GLES 3 window configuration");
+    const EGLint es[] = {EGL_CONTEXT_CLIENT_VERSION, 3, EGL_NONE};
+    const EGLint tiny[] = {EGL_WIDTH, 1, EGL_HEIGHT, 1, EGL_NONE};
+    r.context = eglCreateContext(r.display, r.config, EGL_NO_CONTEXT, es);
+    r.parking = eglCreatePbufferSurface(r.display, r.config, tiny);
+    if (r.context == EGL_NO_CONTEXT || r.parking == EGL_NO_SURFACE)
+        return fail("Cannot create GLES 3 context");
+    if (!attach(window)) return false;
+    glGetIntegerv(GL_MAJOR_VERSION, &r.major);
+    glGetIntegerv(GL_MINOR_VERSION, &r.minor);
+    glGetIntegerv(GL_MAX_TEXTURE_SIZE, &r.textureLimit);
+    if (r.major < 3) return fail("GLES 3 is required");
+    r.symbols = dlopen("libGLESv3.so", RTLD_NOW | RTLD_LOCAL);
+    return true;
+}
+
+bool attach(ANativeWindow* window) {
+    if (r.broken || r.context == EGL_NO_CONTEXT) return false;
+    // Replacing a SurfaceView must not invalidate SwanStation's GPU resources.
+    if (!eglMakeCurrent(r.display, r.parking, r.parking, r.context))
+        return fail("Cannot park GLES context");
+    if (r.window != EGL_NO_SURFACE) {
+        eglDestroySurface(r.display, r.window);
+        r.window = EGL_NO_SURFACE;
+    }
+    if (!window) return true;
+    EGLint visual;
+    if (!eglGetConfigAttrib(r.display, r.config, EGL_NATIVE_VISUAL_ID, &visual) ||
+        ANativeWindow_setBuffersGeometry(window, 0, 0, visual) != 0)
+        return fail("Cannot configure Android surface");
+    r.window = eglCreateWindowSurface(r.display, r.config, window, nullptr);
+    if (r.window == EGL_NO_SURFACE || !eglMakeCurrent(r.display, r.window, r.window, r.context))
+        return fail("Cannot attach Android surface");
+    eglSwapInterval(r.display, 1);
+    return true;
+}
+
+bool hardware(retro_hw_render_callback* cb) {
+    if (!cb || r.broken || !cb->context_reset || r.major < 3) return false;
+    if (cb->context_type == RETRO_HW_CONTEXT_OPENGLES_VERSION) {
+        const unsigned major = static_cast<unsigned>(r.major), minor = static_cast<unsigned>(r.minor);
+        if (cb->version_major > major || (cb->version_major == major && cb->version_minor > minor))
+            return false;
+    } else if (cb->context_type != RETRO_HW_CONTEXT_OPENGLES3) return false;
+    // SwanStation uses its own depth and stencil, with a color-only frontend target.
+    if (cb->depth || cb->stencil) return false;
+    cb->get_current_framebuffer = framebuffer;
+    cb->get_proc_address = resolve;
+    r.hw = *cb;
+    return true;
+}
+
+void geometry(unsigned maxWidth, unsigned maxHeight) {
+    if (!maxWidth || !maxHeight) return;
+    r.maxW = maxWidth;
+    r.maxH = maxHeight;
+}
+
+void reset() {
+    if (!r.broken && !r.resetCalled && r.hw.context_reset && framebuffer()) {
+        r.resetCalled = true;
+        r.hw.context_reset();
+    }
+}
+
+void pixel(retro_pixel_format format) { r.format = format; }
+
+void refresh(const void* data, unsigned w, unsigned h, size_t pitch) {
+    // A null refresh duplicates the previous frame. Leave the front buffer alone.
+    if (!data || !w || !h || r.broken || r.window == EGL_NO_SURFACE) return;
+    const bool hw = data == RETRO_HW_FRAME_BUFFER_VALID;
+    if (hw) {
+        if (!r.resetCalled || !r.fbo || w > r.allocatedW || h > r.allocatedH) {
+            fail("Hardware frame exceeds display target");
+            return;
+        }
+    } else if (!upload(data, w, h, pitch)) return;
+    EGLint sw, sh;
+    if (!eglQuerySurface(r.display, r.window, EGL_WIDTH, &sw) ||
+        !eglQuerySurface(r.display, r.window, EGL_HEIGHT, &sh) || sw < 1 || sh < 1) return;
+    const int width = (sw * 3 > sh * 4) ? sh * 4 / 3 : sw;
+    const int height = (sw * 3 > sh * 4) ? sh : sw * 3 / 4;
+    const int left = (sw - width) / 2, bottom = (sh - height) / 2;
+    GLint read, draw;
+    glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &read);
+    glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &draw);
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, r.fbo);
+    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, 0);
+    glDisable(GL_SCISSOR_TEST);
+    glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+    const GLfloat black[] = {0, 0, 0, 1};
+    glClearBufferfv(GL_COLOR, 0, black);
+    const bool flip = hw && !r.hw.bottom_left_origin;
+    glBlitFramebuffer(0, flip ? h : 0, w, flip ? 0 : h, left, bottom, left + width, bottom + height,
+                      GL_COLOR_BUFFER_BIT, GL_LINEAR);
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, read);
+    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, draw);
+    if (!eglSwapBuffers(r.display, r.window)) fail("Cannot present Android surface");
+}
+
+bool failed() { return r.broken; }
+
+void destroy() {
+    if (r.resetCalled && r.hw.context_destroy) r.hw.context_destroy();
+    r.resetCalled = false;
+    r.hw = {};
+}
+
+void close() {
+    if (r.initialized) {
+        if (eglGetCurrentContext() == r.context && r.context != EGL_NO_CONTEXT) {
+            if (r.texture) glDeleteTextures(1, &r.texture);
+            if (r.fbo) glDeleteFramebuffers(1, &r.fbo);
+            eglMakeCurrent(r.display, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
+        }
+        if (r.window != EGL_NO_SURFACE) eglDestroySurface(r.display, r.window);
+        if (r.parking != EGL_NO_SURFACE) eglDestroySurface(r.display, r.parking);
+        if (r.context != EGL_NO_CONTEXT) eglDestroyContext(r.display, r.context);
+        eglTerminate(r.display);
+    }
+    if (r.symbols) dlclose(r.symbols);
+    free(r.rgba);
+    r = Renderer{};
+}
+} // namespace video

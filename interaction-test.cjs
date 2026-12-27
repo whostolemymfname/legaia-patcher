@@ -146,11 +146,11 @@ events.keydown({key:'Escape'});assert(!body.classList.contains('focus'));
 click({tab:'patches'});action('guide');assert.match(get('modalbody').innerHTML,/SCUS-94254/);
 action('close');action('updates');
 if(native){
- const href='https://github.com/whostolemymfname/legaia-patcher/raw/refs/heads/companion-preview/dist/Mistfall.apk';
+ const href='https://github.com/whostolemymfname/legaia-patcher/raw/refs/heads/thor-native/dist/Mistfall.apk';
  assert(get('modalbody').innerHTML.includes(href));
  events.click({isTrusted:true,target:{closest:q=>q==='a[href]'?{href}:null},preventDefault:dummy});
  assert.equal(platform.href,href);
-}else assert(get('modalbody').innerHTML.includes('raw/refs/heads/companion-preview/dist/Mistfall-'+edition+'.html'));
+}else assert(get('modalbody').innerHTML.includes('raw/refs/heads/thor-native/dist/Mistfall-'+edition+'.html'));
 action('backup');assert.match(downloads.at(-1),/Mistfall-backup/);
 if(native)platform.window.mistfallSaved('saved');
 const backup=await platform.saved.text();
@@ -206,11 +206,29 @@ if(native){
  assert.equal(calls.at(-1),'remember');platform.window.mistfallCard('remembered');
  assert.match(get('partyGrid').innerHTML,/&lt;b&gt;/);assert(!data.get('mistfall-1').includes('Rim Elm'));
  action('forgetCard');assert.equal(calls.at(-1),'clear');platform.window.mistfallCard('cleared');
- action('toggleLive');assert.equal(polls,0);action('connectLive');assert.equal(polls,1);
- platform.window.mistfallLive(JSON.stringify({battle:true,paused:false,frames:3600,gold:123,party:[{hero:'Gala',level:32,hp:111,maxHp:222,mp:30,maxMp:40,ap:40}],enemies:[{hp:222,maxHp:300}]}));
+ const info={ready:false,bios:false,card:false,name:'Legaia.chd'},boots=[],controls=[];
+ Object.assign(bridge,{playerInfo:()=>JSON.stringify(info),fileForGame:n=>calls.push(n),
+   launchGame:(...a)=>boots.push(a),playerControl:a=>controls.push(a)});
+ boot();assert(!get('launcher').hidden);
+ action('playNow');assert.equal(calls.at(-1),1);
+ info.ready=true;platform.window.mistfallHome('');
+ click({preset:'Original'});action('playNow');action('playNow');assert.deepEqual(boots,[[3,'',true,false]]);
+ platform.window.mistfallMode(true,false,false);
+ platform.window.mistfallStats(JSON.stringify({battle:true,paused:false,frames:3600,gold:123,party:[{hero:'Gala',level:32,hp:111,maxHp:222,mp:30,maxMp:40,ap:40}],enemies:[{hp:222,maxHp:300}]}),99,true);
  assert.equal(get('scene').textContent,'Battle status');assert.match(get('partyGrid').innerHTML,/40 AP/);
- platform.window.mistfallLive('offline');assert.equal(get('partyGrid').innerHTML,'');assert.match(get('cardState').textContent,/No reply/);
- action('toggleLive');platform.window.mistfallLive('wrongGame');assert(get('cardTools').hidden);
+ assert.match(get('gameStatus').textContent,/99% speed/);
+ action('resumeGame');action('padGame');action('singleGame');
+ platform.window.mistfallMode(false,true,true);
+ events.touchstart({touches:[{clientX:20,clientY:50}],target:{closest:()=>null}});
+ events.touchend({changedTouches:[{clientX:220,clientY:40}]});
+ assert.deepEqual(controls,['toggle','touch','single','toggle']);
+ platform.window.mistfallStats('loading',100,false);assert.equal(get('partyGrid').innerHTML,'');
+ action('stopGame');assert.equal(controls.length,4);action('endGame');assert.equal(controls.at(-1),'stop');
+ platform.window.mistfallHome('');assert(!get('launcher').hidden);
+ click({quality:'3'});action('dualOff');click({preset:'Restored'});action('playNow');
+ assert.equal(boots.length,1);action('bootMods');assert.equal(boots.length,2);
+ assert.deepEqual(boots[1],[1,platform.Mist.plan(platform.Mist.presets.Restored).entries.flatMap(e=>e.lines).join('+'),false,true]);
+ assert.equal(polls,0);
  assert(!data.get('mistfall-1').includes('enemies'));
 }
 console.log('PASS',variant,'bundled UI logic with DOM doubles, downloads, focus filter, profiles, escaping and conflicts.');

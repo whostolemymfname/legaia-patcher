@@ -1,0 +1,84 @@
+"""Standalone PS1 test, assembled and authored here. No external console data."""
+from pathlib import Path
+import io, struct, pycdlib
+import sys
+root=Path(sys.argv[1])
+root.mkdir(exist_ok=True,parents=True)
+code = [
+    0x3c088002, # lui t0,0x8002
+    0x3c095453, # lui t1,0x5453
+    0x3529494d, # ori t1,t1,0x494d
+    0xad090000, # sw t1,0(t0)
+    0x3c094c4c, # lui t1,0x4c4c
+    0x35294146, # ori t1,t1,0x4146
+    0xad090004, # sw t1,4(t0)
+    0x240a0000, # addiu t2,zero,0
+    0x254a0001, # loop: addiu t2,t2,1
+    0xad0a0008, # sw t2,8(t0)
+    0x1000fffd, # beq zero,zero,loop
+    0x00000000, # nop
+]
+exe=bytearray(4096)
+exe[0:8]=b'PS-X EXE'
+struct.pack_into('<4I',exe,0x10,0x80010000,0,0x80010000,2048)
+struct.pack_into('<I',exe,0x30,0x801ffff0)
+notice=b'Mistfall boot fixture - no gameplay - North America'
+exe[0x4c:0x4c+len(notice)]=notice
+struct.pack_into('<%dI'%len(code),exe,2048,*code)
+boot=b'BOOT = cdrom:\\TEST_123.45;1\r\nTCB = 4\r\nEVENT = 10\r\nSTACK = 801FFFF0\r\n'
+disc=pycdlib.PyCdlib()
+disc.new(interchange_level=1,sys_ident="PLAYSTATION",vol_ident="MISTFALL_TEST",app_ident_str="PLAYSTATION",xa=True)
+for name,blob in [('SYSTEM.CNF',boot),('TEST_123.45',exe)]:
+    (root/name).write_bytes(blob)
+    disc.add_fp(io.BytesIO(blob),len(blob),iso_path='/'+name+';1')
+disc.write(str(root/'probe.iso'))
+disc.close()
+with (root/'probe.iso').open('ab') as f:
+    f.truncate(max(450*2048,f.tell()))
+(root/'probe.cue').write_text('FILE "probe.iso" BINARY\n  TRACK 01 MODE1/2048\n    INDEX 01 00:00:00\n')
+# Raw Mode 2 Form 1 sector header, EDC, and two CD-ROM error correction passes.
+def bcd(n): return ((n//10)<<4)|(n%10)
+edc=[0]*256
+fwd=[0]*256
+back=[0]*256
+for n in range(256):
+    a=n
+    for _ in range(8):
+        a=(a>>1)^(0xd8018001 if a&1 else 0)
+    edc[n]=a
+    fwd[n]=(n<<1)^(0x11d if n&128 else 0)
+    back[n^fwd[n]]=n
+
+def parity(data,rows,cols,mult,inc):
+    assert len(data)==rows*cols
+    result=bytearray(rows*2)
+    for row in range(rows):
+        idx=(row//2)*mult + (row&1)
+        a=b=0
+        for col in range(cols):
+            v=data[idx]
+            idx=(idx+inc)%len(data)
+            b^=v
+            a=fwd[a^v]
+        a=back[fwd[a]^b]
+        result[row]=a
+        result[row+rows]=a^b
+    return result
+
+with (root/'probe.iso').open('rb') as iso,(root/'raw.bin').open('wb') as raw:
+    frame=150
+    while (data:=iso.read(2048)):
+        m,rem=divmod(frame,4500)
+        s,f=divmod(rem,75)
+        sector=bytearray(b'\x00'+b'\xff'*10+b'\x00'+bytes(4)+bytes([0,0,8,0])*2+data)
+        check=0
+        for n in sector[16:]:
+            check=(check>>8)^edc[(check^n)&255]
+        sector.extend(struct.pack('<I',check))
+        sector.extend(parity(sector[12:],86,24,2,86))
+        sector.extend(parity(sector[12:],52,43,86,88))
+        sector[12:16]=bytes([bcd(m),bcd(s),bcd(f),2])
+        assert len(sector)==2352
+        raw.write(sector)
+        frame+=1
+(root/'raw.cue').write_text('FILE "raw.bin" BINARY\n  TRACK 01 MODE2/2352\n    INDEX 01 00:00:00\n')

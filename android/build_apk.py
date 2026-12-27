@@ -1,4 +1,4 @@
-"""Build or verify Mistfall with installed Android SDK tools, no Gradle or downloads."""
+"""Build or verify Mistfall Play with Android SDK and NDK tools, fetching a pinned SwanStation source archive."""
 import argparse
 import json
 import os
@@ -28,25 +28,33 @@ def check(condition, message):
         raise SystemExit(message)
 
 
+NATIVE = ('lib/arm64-v8a/libswancore.so', 'lib/arm64-v8a/libmistfall.so')
+
+
 def verify(path, tool, official=True):
     meta = ET.parse(MANIFEST).getroot().attrib
     version = json.loads((ROOT/'version.json').read_text())['version']
     check(meta[ANDROID+'versionName'] == version, 'Manifest and editor versions differ')
     info = run(*tool('aapt'), 'dump', 'badging', path, capture=True)
-    for key in ["name='com.mistfall.legaia.preview'", "versionName='"+version+"'",
-                "versionCode='"+meta[ANDROID+'versionCode']+"'", "application-label:'Mistfall Preview'",
+    for key in ["name='com.mistfall.legaia.play'", "versionName='"+version+"'",
+                "versionCode='"+meta[ANDROID+'versionCode']+"'", "application-label:'Mistfall Play'",
                 "launchable-activity: name='com.mistfall.legaia.MainActivity'",
-                "sdkVersion:'26'", "targetSdkVersion:'34'"]:
+                "native-code: 'arm64-v8a'", "sdkVersion:'26'", "targetSdkVersion:'34'"]:
         check(key in info, 'Missing package metadata '+key)
-    check([line.strip() for line in info.splitlines() if line.startswith('uses-permission')] ==
-          ["uses-permission: name='android.permission.INTERNET'"], 'Unexpected permissions')
+    check(not any(line.startswith('uses-permission') for line in info.splitlines()), 'Unexpected permissions')
     with ZipFile(path) as package:
+        for lib in NATIVE:
+            header = package.read(lib)[:20]
+            check(header.startswith(b'\x7fELF\x02\x01') and header[18:20] == b'\xb7\x00', 'Expected ARM64 '+lib)
+        notices = package.read('assets/ThirdParty.txt')
+        for name in (b'OpenBIOS', b'SwanStation', b'GNU GENERAL PUBLIC LICENSE', b'libretro API'):
+            check(name in notices, 'Incomplete third-party notices')
         check(package.testzip() is None, 'APK archive error')
         check(package.read('assets/Mistfall-Thor.html') == EDITOR.read_bytes(), 'Editor mismatch')
         check(package.read('classes.dex').startswith(b'dex\n'), 'Missing DEX program')
         check(package.getinfo('resources.arsc').compress_type == ZIP_STORED, 'Compressed resources')
         check(len(package.namelist()) == len(set(package.namelist())), 'Duplicate files')
-        check(all(n in ('AndroidManifest.xml', 'classes.dex', 'resources.arsc',
+        check(all(n in NATIVE or n in ('assets/ThirdParty.txt', 'AndroidManifest.xml', 'classes.dex', 'resources.arsc',
                         'assets/Mistfall-Thor.html', 'res/drawable/mistfall.png')
                   or n.startswith('META-INF/') for n in package.namelist()), 'Unexpected file in APK')
     run(*tool('zipalign'), '-c', '4', path)
@@ -60,6 +68,7 @@ def verify(path, tool, official=True):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--sdk', default=os.getenv('ANDROID_HOME') or os.getenv('ANDROID_SDK_ROOT'))
+    parser.add_argument('--ndk', type=Path, default=os.getenv('ANDROID_NDK_HOME'))
     parser.add_argument('--build-tools', default='34.0.0')
     parser.add_argument('--keystore', type=Path)
     parser.add_argument('--password-file', type=Path)
@@ -84,6 +93,8 @@ def main():
     key, password = args.keystore.resolve(), args.password_file.resolve()
     check(all(p.is_file() and ROOT not in p.parents for p in [key, password]),
           'Use existing private signing files outside the working tree')
+    from native.build import build as build_native
+    ndk = args.ndk or sdk/'ndk/27.3.13750724'
     run(sys.executable, ROOT/'build.py')
     run('node', 'test.cjs')
     run('node', 'card-test.cjs')
@@ -95,15 +106,17 @@ def main():
         stage = Path(tmp)
         tests = stage/'unit-tests'
         tests.mkdir()
-        run('javac', '-encoding', 'UTF-8', '-d', tests,
-            HERE/'src/com/mistfall/legaia/ManagedProfile.java', HERE/'tests/ManagedProfileTest.java')
-        run('java', '-cp', tests, 'com.mistfall.legaia.ManagedProfileTest')
         assets, classes = stage/'assets', stage/'classes'
         assets.mkdir()
         classes.mkdir()
+        build_native(ndk, HERE/'build/swan', stage)
         (assets/EDITOR.name).write_bytes(EDITOR.read_bytes())
         run('javac', '-source', '8', '-target', '8', '-encoding', 'UTF-8',
             '-bootclasspath', jar, '-d', classes, *sorted((HERE/'src').rglob('*.java')))
+        run('javac', '-source', '8', '-target', '8', '-encoding', 'UTF-8', '-bootclasspath', jar,
+            '-classpath', classes, '-d', tests, *sorted((HERE/'tests').glob('*.java')))
+        for probe in ('LiveLinkProbe', 'ManagedProfileTest', 'PlayerPadTest', 'StorageTest'):
+            run('java', '-cp', os.pathsep.join(map(str, (tests, classes, jar))), 'com.mistfall.legaia.'+probe)
         run(*tool('d8'), '--min-api', '26', '--lib', jar, '--output', stage,
             *sorted(classes.rglob('*.class')))
         raw, aligned, signed = stage/'raw.apk', stage/'aligned.apk', stage/'signed.apk'
@@ -111,6 +124,8 @@ def main():
             '-S', HERE/'res', '-A', assets, '-F', raw)
         with ZipFile(raw, 'a', compression=ZIP_DEFLATED) as package:
             package.write(stage/'classes.dex', 'classes.dex')
+            for lib in NATIVE:
+                package.write(stage/lib, lib)
         run(*tool('zipalign'), '-f', '4', raw, aligned)
         run(*tool('apksigner'), 'sign', '--ks', key, '--ks-key-alias', 'mistfall',
             '--ks-pass', 'file:'+str(password), '--out', signed, aligned)

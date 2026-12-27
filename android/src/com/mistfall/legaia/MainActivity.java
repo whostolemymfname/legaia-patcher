@@ -1,6 +1,9 @@
 package com.mistfall.legaia;
 
 import android.app.Activity;
+import android.view.KeyEvent;
+import android.view.MotionEvent;
+import org.json.JSONObject;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Intent;
@@ -22,29 +25,24 @@ import java.nio.charset.StandardCharsets;
 import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
 
-/** Single offline screen. Only the bundled editor gets access to the Android bridge. */
+/** Offline game and companion. Only the bundled editor gets access to the Android bridge. */
 public final class MainActivity extends Activity {
-    private static final int OPEN = 10, SAVE = 11, TREE = 12, CARD = 13;
-    private PartyCard card;
-    private boolean liveBusy;
-    private static final Executor LIVE_WORKER = Executors.newSingleThreadExecutor();
-    private Uri candidate;
-    private boolean readingCard;
+    private static final int OPEN = 10, SAVE = 11;
+    private static final int PLAYER = 100;
+    private PlayerFiles files;
+    private PlayerScreen screen;
+    private boolean importing;
     private static final Executor CARD_WORKER = Executors.newSingleThreadExecutor();
-    private static final Executor FOLDER_WORKER = Executors.newSingleThreadExecutor();
-    private CheatFolder folder;
-    private boolean folderBusy;
     private WebView editor;
     private ValueCallback<Uri[]> selection;
     private String pending;
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
-        folder = new CheatFolder(this);
-        card = new PartyCard(this);
         editor = new WebView(this);
         editor.setBackgroundColor(0xff09131d);
-        setContentView(editor);
+        files=new PlayerFiles(this);
+        screen=new PlayerScreen(this,editor,files);
         WebSettings settings = editor.getSettings();
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
@@ -95,169 +93,38 @@ public final class MainActivity extends Activity {
         Toast.makeText(this, message, Toast.LENGTH_LONG).show();
     }
 
-    private interface FolderWork { String run() throws IOException; }
-
-    // Serialize across Activity recreation. Queries, writes and verification stay off the UI thread.
-    private void submit(final FolderWork work) {
-        folderBusy = true;
-        FOLDER_WORKER.execute(new Runnable() {
-            @Override public void run() {
-                String status;
-                try {
-                    status = work.run();
-                } catch (SecurityException ex) {
-                    status = "denied";
-                } catch (IOException | RuntimeException ex) {
-                    status = "failed";
-                }
-                final String result = status;
-                runOnUiThread(new Runnable() {
-                    @Override public void run() { syncResult(result); }
-                });
-            }
-        });
-    }
-
-    private void syncResult(String status) {
-        folderBusy = false;
-        // Only fixed internal status tokens enter JavaScript. Names come through linkedFolder().
-        if (editor != null) editor.evaluateJavascript("window.mistfallSync('" + status + "')", null);
-    }
-
-    // Bridge calls originate on the WebView worker. All UI state belongs to the main thread.
-    private void cardResult(String value) {
-        readingCard = false;
-        // Only a fixed status or unwrapped standard Base64. Never a filename, URI or exception.
-        if (editor != null) editor.evaluateJavascript("window.mistfallCard('" + value + "')", null);
-    }
-
-    private void readCard(final Uri uri) {
-        readingCard = true;
-        CARD_WORKER.execute(new Runnable() {
-            @Override public void run() {
-                String value;
-                try {
-                    value = card.read(uri);
-                } catch (IOException | RuntimeException ex) {
-                    value = "failed";
-                }
-                final String result = value;
-                runOnUiThread(new Runnable() {
-                    @Override public void run() { cardResult(result); }
-                });
-            }
-        });
-    }
-
     public final class Documents {
-        @JavascriptInterface public void pollParty() {
+        @JavascriptInterface public String playerInfo() {
+            return "{\"ready\":"+files.ready()+",\"name\":"+JSONObject.quote(files.gameName())+
+                    ",\"bios\":"+files.hasBios()+",\"card\":"+files.hasCard()+"}";
+        }
+        @JavascriptInterface public void launchGame(final int scale,final String codes,
+                                                   final boolean two,final boolean touch) {
             runOnUiThread(new Runnable() {
                 @Override public void run() {
-                    if (editor == null || liveBusy) return;
-                    liveBusy = true;
-                    LIVE_WORKER.execute(new Runnable() {
-                        @Override public void run() {
-                            final String result = LiveParty.poll();
-                            runOnUiThread(new Runnable() {
-                                @Override public void run() {
-                                    liveBusy = false;
-                                    if (editor != null) editor.evaluateJavascript(
-                                            "window.mistfallLive(" + org.json.JSONObject.quote(result) + ")", null);
-                                }
-                            });
-                        }
-                    });
+                    if (editor==null || importing || screen.running()) return;
+                    screen.begin(scale,codes,two,touch);
                 }
             });
         }
-
-        @JavascriptInterface public boolean hasCard() { return card.current() != null; }
-
-        @JavascriptInterface public void partyCard(final String action) {
+        @JavascriptInterface public void playerControl(final String action) {
             runOnUiThread(new Runnable() {
-                @Override public void run() {
-                    if (editor == null || readingCard) return;
-                    if ("choose".equals(action)) {
-                        readingCard = true;
-                        candidate = null;
-                        try {
-                            startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
-                                    .addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
-                                    .addFlags(PartyCard.READ | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION), CARD);
-                        } catch (RuntimeException ex) {
-                            cardResult("failed");
-                        }
-                    } else if ("remember".equals(action) && candidate != null) {
-                        boolean saved = card.remember(candidate);
-                        candidate = null;
-                        cardResult(saved ? "remembered" : "temporary");
-                    } else if ("refresh".equals(action)) {
-                        readCard(card.current());
-                    } else if ("clear".equals(action)) {
-                        candidate = null;
-                        card.clear();
-                        cardResult("cleared");
-                    } else {
-                        cardResult("failed");
-                    }
-                }
+                @Override public void run() { if (editor!=null) screen.control(action); }
             });
         }
-
-        @JavascriptInterface public String linkedFolder() { return folder.label(); }
-
-        @JavascriptInterface public void linkBeta() {
+        @JavascriptInterface public void fileForGame(final int kind) {
             runOnUiThread(new Runnable() {
                 @Override public void run() {
-                    if (editor == null || folderBusy) return;
-                    folderBusy = true;
-                    try {
-                        startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)
-                                .addFlags(CheatFolder.ACCESS | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION
-                                        | Intent.FLAG_GRANT_PREFIX_URI_PERMISSION), TREE);
-                    } catch (RuntimeException ex) {
-                        syncResult("denied");
-                    }
-                }
-            });
-        }
-
-        @JavascriptInterface public void applyBeta(final String text) {
-            runOnUiThread(new Runnable() {
-                @Override public void run() {
-                    if (editor == null || folderBusy) return;
-                    submit(new FolderWork() {
-                        @Override public String run() throws IOException { return folder.apply(text); }
-                    });
-                }
-            });
-        }
-
-        @JavascriptInterface public void unlinkBeta() {
-            runOnUiThread(new Runnable() {
-                @Override public void run() {
-                    if (editor == null || folderBusy) return;
-                    submit(new FolderWork() {
-                        @Override public String run() throws IOException { return folder.unlink(); }
-                    });
-                }
-            });
-        }
-
-        @JavascriptInterface public void launchDuckStation() {
-            runOnUiThread(new Runnable() {
-                @Override public void run() {
-                    if (editor == null || folderBusy) return;
-                    try {
-                        Intent launch = getPackageManager().getLaunchIntentForPackage("com.github.stenzek.duckstation");
-                        if (launch == null) {
-                            notice("Couldn't find DuckStation. Open it from your apps.");
-                            return;
-                        }
-                        startActivity(launch);
-                    } catch (RuntimeException ex) {
-                        notice("Couldn't launch DuckStation. Open it from your apps.");
-                    }
+                    if (kind<1 || kind>4 || editor==null || importing || screen.running()) return;
+                    importing=true;
+                    Intent request = new Intent(kind==PlayerFiles.EXPORT ?
+                            Intent.ACTION_CREATE_DOCUMENT : Intent.ACTION_OPEN_DOCUMENT);
+                    request.addCategory(Intent.CATEGORY_OPENABLE);
+                    if (kind==PlayerFiles.EXPORT)
+                        request.setType("application/octet-stream").putExtra(Intent.EXTRA_TITLE,"Mistfall-Legaia.mcd");
+                    else request.setType("*/*").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                    try { startActivityForResult(request,PLAYER+kind); }
+                    catch (RuntimeException ex) { transferDone("Android could not open the picker."); }
                 }
             });
         }
@@ -330,23 +197,32 @@ public final class MainActivity extends Activity {
         super.onActivityResult(request, result, data);
         final Uri url = result == RESULT_OK && data != null ? data.getData() : null;
         boolean valid = url != null && "content".equals(url.getScheme());
-        if (request == CARD) {
-            if (!valid) {
-                cardResult(result == RESULT_OK ? "failed" : "cancelled");
-                return;
-            }
-            candidate = url;
-            readCard(url);
-        } else if (request == TREE) {
-            if (!valid) {
-                syncResult(result == RESULT_OK ? "denied" : "cancelled");
-                return;
-            }
-            final int flags = data.getFlags();
-            submit(new FolderWork() {
-                @Override public String run() throws IOException { return folder.link(url, flags); }
+        if (request>PLAYER && request<=PLAYER+4) {
+            if (!valid) { transferDone(""); return; }
+            importing=true;
+            final int kind=request-PLAYER;
+            CARD_WORKER.execute(new Runnable() {
+                @Override public void run() {
+                    String status;
+                    try {
+                        status=files.transfer(kind,url,new PlayerFiles.Progress() {
+                            @Override public void update(final int percent) {
+                                runOnUiThread(new Runnable() {
+                                    @Override public void run() {
+                                        if (editor!=null) editor.evaluateJavascript("window.mistfallProgress("+percent+")",null);
+                                    }
+                                });
+                            }
+                        });
+                    } catch (IOException ex) { status=ex.getMessage(); }
+                    catch (RuntimeException ex) { status="Cannot open this document. Choose a local file."; }
+                    final String done=status==null?"Transfer interrupted. Please try again.":status;
+                    runOnUiThread(new Runnable() { @Override public void run() { transferDone(done); } });
+                }
             });
-        } else if (request == OPEN && selection != null) {
+            return;
+        }
+        if (request == OPEN && selection != null) {
             ValueCallback<Uri[]> callback = selection;
             selection = null;
             callback.onReceiveValue(valid ? new Uri[]{url} : null);
@@ -379,7 +255,36 @@ public final class MainActivity extends Activity {
         }
     }
 
+    void transferDone(String message) {
+        importing=false;
+        if (editor!=null) editor.evaluateJavascript("window.mistfallHome("+JSONObject.quote(message)+")",null);
+    }
+    @Override public boolean dispatchKeyEvent(KeyEvent event) {
+        return (screen!=null && screen.key(event)) || super.dispatchKeyEvent(event);
+    }
+    @Override public boolean dispatchGenericMotionEvent(MotionEvent event) {
+        return (screen!=null && screen.motion(event)) || super.dispatchGenericMotionEvent(event);
+    }
+    @Override protected void onStart() {
+        super.onStart();
+        screen.foreground(true);
+    }
+    @Override protected void onStop() {
+        screen.foreground(false);
+        super.onStop();
+    }
     @Override public void onBackPressed() {
+        if (screen.running()) {
+            editor.evaluateJavascript("Boolean(window.mistfallDialog && window.mistfallDialog())",
+                    new ValueCallback<String>() {
+                        @Override public void onReceiveValue(String result) {
+                            if (editor!=null && !"true".equals(result)) screen.toggle();
+                        }
+                    });
+            return;
+        }
+        if (importing) { notice("Please let the import finish."); return; }
+
         editor.evaluateJavascript("Boolean(window.mistfallBack && window.mistfallBack())",
                 new ValueCallback<String>() {
                     @Override public void onReceiveValue(String consumed) {
@@ -391,6 +296,7 @@ public final class MainActivity extends Activity {
     @Override protected void onDestroy() {
         if (selection != null) selection.onReceiveValue(null);
         selection = null;
+        screen.destroy();
         editor.removeJavascriptInterface("MistfallAndroid");
         editor.destroy();
         editor = null;

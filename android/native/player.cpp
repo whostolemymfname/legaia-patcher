@@ -1,0 +1,197 @@
+#include "player.h"
+#include "video.h"
+
+#include <cstdarg>
+#include <cstdio>
+#include <cstring>
+#include <string>
+#ifdef __ANDROID__
+#include <android/log.h>
+#endif
+
+extern "C" const char* mistfall_disc_id(void);
+
+namespace player {
+namespace {
+struct Session {
+    bool initialized = false, loaded = false, quitting = false, hardware = false;
+    std::string system, save, path;
+    int scale = 3;
+    uint16_t buttons = 0;
+    double frequency = 60.0;
+    int16_t* samples = nullptr;
+    int length = 0, capacity = 0;
+};
+Session s;
+
+void RETRO_CALLCONV log(enum retro_log_level level, const char* format, ...) {
+    if (level < RETRO_LOG_WARN) return;
+    va_list args;
+    va_start(args, format);
+#ifdef __ANDROID__
+    __android_log_vprint(ANDROID_LOG_WARN,"MistfallCore",format,args);
+#else
+    vfprintf(stderr, format, args);
+#endif
+    va_end(args);
+}
+const char* option(const char* key) {
+    if (!key || strncmp(key,"swanstation_",12) != 0) return nullptr;
+    key += 12;
+    if (!strcmp(key,"GPU_Renderer")) return s.scale == 1 ? "Software" : "OpenGL";
+    if (!strcmp(key,"GPU_ResolutionScale")) {
+        switch (s.scale) {
+            case 2: return "2";
+            case 3: return "3";
+            case 5: return "5";
+            default: return "1";
+        }
+    }
+    if (!strcmp(key,"GPU_PGXPEnable") || !strcmp(key,"GPU_PGXPTextureCorrection"))
+        return s.scale >= 3 ? "true" : "false";
+    if (!strcmp(key,"GPU_TrueColor")) return s.scale > 1 ? "true" : "false";
+    if (!strcmp(key,"CPU_ExecutionMode")) return "Recompiler";
+    if (!strcmp(key,"MemoryCards_Card1Type")) return "Libretro";
+    if (!strcmp(key,"MemoryCards_Card2Type")) return "None";
+    if (!strcmp(key,"BIOS_PathNTSCU")) return "scph5501.bin";
+    if (!strcmp(key,"BIOS_PatchFastBoot")) return "false";
+    // The pinned core uses per-setting defaults when an option is absent.
+    return nullptr;
+}
+void timing(const retro_system_av_info& av) {
+    if (av.timing.fps > 40 && av.timing.fps < 75) s.frequency = av.timing.fps;
+    video::geometry(av.geometry.max_width,av.geometry.max_height);
+}
+bool RETRO_CALLCONV environment(unsigned cmd, void* data) {
+    switch (cmd) {
+        case RETRO_ENVIRONMENT_GET_SYSTEM_DIRECTORY:
+        case RETRO_ENVIRONMENT_GET_CORE_ASSETS_DIRECTORY:
+            *static_cast<const char**>(data) = s.system.c_str(); return true;
+        case RETRO_ENVIRONMENT_GET_SAVE_DIRECTORY:
+            *static_cast<const char**>(data) = s.save.c_str(); return true;
+        case RETRO_ENVIRONMENT_GET_LOG_INTERFACE:
+            static_cast<retro_log_callback*>(data)->log = log; return true;
+        case RETRO_ENVIRONMENT_GET_VARIABLE: {
+            auto* v = static_cast<retro_variable*>(data);
+            v->value = option(v->key); return v->value != nullptr;
+        }
+        case RETRO_ENVIRONMENT_GET_VARIABLE_UPDATE:
+            *static_cast<bool*>(data) = false; return true;
+        case RETRO_ENVIRONMENT_GET_CORE_OPTIONS_VERSION:
+            *static_cast<unsigned*>(data) = 2; return true;
+        case RETRO_ENVIRONMENT_SET_CORE_OPTIONS_V2_INTL:
+        case RETRO_ENVIRONMENT_SET_CORE_OPTIONS_V2:
+        case RETRO_ENVIRONMENT_GET_INPUT_BITMASKS:
+        case RETRO_ENVIRONMENT_SET_CONTROLLER_INFO:
+        case RETRO_ENVIRONMENT_SET_INPUT_DESCRIPTORS:
+        case RETRO_ENVIRONMENT_SET_SUPPORT_NO_GAME:
+            return true;
+        case RETRO_ENVIRONMENT_GET_CAN_DUPE:
+            *static_cast<bool*>(data) = true; return true;
+        case RETRO_ENVIRONMENT_SET_PIXEL_FORMAT: {
+            auto format = *static_cast<retro_pixel_format*>(data);
+            if (format != RETRO_PIXEL_FORMAT_RGB565 && format != RETRO_PIXEL_FORMAT_XRGB8888
+                    && format != RETRO_PIXEL_FORMAT_0RGB1555) return false;
+            video::pixel(format); return true;
+        }
+        case RETRO_ENVIRONMENT_GET_PREFERRED_HW_RENDER:
+            *static_cast<unsigned*>(data) = RETRO_HW_CONTEXT_OPENGLES_VERSION; return true;
+        case RETRO_ENVIRONMENT_SET_HW_RENDER:
+            return video::hardware(static_cast<retro_hw_render_callback*>(data));
+        case RETRO_ENVIRONMENT_SET_SYSTEM_AV_INFO:
+            timing(*static_cast<retro_system_av_info*>(data)); return true;
+        case RETRO_ENVIRONMENT_SET_GEOMETRY:
+            return true;
+        case RETRO_ENVIRONMENT_SHUTDOWN:
+            s.quitting = true; return true;
+        default: return false;
+    }
+}
+void RETRO_CALLCONV frame(const void* data, unsigned w, unsigned h, size_t pitch) {
+    if (data) s.hardware = data == RETRO_HW_FRAME_BUFFER_VALID;
+    video::refresh(data, w, h, pitch);
+}
+size_t RETRO_CALLCONV audio(const int16_t* src, size_t frames) {
+    size_t available = (s.capacity - s.length) / 2;
+    size_t n = frames < available ? frames : available;
+    if (n && s.samples) {
+        memcpy(s.samples+s.length, src, n*4);
+        s.length += static_cast<int>(n*2);
+    }
+    return frames;
+}
+void RETRO_CALLCONV single(int16_t l,int16_t r) {
+    const int16_t pair[] = {l,r};
+    audio(pair,1);
+}
+void RETRO_CALLCONV poll() {}
+int16_t RETRO_CALLCONV input(unsigned port, unsigned device, unsigned, unsigned id) {
+    if (port || device != RETRO_DEVICE_JOYPAD) return 0;
+    if (id == RETRO_DEVICE_ID_JOYPAD_MASK) return static_cast<int16_t>(s.buttons);
+    return id < 16 ? ((s.buttons >> id) & 1) : 0;
+}
+uint8_t* memory(unsigned id, size_t size) {
+    if (!s.loaded || retro_get_memory_size(id) != size) return nullptr;
+    return static_cast<uint8_t*>(retro_get_memory_data(id));
+}
+}
+
+bool boot(const char* path, const char* system, const char* save, int scale) {
+    if (s.initialized || retro_api_version() != RETRO_API_VERSION) return false;
+    s.system = system;
+    s.save = save;
+    s.path = path ? path : "";
+    s.scale = scale;
+    retro_set_environment(environment);
+    retro_set_video_refresh(frame);
+    retro_set_audio_sample(single);
+    retro_set_audio_sample_batch(audio);
+    retro_set_input_poll(poll);
+    retro_set_input_state(input);
+    retro_init();
+    s.initialized = true;
+    retro_set_controller_port_device(0, RETRO_DEVICE_JOYPAD);
+    retro_game_info game{};
+    game.path = s.path.c_str();
+    if (!retro_load_game(path ? &game : nullptr)) return false;
+    s.loaded = true;
+    retro_system_av_info av{};
+    retro_get_system_av_info(&av);
+    timing(av);
+    video::reset();
+    return !video::failed() && ram() && card() && av.timing.sample_rate == 44100.0;
+}
+
+const char* serial() { return s.loaded ? mistfall_disc_id() : ""; }
+void patches(const char* code) {
+    retro_cheat_reset();
+    if (code && *code) retro_cheat_set(0, true, code);
+}
+int run(int buttons, int16_t* samples, int capacity) {
+    if (!s.loaded || s.quitting) return -1;
+    s.buttons = static_cast<uint16_t>(buttons);
+    s.length = 0;
+    s.capacity = capacity;
+    s.samples = samples;
+    retro_run();
+    s.samples = nullptr;
+    s.capacity = 0;
+    return video::failed() || s.quitting ? -1 : s.length;
+}
+uint8_t* ram() { return memory(RETRO_MEMORY_SYSTEM_RAM, 2097152); }
+uint8_t* card() { return memory(RETRO_MEMORY_SAVE_RAM, 131072); }
+double fps() { return s.frequency; }
+bool accelerated() { return s.hardware; }
+
+void stop() {
+    if (s.initialized) {
+        if (s.loaded) {
+            retro_cheat_reset();
+            video::destroy();
+            retro_unload_game();
+        }
+        retro_deinit();
+    }
+    s = Session{};
+}
+}

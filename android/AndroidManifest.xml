@@ -1,23 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="com.mistfall.legaia.preview" android:versionCode="4" android:versionName="0.4.0-preview.1">
+    package="com.mistfall.legaia.play" android:versionCode="5" android:versionName="0.5.0-alpha.1">
     <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="34" />
-    <!-- DatagramSocket to RetroArch on 127.0.0.1 only. The WebView stays offline. -->
-    <uses-permission android:name="android.permission.INTERNET" />
-    <queries>
-        <package android:name="com.github.stenzek.duckstation" />
-    </queries>
-    <application android:label="Mistfall Preview" android:icon="@drawable/mistfall"
+    <uses-feature android:glEsVersion="0x00030000" android:required="true" />
+    <application android:label="Mistfall Play" android:extractNativeLibs="true" android:icon="@drawable/mistfall"
         android:allowBackup="false" android:usesCleartextTraffic="false"
         android:hardwareAccelerated="true" android:resizeableActivity="true"
         android:theme="@android:style/Theme.Material.NoActionBar">
         <activity android:name="com.mistfall.legaia.MainActivity"
-            android:exported="true"
+            android:exported="true" android:launchMode="singleTask"
             android:configChanges="orientation|screenSize|smallestScreenSize|keyboardHidden|screenLayout|uiMode">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <activity android:name="com.mistfall.legaia.CompanionActivity" android:exported="false"
+            android:taskAffinity="com.mistfall.legaia.play.bottom" android:excludeFromRecents="true"
+            android:configChanges="orientation|screenSize|smallestScreenSize|keyboardHidden|screenLayout|uiMode"/>
     </application>
 </manifest>

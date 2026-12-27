@@ -1,16 +1,24 @@
 # Mistfall releases
 
+## 0.5.0-alpha.1 · Mistfall Play
+
+- [One ARM64 APK](PLAY.md) with SwanStation, OpenBIOS, CHD import, audio, gamepad and optional touch controls.
+- Dual display and single-screen swipe menu. Direct party snapshots replace the optional network connection. No Android Internet permission.
+- Start with original rules or choose patches at launch. Choose 1× software or 2×, 3× and 5× hardware rendering.
+- Import a raw US Legaia card before the first save. Export it separately from settings. Mistfall Play has separate storage from previous packages.
+- [Checks and limitations](TESTING.md) include a generated test CHD. Physical Thor and retail testing are pending.
+
 ## 0.4.0-preview.1 · Thor companion
 
 - Separate preview APK with a sample battle, swiping between Party, Arts and Visuals, and AP-aware Arts costs.
-- Experimental local RetroArch link for field HP, MP, AP, gold and playtime, plus battle-specific party and enemy gauges. [Setup and device test](COMPANION.md).
+- Experimental local RetroArch link for field HP, MP, AP, gold and playtime, plus battle-specific party and enemy gauges. [Setup and device test](https://github.com/whostolemymfname/legaia-patcher/blob/companion-preview/COMPANION.md).
 - SwanStation 2×, 3× and 5× per-game graphics presets. Test performance on the handheld.
 - Optional read-only US memory-card view. The Android preview can remember one card and check for saves while visible.
 - Update links point to preview downloads. Stable v0.3 remains separate.
 
 ## 0.3.0 · Link DuckStation Beta
 
-- [Update the Thor app](https://github.com/whostolemymfname/legaia-patcher/blob/main/dist/Mistfall.apk?raw=true) over v0.2.0. Back up DuckStation and [link the same Cheats folder](README.md#link-duckstation-beta-on-the-thor) in both apps.
+- [Update the Thor app](https://github.com/whostolemymfname/legaia-patcher/blob/main/dist/Mistfall.apk?raw=true) over v0.2.0. Back up DuckStation and [link the same Cheats folder](https://github.com/whostolemymfname/legaia-patcher/blob/main/README.md#link-duckstation-beta-on-the-thor) in both apps.
 - **Apply & launch** writes the selected codes as one **Mistfall → Active profile** entry, verifies the file and opens DuckStation. Enable that entry on first use. **Apply only** leaves the emulator where it is.
 - **Turn off Mistfall** clears the linked codes. **Unlink** releases folder access and leaves the file alone.
 - The app checks for file ownership and external edits, blocks conflicting code sets, and attempts to restore the previous contents if writing fails.

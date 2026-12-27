@@ -1,0 +1,215 @@
+package com.mistfall.legaia;
+
+import android.media.AudioAttributes;
+import android.media.AudioFormat;
+import android.media.AudioTrack;
+import android.os.SystemClock;
+import android.view.Surface;
+import java.io.IOException;
+import java.nio.ByteBuffer;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executor;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.locks.LockSupport;
+
+/** Only the single serial executor calls JNI, including lifecycle and frame boundaries. */
+final class Swan implements Runnable {
+    private static native int launch(Surface target, String game, String system, String saves,
+                                     int scale, String codes, byte[] card);
+    private static native boolean display(Surface target);
+    private static native int step(int buttons, short[] audio);
+    private static native ByteBuffer memory(boolean card);
+    private static native double rate();
+    private static native boolean accelerated();
+    private static native void close();
+    private static final Executor WORKER = Executors.newSingleThreadExecutor();
+
+    interface Listener {
+        void status(String values, int speed, boolean hardware);
+        void finished(String error);
+        void problem(String message);
+    }
+
+    private final PlayerFiles files;
+    private final PlayerPad pad;
+    private final int scale;
+    private final String codes;
+    private final Listener listener;
+    private final short[] pcm = new short[32768];
+    private final CardStore store;
+    private AudioTrack speaker;
+    private boolean started, ended, bound, playing, scheduled, saveWarning;
+    private volatile boolean closing;
+    private long nextFrame, lastStats, lastCheck, speedStart;
+    private int frames, speed;
+    private String previous = "";
+
+    Swan(PlayerFiles files, PlayerPad pad, int scale, String codes, Listener listener) {
+        this.files = files;
+        this.pad = pad;
+        this.scale = scale;
+        this.codes = codes;
+        this.listener = listener;
+        store = new CardStore(files.cardPath());
+    }
+
+    private void schedule() {
+        if (started && bound && playing && !closing && !ended && !scheduled) {
+            scheduled = true;
+            WORKER.execute(this);
+        }
+    }
+
+    void bind(final Surface surface) {
+        final CountDownLatch done = new CountDownLatch(1);
+        WORKER.execute(new Runnable() {
+            @Override public void run() {
+                try {
+                    if (ended || closing) return;
+                    bound = false;
+                    if (surface == null) {
+                        suspend();
+                        if (started && !display(null)) finish("Display disconnected. Reopen the game.");
+                    } else if (surface.isValid()) {
+                        if (!started) start(surface);
+                        else if (!display(surface)) { finish("Could not restore the game display."); return; }
+                        bound = started && !ended;
+                        schedule();
+                    }
+                } catch (IOException | RuntimeException ex) {
+                    finish(ex instanceof IOException ? ex.getMessage() : "Could not start the game. Check your CHD.");
+                } catch (LinkageError ex) {
+                    finish("The emulator could not load. Install the ARM64 APK on a compatible device.");
+                } finally { done.countDown(); }
+            }
+        });
+        if (surface == null) {
+            // SurfaceHolder requires that a renderer stop using the old window before returning.
+            try { done.await(1500,TimeUnit.MILLISECONDS); }
+            catch (InterruptedException ex) { Thread.currentThread().interrupt(); }
+        }
+    }
+
+    private void start(Surface surface) throws IOException {
+        byte[] card = store.load();
+        System.loadLibrary("mistfall");
+        boolean ok = false;
+        try {
+            int result = launch(surface,files.gamePath(),files.systemDir(),files.saveDir(),scale,codes,card);
+            if (result == 1) throw new IOException("Could not open the GLES display.");
+            if (result == 3) throw new IOException("This disc was not identified as SCUS-94254. Check your US Legaia CHD.");
+            if (result != 0) throw new IOException("Boot failed. Try 1× compatibility mode and check the CHD and BIOS.");
+            store.sample(memory(true),SystemClock.elapsedRealtime(),false);
+            ok = true;
+            started = true;
+        } finally {
+            if (!ok) close();
+        }
+        try {
+            int stereo = AudioFormat.CHANNEL_OUT_STEREO, format = AudioFormat.ENCODING_PCM_16BIT;
+            int bytes = Math.max(12288,AudioTrack.getMinBufferSize(44100,stereo,format)*2);
+            speaker = new AudioTrack.Builder().setAudioAttributes(new AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_GAME).setContentType(AudioAttributes.CONTENT_TYPE_MOVIE).build())
+                    .setAudioFormat(new AudioFormat.Builder().setSampleRate(44100).setEncoding(format)
+                            .setChannelMask(stereo).build()).setBufferSizeInBytes(bytes)
+                    .setTransferMode(AudioTrack.MODE_STREAM).build();
+        } catch (RuntimeException ex) { audioLost(); }
+    }
+
+    private void audioLost() {
+        if (speaker != null) speaker.release();
+        speaker = null;
+        listener.problem("Audio unavailable. Continuing silently.");
+    }
+
+    private void save(long now, boolean flush) {
+        try {
+            store.sample(memory(true),now,flush);
+            if (saveWarning) listener.problem("Memory card is writable again.");
+            saveWarning = false;
+        } catch (IOException | RuntimeException ex) {
+            if (!saveWarning) listener.problem("Memory card write failed. Check free space before quitting.");
+            saveWarning = true;
+        }
+    }
+
+    private void stats(boolean pause) {
+        String current = LiveParty.read(memory(false),pause);
+        if (!current.equals(previous) || frames == 0 || pause) {
+            previous = current;
+            listener.status(current, pause ? 0 : speed, accelerated());
+        }
+    }
+
+    @Override public void run() {
+        scheduled = false;
+        if (!playing || !started || !bound || ended || closing) return;
+        try {
+            long start = System.nanoTime();
+            int samples = step(pad.buttons(),pcm);
+            if (samples < 0) { finish("The display stopped. Try 1× compatibility mode."); return; }
+            if (speaker != null && samples > 0) {
+                try {
+                    if (speaker.getPlayState() != AudioTrack.PLAYSTATE_PLAYING) speaker.play();
+                    if (speaker.write(pcm,0,samples) < 0) audioLost();
+                } catch (RuntimeException ex) { audioLost(); }
+            }
+            long now = SystemClock.elapsedRealtime();
+            if (speedStart == 0) speedStart = now;
+            ++frames;
+            if (now-speedStart >= 1000) {
+                speed = (int)Math.round(frames*100000.0/((now-speedStart)*rate()));
+                frames = 0;
+                speedStart = now;
+                lastStats = 0;
+            }
+            if (now-lastStats >= 250) { stats(false); lastStats = now; }
+            if (now-lastCheck >= 250) { save(now,false); lastCheck = now; }
+            long interval = (long)(1e9 / rate());
+            if (nextFrame < start-interval*3) nextFrame = start;
+            nextFrame += interval;
+            long wait = nextFrame-System.nanoTime();
+            if (wait > 0) LockSupport.parkNanos(wait);
+            schedule();
+        } catch (RuntimeException ex) { finish("Emulation stopped unexpectedly."); }
+    }
+
+    private void suspend() {
+        if (!started) return;
+        if (speaker != null) {
+            try { speaker.pause(); speaker.flush(); } catch (RuntimeException ex) { audioLost(); }
+        }
+        nextFrame = speedStart = frames = speed = 0;
+        save(SystemClock.elapsedRealtime(),true);
+        stats(true);
+    }
+
+    void play(final boolean on) {
+        WORKER.execute(new Runnable() {
+            @Override public void run() {
+                if (ended || closing || playing == on) return;
+                playing = on;
+                if (on) schedule(); else suspend();
+            }
+        });
+    }
+
+    void stop() {
+        closing = true;
+        WORKER.execute(new Runnable() { @Override public void run() { finish(""); } });
+    }
+
+    private void finish(String error) {
+        if (ended) return;
+        ended = true;
+        if (started) {
+            save(SystemClock.elapsedRealtime(),true);
+            if (saveWarning) error = "Could not save the latest card. Check free storage. The previous file was kept.";
+            if (speaker != null) speaker.release();
+            close();
+            started = false;
+        }
+        listener.finished(error == null ? "Could not open the game files." : error);
+    }
+}
