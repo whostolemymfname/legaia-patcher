@@ -1,0 +1,289 @@
+(() => {
+'use strict';
+const $=id=>document.getElementById(id);
+const esc=x=>String(x).replace(/[<>&"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const shapes={
+  tune:'M4 6h4m4 0h8M4 12h10m4 0h2M4 18h2m4 0h10 M8 4h4v4H8zM14 10h4v4h-4zM6 16h4v4H6z',
+  download:'M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5',upload:'M12 16V3M7 8l5-5 5 5M4 15v5h16v-5',
+  book:'M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14',
+  layers:'M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5',
+  folder:'M2 6q0-2 2-2h6l2 3h8q2 0 2 2v9q0 2-2 2H4q-2 0-2-2zM2 10h20',
+  disc:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0M5 12q1-6 7-7M19 12q-1 6-7 7',
+  shield:'M12 2q4 3 8 3v7q-1 6-8 10-7-4-8-10V5q4 0 8-3zM8 12l3 3 5-6',
+  swords:'M3 3l5 1 11 13-2 2L4 8zM14 20l6-6M18 18l3 3M13 9l4-5 4-1-1 5-4 4M10 14l-4 5-2-2 4-4M4 14l6 6M6 18l-3 3',
+  spark:'m10 3 2.2 7L19 12l-6.8 2.1L10 21l-2.2-6.9L1 12l6.8-2zM19 2v6M16 5h6M20 17v4M18 19h4',
+  coin:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 7l4 5-4 5-4-5z',
+  coins:'M16 9A7 7 0 1 1 2 9a7 7 0 0 1 14 0M17 9a6.5 6.5 0 1 1-8 8M9 6v6M7 7h3q2 1 0 2H8q-2 1 0 2h3',
+  steps:'M8 14c-5 0-6-2-5-7s6-6 7-1-2 5-2 8zM4 17l4 1q0 4-4 2zM16 12c-3-6 0-9 3-7s4 10 1 10l-4 1zM17 19l4-1q1 4-4 4z',
+  flame:'M10 2q5 2 5 9 3-2 3-5c9 16-9 20-13 12Q2 13 7 8q0 3 2 4 3-6 1-10z',
+  save:'M4 3h13l4 4v14H3V3zM7 3v6h9V3M7 21v-8h10v8',
+  fish:'M2 12q8-10 15-1l5-4v10l-5-4Q9 22 2 12zM8 8q3 4 0 8M6 12h.5',
+  reset:'M3 10a9 9 0 1 1 2 8M3 4v6h6',plus:'M4 12h16M12 4v16',
+  x:'M5 5l14 14M19 5 5 19',copy:'M9 8h12v13H9zM5 16H3V3h12v2',
+  expand:'M3 9V3h6M15 3h6v6M21 15v6h-6M9 21H3v-6',star:'M12 2l3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z',
+  leaf:'M20 3C17 6 6 2 4 12q-1 7 7 7Q20 20 20 3zM3 22l12-12',
+  compass:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M16 8l-2 6-6 2 2-6z',
+  remove:'M4 6h16M9 6V3h6v3M6 7l1 14h10l1-14M10 10v7M14 10v7'
+};
+const icon=name=>`<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${shapes[name]}"/></svg>`;
+document.querySelectorAll('[data-icon]').forEach(el=>el.insertAdjacentHTML('afterbegin',icon(el.dataset.icon)));
+let s={...Mist.presets.Restored},mods=[],page='patches',format='cht',single='',hero='Vahn',seq='',stars=[],profiles=[],persist=true;
+const edition='@EDITION@',version='@VERSION@';
+const project='https://github.com/whostolemymfname/legaia-patcher';
+const stable=project+'/blob/@BRANCH@/';
+const latest=which=>stable+'dist/Mistfall-'+which+'.html?raw=true';
+function updates(){
+ const other=edition==='Thor'?'Solo':'Thor';
+ modal('Updates',`<div class="between"><strong>Mistfall ${edition}</strong><span class="pill">Installed v${version}</span></div>
+ <p>Download the newest ${edition} build from the private GitHub repository. Sign in to GitHub in this browser if asked.</p>
+ <a class="gold wide" href="${latest(edition)}" target="_blank" rel="noopener noreferrer">${icon('download')} Get latest ${edition}</a>
+ <p class="quiet"><a href="${stable}CHANGELOG.md" target="_blank" rel="noopener noreferrer">Version history</a> · <a href="${latest(other)}" target="_blank" rel="noopener noreferrer">Get ${other} instead</a></p>
+ <section class="updatebox"><h3>Keep your settings</h3>
+ <p>Before switching files, back up all profiles, current choices, mods and starred Arts. Open the new HTML in your browser, then use Updates → Restore.</p>
+ <div class="inline flow"><button class="outline" data-action="backup">${icon('download')} Back up</button><button class="ghost" data-action="restore">${icon('upload')} Restore</button></div>
+ <p class="quiet" id="modalmsg" role="status"></p>
+ <p class="quiet">The button always requests the latest file, even when you already have it. If GitHub shows source, choose Download raw file. An app update leaves your CHD and DuckStation settings alone.</p></section>`);
+}
+function backup(){
+ const raw=JSON.stringify({mistfallBackup:1,serial:Mist.serial,version,edition,active:Mist.profile(s,mods),profiles,stars});
+ download(raw,'Mistfall-backup-'+edition+'-'+version+'.json','application/json');
+ $('modalmsg').textContent='Keep the JSON from Downloads until you have restored it in the new build.';
+}
+function restoreLibrary(raw){
+ const x=JSON.parse(raw);
+ const bad=()=>{throw Error('Choose a complete SCUS-94254 backup made in Updates.')};
+ if(!x||x.mistfallBackup!==1||x.serial!==Mist.serial||!Array.isArray(x.profiles)||x.profiles.length>20||!Array.isArray(x.stars)||x.stars.length>60)bad();
+ const active=Mist.readProfile(x.active);
+ const seen=new Set();
+ const next=x.profiles.map(p=>{
+   if(!p||typeof p.name!=='string'||!p.name.trim()||p.name.length>40||seen.has(p.name.toLowerCase()))bad();
+   seen.add(p.name.toLowerCase());
+   const item=Mist.readProfile(p.raw);
+   return {name:p.name,raw:Mist.profile(item.settings,item.mods)};
+ });
+ const valid=new Set(Object.entries(Arts).flatMap(([n,list])=>list.map(a=>n+':'+a[1])));
+ if(!x.stars.every(star=>valid.has(star))||new Set(x.stars).size!==x.stars.length)bad();
+ if(!confirm('Replace this browser’s current choices, '+profiles.length+' saved profiles and favorites with the backup ('+next.length+' profiles, '+x.stars.length+' favorites)? Only restore a backup you trust.'))return;
+ profiles=next;stars=x.stars;s=active.settings;mods=active.mods;
+ store();render();if(page==='arts')renderArts();
+ $('modal').close();toast(persist?'Backup restored. Review enabled mods before export.':'Loaded for this session. Keep your backup.');
+}
+let pinnedOnly=false,returnTab='patches',returnY=0;
+function quickArts(){
+ returnY=window.scrollY||0;returnTab=page;switchTab('arts');window.scrollTo(0,0);
+}
+function returnEditor(){
+ focusMode(false);switchTab(returnTab);window.scrollTo(0,returnY)
+}
+function pinned(){
+ pinnedOnly=!pinnedOnly;
+ $('pinned').setAttribute('aria-pressed',String(pinnedOnly));renderArts();
+}
+
+
+const notes={
+ Restored:'Keep the original battles and restore the higher EXP and gold payouts.',
+ Explorer:'Earn more per battle and encounter fewer enemies. You may still need to train.',
+ Challenge:'Reduce battle EXP and gain only 16 AP from Spirit. Includes experimental codes.',
+ Original:'All built-in patches are off. Disable previous entries in DuckStation and restart to play unmodified.',
+ Custom:'Your custom combination. Save it in Profiles or export it for DuckStation.'
+};
+const hints={
+ exp:'US default. The game removes a quarter of the base EXP pool.',
+ gold:'US default. The game halves gold again before paying it out.',
+ enc:'Use the normal encounter rate for each area.',
+ ap:'Spirit adds 32 AP before equipment bonuses.',
+ save:'Use the usual save points and world map.',
+ wallet:'Earn and spend gold normally.',casino:'Win and spend coins normally.',fish:'Earn and spend points normally.'
+};
+const actions={}; let toastTimer;
+function toast(t){clearTimeout(toastTimer);$('toast').textContent=t;$('toast').hidden=false;toastTimer=setTimeout(()=>$('toast').hidden=true,4500)}
+function modal(title,html){$('modaltitle').textContent=title;$('modalbody').innerHTML=html;if(!$('modal').open)$('modal').showModal();$('modal').scrollTop=0}
+function error(e){const t=e.message||String(e);if($('modal').open&&$('modalmsg'))$('modalmsg').textContent=t;else toast(t)}
+function download(text,name,type='text/plain'){
+ const url=URL.createObjectURL(new Blob([text],{type})),a=document.createElement('a');
+ a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
+}
+function store(){
+ try{localStorage.setItem('mistfall-1',JSON.stringify({stars,profiles}));persist=true}
+ catch{persist=false}
+ $('storage').textContent=persist?'Saved profiles live in this browser. Export JSON before moving this file or clearing browser data.':'Local storage is unavailable. Export JSON before closing this page.';
+}
+try{
+ const data=JSON.parse(localStorage.getItem('mistfall-1')||'{}');
+ if(Array.isArray(data.stars))stars=data.stars.filter(x=>typeof x==='string');
+ if(Array.isArray(data.profiles))profiles=data.profiles.filter(p=>{
+    try{Mist.readProfile(p.raw);return typeof p.name==='string'&&p.name.length<=40}catch{return false}
+ });
+}catch{persist=false}
+store();
+const opt=(g)=>g.opts.find(t=>t[0]===s[g.id]);
+const same=(a,b)=>Object.keys(Mist.base).every(id=>a[id]===b[id]);
+function renderControls(){
+ const active=mods.some(m=>m.enabled)?'Custom':Object.keys(Mist.presets).find(n=>same(s,Mist.presets[n]))||'Custom';
+ $('presets').innerHTML=Object.keys(Mist.presets).map((n,i)=>`<button data-preset="${n}" aria-pressed="${active===n}">${icon(['leaf','compass','swords','disc'][i])}${n}</button>`).join('');
+ $('presetNote').textContent=notes[active];
+ const template=g=>`<div class="setting">
+  <span class="symbol">${icon(g.icon)}</span><h3 id="label-${g.id}">${g.name}${g.lab?'<span class="tag">Experimental</span>':''}</h3>
+  <div role="group" aria-labelledby="label-${g.id}" class="choice">${g.opts.map(([v,l])=>`<button aria-pressed="${s[g.id]===v}" data-opt="${g.id}" data-val="${v}">${l}</button>`).join('')}</div>
+  <p>${s[g.id]==='stock'?hints[g.id]:opt(g)[2]}</p>
+ </div>`;
+ $('settings').innerHTML=Mist.groups.filter(g=>!g.caution).map(template).join('');
+ $('extras').innerHTML=Mist.groups.filter(g=>g.caution).map(template).join('');
+}
+function renderSummary(){
+ const {entries,errors}=Mist.plan(s,mods);
+ const n=entries.length,t=n+' patch'+(n===1?'':'es');
+ $('total').textContent=n+' selected';
+ $('selection').innerHTML=entries.map(e=>`<div class="entry"><span>${esc(e.title)}</span><strong>${esc(e.label)}</strong></div>`).join('')||'<p>No changes selected.</p>';
+ const {exp,gold}=Mist.sample(s);
+ $('sample').innerHTML=`<div class="tiny">Example battle</div><div class="stats"><div><small>EXP per hero</small><p>300 → <b>${exp}</b></p></div><div><small>Gold earned</small><p>200 → <b>${gold}</b></p></div></div><p class="quiet">Three heroes, no bonuses. Shows built-in reward settings only.</p>`;
+ $('warning').innerHTML=errors.map(t=>`<p class="warn">${esc(t)}</p>`).join('');
+ $('mobileTitle').textContent=errors.length?'Conflict found':t;
+ $('mobileSub').textContent=errors.length?'Review your set':'SCUS-94254 · USA';
+ $('review').disabled=$('mobileReview').disabled=!n;
+ $('modcount').textContent=mods.length?'('+mods.length+')':'';
+}
+function renderMods(){
+ $('modlist').innerHTML=mods.map((m,i)=>`<div class="panel card"><div class="between"><strong>${esc(m.name)}</strong><button class="switch ghost" data-toggle="${i}" aria-pressed="${m.enabled}">${m.enabled?'Enabled':'Disabled'}</button></div><div class="between"><details><summary>${m.lines.length} code line(s)</summary><pre>${esc(m.lines.join('\n'))}</pre></details><button aria-label="Remove ${esc(m.name)}" class="iconbtn" data-rmmod="${i}">${icon('remove')}</button></div></div>`).join('');
+}
+function renderProfiles(){
+ $('profilelist').innerHTML=profiles.map((p,i)=>{const x=Mist.readProfile(p.raw);return `<div class="panel card"><div class="between"><div><h3>${esc(p.name)}</h3><p class="quiet">${Mist.plan(x.settings,x.mods).entries.length} selected · ${x.mods.length} imported mods</p></div><div class="inline"><button class="outline" data-load="${i}">Load</button><button class="iconbtn" aria-label="Delete ${esc(p.name)}" data-delete="${i}">${icon('remove')}</button></div></div></div>`}).join('')||'<p class="quiet">No saved profiles yet.</p>';
+}
+function render(){renderControls();renderSummary();renderMods();renderProfiles()}
+function switchTab(tab){
+ page=tab;
+ document.body.dataset.tab=tab;
+ document.querySelectorAll('[data-tab]').forEach(b=>{if(b.tagName==='BUTTON'){const on=b.dataset.tab===tab;b.setAttribute('aria-pressed',String(on));$(b.dataset.tab).hidden=!on}});
+ if(tab==='arts')renderArts();
+}
+function focusMode(on){
+ document.body.classList.toggle('focus',on);
+ $('focus').innerHTML=icon(on?'x':'expand')+(on?'Exit':'Focus');
+ window.scrollTo(0,0);
+}
+const arrows={U:'↑',D:'↓',L:'←',R:'→'};
+const digits=(s,n=0)=>Array.from(s,(c,i)=>`<span class="arrow${i<n?' found':''}">${arrows[c]}</span>`).join('');
+function renderArts(){
+ $('heroChoice').innerHTML=Object.keys(Arts).map(n=>`<button data-hero="${n}" aria-pressed="${n===hero}">${esc(n)}</button>`).join('');
+ $('pad').innerHTML=Object.entries({...arrows,X:'⌫'}).map(([d,a])=>`<button class="ghost" aria-label="${({U:'Up',D:'Down',L:'Left',R:'Right',X:'Backspace'})[d]}" data-dir="${d}">${a}</button>`).join('');
+ const items=Arts[hero].map(([name,combo,ap,kind],i)=>({name,combo,ap,kind,i,fav:stars.includes(hero+':'+combo)})).filter(a=>a.combo.startsWith(seq)&&(!pinnedOnly||a.fav)).sort((a,b)=>Number(b.fav)-Number(a.fav));
+ $('seq').innerHTML=digits(seq,seq.length)+' '+items.length+' matching Arts';
+ $('artslist').innerHTML=items.map(x=>`<div class="move"><strong>${esc(x.name)}${x.kind==="regular"?"":`<span class="tag">${esc(x.kind)}</span>`}</strong><div class="digits" aria-label="${x.combo}">${digits(x.combo,seq.length)}</div><span class="ap">${x.ap==null?'':esc(x.ap)+' AP'}</span><button class="iconbtn" aria-label="Favorite ${esc(x.name)}" data-star="${x.i}" aria-pressed="${x.fav}">${icon('star')}</button></div>`).join('')||'<div class="pad">No match. Clear your sequence or show all Arts.</div>';
+}
+function direction(d){seq=d==='X'?seq.slice(0,-1):(seq+d).slice(0,9);renderArts()}
+
+const steps=`<ol>
+<li>In DuckStation, verify the game serial is <b>SCUS-94254</b>. Back up your memory card. Leave your CHD where it is.</li>
+<li>Export <b>DuckStation .cht</b> to Downloads. If you built the file elsewhere, transfer only the small code file to your DuckStation device.</li>
+<li>Open the game’s <b>Cheats</b> or <b>Patch Codes</b> menu. Use <b>Import</b> and choose the file. Some Android versions put this under Add or ⋮.</li>
+<li>If file import is unavailable, select <b>Text</b> in Mistfall. Copy and paste the entire block, including the # title, into Import Codes. Try one entry at a time on older builds.</li>
+<li>Enable cheats and tick only the Mistfall entries you want. Turn off older versions and overlapping codes first. Fully restart the game, then load a normal memory-card save.</li>
+</ol>`;
+function guide(){
+ modal(edition==='Thor'?'DuckStation on the Thor':'DuckStation setup',steps+`<h3>Check your first battle</h3><p>Try Restored alone first. Compare the same fight and party from the same save before and after enabling it. Expect about 33% more EXP and twice the battle gold, with small rounding differences.</p>
+ <h3>Switch profiles or undo</h3><p>Disable all previous Mistfall entries, shut down the game and boot from the CHD. Avoid auto-resume and old save states. Changes already recorded on your memory card stay there. Restore your backup to undo those.</p>
+ <div class="thorOnly"><h3>Using both screens</h3><p>Open the Arts guide on the lower screen and tap Focus. Put DuckStation on the upper screen using the Thor’s app controls. Mistfall works independently, with no live link to the game.</p></div><div class="soloOnly"><h3>Single-screen shortcuts</h3><p>Use Arts to look up a move, then Back to settings to return to your previous tab. Star your go-to moves and tap Starred only for a short list.</p></div>
+ <p class="warn">Menu names vary by build. Hardcore achievements may block codes. The app cannot see which codes DuckStation has enabled.</p>
+ <button class="gold wide" data-action="close">Got it</button>`);
+}
+function sources(){
+ modal('Sources & limits',`<p>Mistfall @EDITION@ @VERSION@ is an independent offline editor for the US PlayStation release. It builds runtime codes. It does not open CHDs, install mods into DuckStation, edit saves, change graphics or replace the game engine.</p><p>Test the codes with a spare save. Device and in-game behavior still need verification. Spirit AP requires the A0 comparison instruction. If your version rejects a code, remove that entry and export again.</p>
+ <h3>References</h3>
+ <ul>
+ <li><a href="https://github.com/Albeoris/Memoria" target="_blank" rel="noreferrer">Memoria</a> inspired the individual settings and mod profiles.</li>
+ <li><a href="https://github.com/duckstation/chtdb/blob/master/cheat-format.md" target="_blank" rel="noreferrer">DuckStation code format</a> and <a href="https://github.com/duckstation/chtdb/blob/master/cheats/SCUS-94254.cht" target="_blank" rel="noreferrer">US game database</a> for save and currency locations.</li>
+ <li><a href="https://www.reddit.com/r/LegendofLegaia/comments/16ltv76/" target="_blank" rel="noreferrer">CrazyMLC’s reward research and community notes</a> for US EXP and gold.</li>
+ <li>AndrewAltimit and contributors’ <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/battle-formulas.md" target="_blank" rel="noreferrer">battle formulas</a>, <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/formats/encounter.md" target="_blank" rel="noreferrer">encounter setting</a> and <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/crates/patcher/src/spirit_ap.rs" target="_blank" rel="noreferrer">Spirit AP instructions</a>.</li>
+ <li><a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/data/gamedata/arts.toml" target="_blank" rel="noreferrer">US Arts inputs and AP table</a> from the same community project. Special Arts may have additional unlock conditions.</li>
+ </ul><p class="quiet">Everything runs locally. External references only open when tapped. No game, BIOS or emulator is included.</p>`)
+}
+function preview(){
+ $('out').value=Mist.output(s,mods,format,single||null);
+ $('exportLabel').textContent=format==='cht'?'Download .cht':'Download .txt';
+ $('modalmsg').textContent='';
+}
+function review(){
+ const {entries,errors}=Mist.plan(s,mods);
+ if(errors.length){modal('Resolve conflicts',errors.map(e=>`<p class="warn">${esc(e)}</p>`).join('')+'<button class="ghost wide" data-action="close">Back to editor</button>');return}
+ single='';
+ const lines=entries.map(e=>`<option value="${e.id}">${esc(e.name)}</option>`).join('');
+ modal('Export patches',`<div class="between"><span class="tiny">DuckStation · USA</span><span class="pill">SCUS-94254</span></div>
+ <p class="quiet">Import this file into DuckStation, then enable the entries. Use Text if your Android version expects # titles.</p>
+ <div class="choice" role="group" aria-label="Code format"><button data-format="cht" aria-pressed="${format==='cht'}">DuckStation .cht</button><button data-format="txt" aria-pressed="${format==='txt'}">Text · # codes</button></div>
+ <select aria-label="Choose entries" id="scope" style="margin-top:12px"><option value="">All selected (${entries.length})</option>${lines}</select>
+ <textarea readonly id="out" rows="6" aria-label="Code preview" spellcheck="false"></textarea>
+ <div class="inline"><button class="gold" style="flex:1" data-action="download" id="exportLabel"></button><button class="outline" data-action="copy">${icon('copy')} Copy</button></div>
+ <div role="status" class="quiet" id="modalmsg"></div>
+ ${s.ap!=='stock'?'<p class="warn">Experimental Spirit AP requires A0 support. If rejected, reset Spirit to Original and export again.</p>':''}
+ ${mods.some(m=>m.enabled)?'<p class="warn">Custom codes are included. Check their source and region before use.</p>':''}
+ ${Mist.groups.some(g=>g.caution&&s[g.id]!=='stock')?'<p class="warn">Extra options can change a saved game permanently. Use a spare save.</p>':''}
+ <details><summary>How to import into DuckStation</summary>${steps}</details>
+ <p class="quiet">Back up your memory card first. Disable old codes, then cold boot when switching settings. A save state can bring old changes back.</p>`);
+ $('scope').onchange=()=>{single=$('scope').value;preview()};preview()
+}
+async function copy(){
+ const out=$('out');let ok=false;
+ try{await navigator.clipboard.writeText(out.value);ok=true}catch{
+   out.focus();out.select();out.setSelectionRange(0,out.value.length);
+   try{ok=document.execCommand('copy')}catch{}
+ }
+ if($('modalmsg'))$('modalmsg').textContent=ok?'Copied. Paste into DuckStation’s import box.':'Select the full preview above and use your device’s Copy command.';
+}
+function addMods(raw){const newMods=Mist.parseMods(raw);Mist.validateMods([...mods,...newMods]);mods.push(...newMods);$('modtext').value='';render();toast('Added '+newMods.length+' mod(s). Enable the ones you want.')}
+function loadProfile(raw,fromFile=true){
+ const p=Mist.readProfile(raw);
+ if((mods.length||!same(s,Mist.presets.Restored))&&!confirm('Replace your current choices and imported mod list with this profile?'))return;
+ s=p.settings;mods=p.mods;
+ if(fromFile&&mods.some(m=>m.enabled)) {mods.forEach(m=>m.enabled=false);toast('Imported mods are off. Review them in Mods before enabling.')}
+ else toast('Profile loaded.');
+ render();switchTab('patches')
+}
+function saveProfile(){
+ const name=$('profileName').value.trim();
+ if(!name){$('profileName').focus();throw new Error('Name your profile first.')}
+ const old=profiles.findIndex(p=>p.name.toLowerCase()===name.toLowerCase());
+ if(old>=0&&!confirm('Replace the saved profile “'+name+'”?'))return;
+ if(old<0&&profiles.length>=20)throw new Error('Export or delete an old profile before adding more.');
+ const next={name,raw:Mist.profile(s,mods)};
+ if(old>=0)profiles[old]=next;else profiles.unshift(next);
+ $('profileName').value='';store();renderProfiles();toast(persist?'Profile saved.':'Saved for this session. Export JSON to keep it.')
+}
+function preset(name){
+ s={...Mist.presets[name]};mods.forEach(m=>m.enabled=false);render()
+}
+Object.assign(actions,{updates,backup,restore:()=>$('backupFile').click(),lower:()=>{switchTab('arts');focusMode(true)},quickArts,returnEditor,pinned,guide,sources,review,copy,saveProfile,close:()=>$('modal').close(),reset:()=>preset('Original'),
+ download:()=>{download($('out').value,'Mistfall-SCUS-94254'+(single?'-'+single:'')+'.'+format);$('modalmsg').textContent='Check Downloads. If no file appears, use Copy.'},
+ importMods:()=>addMods($('modtext').value),openMods:()=>$('modFile').click(),openProfile:()=>$('profileFile').click(),
+ downloadProfile:()=>download(Mist.profile(s,mods),'Mistfall-profile.json','application/json'),
+ focus:()=>focusMode(!document.body.classList.contains('focus')),clear:()=>{seq='';renderArts()}});
+for(const [id,limit,fn] of [['backupFile',10000000,restoreLibrary],['modFile',65536,addMods],['profileFile',200000,loadProfile]])$(id).onchange=async()=>{
+ const file=$(id).files[0];$(id).value='';if(!file)return;
+ try{if(file.size>limit)throw new Error('That file is too large. Choose a small code file or profile.');fn(await file.text())}catch(e){error(e)}
+};
+document.addEventListener('click',e=>{
+ const b=e.target.closest('button');if(!b||b.disabled)return;
+ const d=b.dataset;
+ try{
+   if(d.action){actions[d.action]();return}
+   if(d.tab){if(d.tab==='arts'&&edition==='Solo'&&page!=='arts')quickArts();else {switchTab(d.tab);if(edition==='Solo')window.scrollTo(0,0)}return}
+   if(d.preset){preset(d.preset);if(!e.detail)document.querySelector('[data-preset="'+d.preset+'"]').focus();return}
+   if(d.opt){s[d.opt]=d.val;renderControls();renderSummary();if(!e.detail)document.querySelector('[data-opt="'+d.opt+'"][data-val="'+d.val+'"]').focus();return}
+   if(d.toggle){const m=mods[+d.toggle];m.enabled=!m.enabled;render();return}
+   if(d.rmmod){if(confirm('Remove this mod from your current set?')){mods.splice(+d.rmmod,1);render()}return}
+   if(d.load){loadProfile(profiles[+d.load].raw,false);return}
+   if(d.delete){if(confirm('Delete this saved profile?')){profiles.splice(+d.delete,1);store();renderProfiles()}return}
+   if(d.format){format=d.format;document.querySelectorAll('[data-format]').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.format===format)));preview();return}
+   if(d.hero){hero=d.hero;seq='';renderArts();return}
+   if(d.dir){direction(d.dir);return}
+   if(d.star){const key=hero+':'+Arts[hero][+d.star][1];stars=stars.includes(key)?stars.filter(x=>x!==key):[...stars,key];store();renderArts()}
+ }catch(ex){error(ex)}
+});
+document.addEventListener('keydown',e=>{
+ if(page!=='arts'||$('modal').open||e.ctrlKey||e.altKey||e.metaKey)return;
+ if(e.key==='Escape')focusMode(false);
+ const key=({ArrowUp:'U',ArrowDown:'D',ArrowLeft:'L',ArrowRight:'R',Backspace:'X'})[e.key];
+ if(key){e.preventDefault();direction(key)}
+});
+render();switchTab('patches');
+})();

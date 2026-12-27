@@ -1,0 +1,94 @@
+// DOM and Canvas test doubles for testing the bundled UI logic under Node.
+// These do not replace testing rendering or importing on a device.
+'use strict';
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+let thorBackup;
+async function tests(){
+for(const edition of ['Thor','Solo']) {
+const html=fs.readFileSync('dist/Mistfall-'+edition+'.html','utf8');
+const all={},events={},data=new Map(),downloads=[];
+const dummy=()=>{};
+let paths=0;
+const ctx={beginPath:dummy,scale:dummy,ellipse:dummy,fillRect:dummy,stroke:dummy,fill:dummy,
+ createRadialGradient:()=>({addColorStop:dummy}),createLinearGradient:()=>({addColorStop:dummy})};
+function el(name){
+ const classes=new Set();
+ const out={name,tagName:'BUTTON',dataset:{},attrs:{},classList:{
+  toggle:(n,on)=>on?classes.add(n):classes.delete(n),contains:n=>classes.has(n)},
+  textContent:'',innerHTML:'',value:'',getContext:()=>ctx,hidden:false,disabled:false,open:false,
+  setAttribute(k,v){this.attrs[k]=v},insertAdjacentHTML(where,raw){this.innerHTML+=raw},
+  showModal(){this.open=true},close(){this.open=false},scrollTo:dummy,
+  appendChild:dummy,click(){downloads.push(this.download)},remove:dummy,focus:dummy
+ };return out;
+}
+for(const match of html.split('<script>')[0].matchAll(/\bid="([^"]+)"/g))all[match[1]]=el(match[1]);
+for(const id of ['out','scope','modalmsg','exportLabel'])all[id]=el(id);
+const get=id=>{assert.ok(all[id],'Missing element '+id);return all[id]};
+const tabs=['patches','mods','profiles','arts'].map(tab=>Object.assign(el(tab),{dataset:{tab}}));
+const body=el('body');
+const doc={body,getElementById:get,createElement:el,querySelector:q=>q==='#mist'?get('mist'):null,
+ querySelectorAll:q=>q==='[data-tab]'?tabs:[],addEventListener:(name,handler)=>{events[name]=handler}};
+const platform={console,document:doc,confirm:()=>true,window:{scrollTo:dummy},setTimeout:dummy,clearTimeout:dummy,
+ localStorage:{getItem:k=>data.get(k),setItem:(k,v)=>data.set(k,v)},URL:{createObjectURL:b=>{platform.saved=b;return 'blob:local'},revokeObjectURL:dummy},Blob,Path2D:class{constructor(d){paths++;assert(d&&!d.includes('NaN'))}}};
+vm.createContext(platform);
+for(const script of html.matchAll(/<script>([\s\S]*?)<\/script>/g))vm.runInContext(script[1],platform);
+const click=dataset=>events.click({detail:1,target:{closest:()=>({dataset})}});
+const action=action=>click({action});
+assert(paths>500);
+assert.equal(body.dataset.tab,'patches');
+assert.equal(get('total').textContent,'2 selected');
+action('review');assert(get('modal').open);assert.equal(get('out').value,platform.Mist.output(platform.Mist.presets.Restored));
+click({format:'txt'});assert.match(get('out').value,/^#Mistfall/);
+get('scope').value='gold';get('scope').onchange();assert(!get('out').value.includes('EXP'));
+action('download');assert.equal(downloads[0],'Mistfall-SCUS-94254-gold.txt');action('close');
+click({preset:'Explorer'});assert.equal(get('total').textContent,'3 selected');
+click({opt:'enc',val:'stock'});assert.equal(get('total').textContent,'2 selected');
+click({tab:'mods'});assert.equal(get('mods').hidden,false);assert.equal(get('patches').hidden,true);
+get('modtext').value='[Overlapping]\n8004F0C0 0000';action('importMods');click({toggle:'0'});
+assert.match(get('warning').innerHTML,/overlap/);
+action('review');assert.match(get('modaltitle').textContent,/conflict/);action('close');
+click({rmmod:'0'});assert.equal(get('warning').innerHTML,'');
+get('modtext').value='[My mod]\n3007B5F8 0002';action('importMods');click({toggle:'0'});
+click({tab:'profiles'});get('profileName').value='<img onerror=oops>';action('saveProfile');
+assert.match(get('profilelist').innerHTML,/&lt;img/);
+action('reset');assert.equal(get('review').disabled,true);
+click({load:'0'});assert.equal(get('total').textContent,'3 selected');
+click({tab:'arts'});action('focus');assert(body.classList.contains('focus'));
+assert.match(get('seq').innerHTML,/20 matching/);
+for(const dir of 'UDU')click({dir});
+assert.match(get('artslist').innerHTML,/Somersault/);assert(!get('artslist').innerHTML.includes('Slash Kick'));
+action('clear');click({hero:'Gala'});assert.match(get('artslist').innerHTML,/Biron Rage/);
+click({star:'0'});assert.match(get('artslist').innerHTML,/aria-pressed="true"/);
+events.keydown({key:'Escape'});assert(!body.classList.contains('focus'));
+click({tab:'patches'});action('guide');assert.match(get('modalbody').innerHTML,/SCUS-94254/);
+action('close');action('updates');
+assert(get('modalbody').innerHTML.includes('blob/main/dist/Mistfall-'+edition+'.html?raw=true'));
+action('backup');assert.match(downloads.at(-1),/Mistfall-backup/);
+const backup=await platform.saved.text();
+if(edition==='Thor')thorBackup=backup;
+const decoded=JSON.parse(backup);
+assert.equal(decoded.stars.length,1);
+assert.equal(decoded.profiles.length,1);
+action('reset');click({delete:'0'});assert.equal(get('review').disabled,true);
+const input=get('backupFile');
+input.files=[{size:30,text:async()=>JSON.stringify({...decoded,serial:'wrong'})}];
+await input.onchange();assert.equal(get('review').disabled,true);
+assert.match(get('modalmsg').textContent,/SCUS-94254/);
+input.files=[{size:thorBackup.length,text:async()=>thorBackup}];
+await input.onchange();assert.equal(get('total').textContent,'3 selected');
+assert.equal(JSON.parse(data.get('mistfall-1')).profiles.length,1);
+assert.equal(JSON.parse(data.get('mistfall-1')).stars.length,1);
+
+action('close');
+if(edition==='Thor'){
+ action('lower');assert(body.classList.contains('focus'));action('focus');
+}else{
+ action('quickArts');action('pinned');assert.match(get('seq').innerHTML,/1 matching/);
+ action('returnEditor');assert.equal(body.dataset.tab,'patches');
+}
+console.log('PASS',edition,'bundled UI logic with DOM doubles, downloads, focus filter, profiles, escaping and conflicts.');
+
+}
+
+}
+tests().catch(err=>{console.error(err);process.exitCode=1});

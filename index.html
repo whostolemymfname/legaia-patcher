@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#09131d">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Mistfall @EDITION@ · Legend of Legaia</title>
+<style>/* STYLE */</style>
+</head>
+<body data-edition="@EDITION@">
+<header class="wrap top">
+<div class="brand"><svg width="37" height="40" viewBox="0 0 40 45" fill="none" aria-hidden="true"><path fill="#f5d18b" d="M20 0q-9 10 0 19Q29 10 20 0ZM4 10q0 13 14 14Q15 13 4 10ZM36 10q0 13-14 14Q25 13 36 10ZM19 19h2l1 11 10 2-11 3-1 9-1-9-11-3 10-2z"/><path d="M13 7 20 2l7 5M3 18 1 21l9 9m27-12 2 3-9 9M14 36l6 6 6-6" stroke="#f5d18b" stroke-width="1.4"/></svg>Mistfall</div>
+<div class="inline actions"><span class="offline"><i></i>Offline</span>
+<button class="ghost" data-action="updates" data-icon="download">Updates</button>
+<button class="ghost" data-action="guide" data-icon="book">Setup</button></div>
+</header>
+<main class="wrap">
+<section class="hero">
+<canvas id="mist" aria-hidden="true"></canvas>
+<div class="caption"><div class="kicker"><b></b> DuckStation · @EDITION@ edition</div>
+<h1>Legend of Legaia</h1>
+<div class="meta"><span data-icon="disc">SCUS-94254</span><em></em> USA <em></em> CHD</div></div>
+</section>
+<nav aria-label="Workspace">
+<button data-tab="patches" data-icon="tune" aria-pressed="true">Patches</button>
+<button data-tab="mods" data-icon="layers">Mods<span id="modcount"></span></button>
+<button data-tab="profiles" data-icon="folder">Profiles</button>
+<button data-tab="arts" data-icon="swords">Arts<span class="optional"> guide</span></button>
+</nav>
+<div class="workspace">
+<div id="pages">
+<section id="patches">
+ <div class="between"><h2>Choose a preset</h2><button class="thorOnly plain" data-action="lower" data-icon="expand">Lower screen</button><button class="plain" data-action="reset" data-icon="reset">Reset</button></div>
+ <div class="presets" id="presets"></div>
+ <p class="quiet" id="presetNote"></p>
+ <div class="panel" id="settings"></div>
+ <details class="panel more"><summary>Extra options<span class="subtext">Saving &amp; currency</span></summary><div id="extras"></div></details>
+</section>
+<section id="mods" hidden>
+ <h2>My mods</h2>
+ <p>Combine your own US Legaia GameShark codes with the built-in patches. Imported mods start off.</p>
+ <div class="panel pad">
+ <h3>Add codes</h3>
+ <textarea id="modtext" aria-label="Paste named codes" placeholder="[Mod name]&#10;Paste code lines here" spellcheck="false" rows="5"></textarea>
+ <div class="inline flow"><button class="outline" data-action="importMods" data-icon="plus">Add text</button><button class="ghost" data-action="openMods" data-icon="upload">Open .cht or .txt</button></div>
+ <details><summary>Supported formats</summary>
+ <p>Use [Name] or #Name on a separate line. Supports simple EndFrame writes (30, 80, 90) and single-line tests (E0, D0, A0). Up to 32 mods and 128 lines each. Skip comments beginning with # when pasting.</p>
+ <p>Only use codes you trust for this release. Mistfall flags overlapping writes between enabled entries here. It cannot see cheats in DuckStation or prove an imported code is safe.</p></details>
+ </div>
+ <div id="modlist"></div>
+</section>
+<section id="profiles" hidden>
+ <h2>Patch profiles</h2>
+ <p>Save your current choices and imported mods together. Export a copy to use on another device.</p>
+ <div class="panel pad">
+ <label for="profileName">Profile name</label>
+ <div class="inline" id="profilebar"><input type="text" placeholder="My next playthrough" id="profileName" maxlength="40"><button class="gold" data-action="saveProfile" data-icon="save">Save</button></div>
+ <div class="inline flow"><button data-action="downloadProfile" class="outline" data-icon="download">Export JSON</button><button data-action="openProfile" class="ghost" data-icon="upload">Import JSON</button></div>
+ <p class="quiet" id="storage"></p></div>
+ <div id="profilelist"></div>
+</section>
+<section id="arts" hidden>
+ <div class="between"><h2>Tactical Arts</h2><button class="ghost" data-action="focus" data-icon="expand" id="focus">Focus</button></div>
+ <p class="artshelp"><span class="thorOnly">Use Focus on the lower screen. </span>Tap directions to find a combo by its opening moves. Star favorites to keep them at the top.</p>
+ <div class="soloOnly inline quick"><button class="plain" data-action="returnEditor" data-icon="tune">Back to settings</button><button class="outline" id="pinned" data-action="pinned" data-icon="star" aria-pressed="false">Starred only</button></div>
+ <div id="heroChoice" class="choice"></div>
+ <div class="arttools between"><div id="pad" class="inline"></div><button id="clear" class="plain" data-action="clear">Clear</button></div>
+ <div id="seq"></div>
+ <div id="artslist" class="panel"></div>
+</section>
+</div>
+<aside id="aside" class="panel">
+ <div class="between"><h2>Patch set</h2><span id="total" class="pill"></span></div>
+ <div id="selection"></div>
+ <div id="sample"></div>
+ <div id="warning" role="status"></div>
+ <button id="review" class="gold wide" data-action="review" data-icon="download">Review &amp; export</button>
+ <div class="fine" data-icon="shield">Your CHD stays untouched</div>
+</aside>
+</div>
+<footer><span>Mistfall <b>@EDITION@ v@VERSION@</b> · Community tool</span><button class="plain" data-action="sources">Sources &amp; limits</button></footer>
+</main>
+<div id="dock"><div><strong id="mobileTitle"></strong><small id="mobileSub"></small></div><button class="soloOnly ghost" data-action="quickArts">Arts</button><button class="gold" data-icon="download" id="mobileReview" data-action="review">Review &amp; export</button></div>
+<input type="file" id="backupFile" accept=".json,application/json" hidden>
+<input type="file" id="modFile" accept=".cht,.txt,text/plain" hidden>
+<input type="file" id="profileFile" accept=".json,application/json" hidden>
+<dialog id="modal" aria-labelledby="modaltitle">
+ <div class="between modalhead"><h2 id="modaltitle"></h2><button class="iconbtn" data-action="close" aria-label="Close" data-icon="x"></button></div>
+ <div id="modalbody"></div>
+</dialog>
+<div id="toast" role="status" aria-live="polite" hidden></div>
+<script>/* ENGINE */</script>
+<script>/* ARTS */</script>
+<script>/* LANDSCAPE */</script>
+<script>/* APP */</script>
+</body></html>

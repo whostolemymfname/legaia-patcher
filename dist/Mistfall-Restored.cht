@@ -1,0 +1,11 @@
+[Mistfall\Battle EXP - Restored]
+Type = Gameshark
+Activation = EndFrame
+Description = US SCUS-94254 only. Removes the US experience cut. Expect about one-third more EXP before rounding.
+8004F0C0 0000
+
+[Mistfall\Battle gold - Restored]
+Type = Gameshark
+Activation = EndFrame
+Description = US SCUS-94254 only. Skips the second gold reduction in the US game. Roughly doubles normal payouts.
+8004F0E0 0000

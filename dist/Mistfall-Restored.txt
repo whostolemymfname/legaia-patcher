@@ -1,0 +1,5 @@
+#Mistfall - Battle EXP - Restored
+8004F0C0 0000
+
+#Mistfall - Battle gold - Restored
+8004F0E0 0000
