@@ -14,6 +14,7 @@ ROOT = HERE.parent
 APP = ROOT / 'dist/Mistfall.apk'
 EDITOR = ROOT / 'dist/Mistfall-Thor.html'
 MANIFEST = HERE / 'AndroidManifest.xml'
+LAUNCHER = HERE / 'res/drawable-nodpi/mistfall_play.webp'
 ANDROID = '{http://schemas.android.com/apk/res/android}'
 RELEASE_CERT = 'e773ec545d2192deaab05bc76e20aae4dd59e37cbf0af6ccf716a7d69c4b34b4'
 
@@ -43,6 +44,11 @@ def verify(path, tool, official=True):
         check(key in info, 'Missing package metadata '+key)
     check(not any(line.startswith('uses-permission') for line in info.splitlines()), 'Unexpected permissions')
     with ZipFile(path) as package:
+        # aapt may append the implicit API qualifier to drawable-nodpi.
+        icon_paths = [f'res/drawable-nodpi{suffix}/{LAUNCHER.name}' for suffix in ('', '-v4')]
+        icon = next((name for name in icon_paths if name in package.namelist()), None)
+        check(icon and f"icon='{icon}'" in info, 'Unexpected Android launcher icon')
+        check(package.read(icon) == LAUNCHER.read_bytes(), 'Launcher artwork mismatch')
         for lib in NATIVE:
             header = package.read(lib)[:20]
             check(header.startswith(b'\x7fELF\x02\x01') and header[18:20] == b'\xb7\x00', 'Expected ARM64 '+lib)
@@ -50,12 +56,14 @@ def verify(path, tool, official=True):
         for name in (b'OpenBIOS', b'SwanStation', b'GNU GENERAL PUBLIC LICENSE', b'libretro API'):
             check(name in notices, 'Incomplete third-party notices')
         check(package.testzip() is None, 'APK archive error')
-        check(package.read('assets/Mistfall-Thor.html') == EDITOR.read_bytes(), 'Editor mismatch')
+        editor = package.read('assets/Mistfall-Thor.html')
+        check(editor == EDITOR.read_bytes(), 'Editor mismatch')
+        check(version.encode('utf-8') in editor, 'Stale Thor interface. Rebuild with python3 build.py.')
         check(package.read('classes.dex').startswith(b'dex\n'), 'Missing DEX program')
         check(package.getinfo('resources.arsc').compress_type == ZIP_STORED, 'Compressed resources')
         check(len(package.namelist()) == len(set(package.namelist())), 'Duplicate files')
         check(all(n in NATIVE or n in ('assets/ThirdParty.txt', 'AndroidManifest.xml', 'classes.dex', 'resources.arsc',
-                        'assets/Mistfall-Thor.html', 'res/drawable/mistfall.png')
+                        'assets/Mistfall-Thor.html', icon)
                   or n.startswith('META-INF/') for n in package.namelist()), 'Unexpected file in APK')
     run(*tool('zipalign'), '-c', '4', path)
     report = run(*tool('apksigner'), 'verify', '--verbose', '--print-certs', path, capture=True)

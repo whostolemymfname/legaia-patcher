@@ -217,6 +217,10 @@ if(native){
  info.ready=true;platform.window.mistfallHome('');
  click({preset:'Original'});action('playNow');action('playNow');assert.deepEqual(boots,[[3,'',true,false]]);
  platform.window.mistfallMode(true,false,false);
+ assert.equal(get('playbackIcon').dataset.glyph,'pause');assert.equal(body.dataset.launch,'false');
+ platform.window.mistfallMode(true,true,false);
+ assert.equal(get('playbackIcon').dataset.glyph,'play');
+ platform.window.mistfallMode(true,false,false);
  const video={gpu:1,scale:3,pgxp:1,rgb24:0,baseWidth:320,baseHeight:224,width:960,height:672};
  const snap=names=>JSON.stringify({battle:false,paused:false,frames:3600,gold:500,party:names.map(hero=>({hero,level:1,hp:66,maxHp:66,mp:10,maxMp:10,ap:5})),enemies:[]});
  action('showArts');assert.equal(get('heroChoice').innerHTML,'');
@@ -235,13 +239,13 @@ if(native){
  assert.match(get('gameStatus').textContent,/software fallback/);
  action('liveSettings');assert(!get('modalbody').innerHTML.includes('data-scale'));action('close');
  platform.window.mistfallStats(JSON.stringify({battle:true,paused:false,frames:3600,gold:123,party:[{hero:'Gala',level:32,hp:111,maxHp:222,mp:30,maxMp:40,ap:40}],enemies:[{hp:222,maxHp:300}]}),99,video);
- assert.equal(get('scene').textContent,'Battle status');assert.match(get('partyGrid').innerHTML,/40 AP/);
+ assert.equal(get('scene').textContent,'Battle status');assert.match(get('partyGrid').innerHTML,/40 AP/);assert.match(get('partyGrid').innerHTML,/class="face"/);
  assert.match(get('gameStatus').textContent,/99% speed/);
  assert.equal(get('gameStatus').dataset.size,'960×672');
  action('liveSettings');assert.match(get('modalbody').innerHTML,/320×224 → 960×672/);
  click({scale:'1'});click({scale:'4'});click({filter:'smooth'});action('fastGame');
- platform.window.mistfallFast(true);assert.match(get('fastToggle').textContent,/Normal/);
- platform.window.mistfallFast(false);assert.match(get('fastToggle').textContent,/3×/);
+ platform.window.mistfallFast(true);assert.match(get('fastLabel').textContent,/Normal/);
+ platform.window.mistfallFast(false);assert.match(get('fastLabel').textContent,/3×/);
  assert.deepEqual(controls.splice(0),['scale1','smooth','forward']);
  action('resumeGame');action('padGame');action('singleGame');
  platform.window.mistfallMode(false,true,true);

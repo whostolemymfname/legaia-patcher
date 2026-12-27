@@ -4,7 +4,7 @@
 
 Open one app on the Thor's top screen. Choose your own US **SCUS-94254** CHD once, optionally import a copy of a DuckStation memory card, then tap **Play**. SwanStation runs inside Mistfall. The companion follows the game on the lower screen, with a swipe menu on one screen.
 
-**0.5.0-alpha.2** installs as **Mistfall Play**. The Android build targets ARM64. Its default is 3× Balanced with original game rules. Back up your card before testing. During a game, use **Settings** on the companion to adjust resolution and filtering. Click the right stick to toggle fast-forward. The floating Menu/Pause button starts hidden. [Tests and Thor checklist](TESTING.md).
+**0.5.0-alpha.3** installs as **Mistfall Play**. The Android build targets ARM64. Its default is 3× Balanced with original game rules. Back up your card before testing. During a game, use **Settings** on the companion to adjust resolution and filtering. Click the right stick to toggle fast-forward. The floating Menu/Pause button starts hidden. [Tests and Thor checklist](TESTING.md).
 
 ## Editions
 

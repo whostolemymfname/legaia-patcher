@@ -100,10 +100,21 @@ for(const entries of Object.values(Arts)){
  assert.equal(new Set(entries.map(e=>e[1])).size,20);
  for(const [name,dirs,ap,type] of entries){assert(name&&/^[UDLR]{3,9}$/.test(dirs));assert(ap>0&&ap<=99);assert(['regular','hyper','super','miracle'].includes(type))}
 }
+require('./icons.js');
+assert.equal(MistIcons.names.length,35);
+for(const name of MistIcons.names){
+ const icon=MistIcons.svg(name);
+ assert(icon.includes('viewBox="0 0 24 24"') && !/undefined|NaN|href=|<script/.test(icon));
+ assert(MistIcons.svg(name,true).includes('currentColor'));
+}
+const art=['art/vahn.webp','art/noa.webp','art/gala.webp','art/banner.webp','android/res/drawable-nodpi/mistfall_play.webp'];
 for (const edition of ['Thor','Solo']) {
 const html=readFileSync('dist/Mistfall-'+edition+'.html','utf8');
 const ver=require('./version.json');
-for(const f of ['app.js','card.js','engine.js','landscape.js','guide-data.js','style.css'])assert(html.includes(readFileSync(f,'utf8').replaceAll('@EDITION@',edition).replaceAll('@VERSION@',ver.version).replaceAll('@BRANCH@',ver.branch)));
+for(const path of art)assert.equal(html.split(readFileSync(path).toString('base64')).length,2);
+for(const [,name] of html.matchAll(/data-icon="([a-z]+)"/g))assert(MistIcons.names.includes(name));
+for(const group of Mist.groups)assert(MistIcons.names.includes(group.icon));
+for(const f of ['app.js','icons.js','card.js','engine.js','landscape.js','guide-data.js','style.css'])assert(html.includes(readFileSync(f,'utf8').replaceAll('@EDITION@',edition).replaceAll('@VERSION@',ver.version).replaceAll('@BRANCH@',ver.branch)));
 assert(!/<script [^>]*src=|<link [^>]*href=|fetch\(/.test(html));
 }
 console.log('PASS',count,'combinations,',conflicts,'incompatible sets blocked, profile and code checks, 60 Arts, offline bundle integrity.');

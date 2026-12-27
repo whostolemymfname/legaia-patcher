@@ -1,5 +1,12 @@
 # Mistfall releases
 
+## 0.5.0-alpha.3 · Artwork and icons
+
+- [Update Mistfall Play](PLAY.md) with the green and gold launcher mark and illustrated cover. The game display stays clear and the companion keeps the quieter lake background.
+- Party and Arts use the supplied portraits. The live tabs still follow the current roster.
+- 35 interface symbols have faceted and outline versions. Controls on gold buttons use the dark outline. [Artwork and SVG export](ARTWORK.md).
+- The game engine, patch behavior and save format are unchanged from alpha 2. [Testing notes](TESTING.md).
+
 ## 0.5.0-alpha.2 · SwanStation controls
 
 - Install [Mistfall Play](PLAY.md) over alpha 1. The upper screen starts clear. Swipe or use Android Back to access controls, or restore the floating button in Settings.

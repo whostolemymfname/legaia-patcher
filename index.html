@@ -6,7 +6,8 @@
 <meta name="theme-color" content="#09131d">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'">
 <title>Mistfall @EDITION@ · Legend of Legaia</title>
-<style>/* STYLE */</style>
+<style>/* ARTWORK */
+/* STYLE */</style>
 </head>
 <body data-edition="@EDITION@">
 <header class="wrap top">
@@ -20,7 +21,7 @@
 <div class="companionBar">
   <strong data-icon="spark"><span id="playerTitle">Mistfall</span></strong>
   <div class="inline">
-    <button data-action="showParty" data-icon="party" id="goParty"><span id="playBadge">Party</span></button>
+    <button data-action="showParty" id="goParty"><span id="partyMark" data-icon="party"></span><span id="playBadge">Party</span></button>
     <button data-action="showArts" data-icon="swords" id="goArts">Arts</button>
     <button data-action="showVisuals" id="goVisuals" data-icon="spark">Visuals</button>
     <button id="goEditor" data-action="editor" data-icon="tune">Patches</button>
@@ -29,8 +30,8 @@
 </div>
 <div id="runBar" hidden>
  <button class="plain" id="gameStatus" data-action="liveSettings" aria-label="Active renderer and SwanStation settings"></button>
- <button class="gold" id="returnGame" data-action="resumeGame">Resume</button>
- <button class="ghost" id="fastToggle" data-action="fastGame" aria-label="Toggle fast-forward"></button>
+ <button class="gold" id="returnGame" data-action="resumeGame"><span id="playbackIcon" aria-hidden="true"></span><span id="playbackLabel">Resume</span></button>
+ <button class="ghost" id="fastToggle" data-icon="forward" data-action="fastGame" aria-label="Toggle fast-forward"><span id="fastLabel"></span></button>
  <button class="ghost" data-action="liveSettings" data-icon="gear" id="runSettings" aria-label="SwanStation settings">Settings</button>
  <button class="plain" data-action="stopGame">Quit</button>
 </div>
@@ -92,7 +93,7 @@
 <section id="party" hidden>
  <div id="launcher" hidden>
    <div class="discRow panel">
-    <span class="discSymbol" data-icon="disc"></span>
+    <span class="gameMark" aria-hidden="true"></span>
     <div><strong id="discTitle"></strong><small id="discHint"></small></div>
     <button class="gold" id="launchButton" data-action="playNow"></button>
    </div>
@@ -175,5 +176,6 @@
 <script>/* ARTS */</script>
 <script>/* LANDSCAPE */</script>
 <script>/* CARD */</script>
+<script>/* ICONS */</script>
 <script>/* APP */</script>
 </body></html>

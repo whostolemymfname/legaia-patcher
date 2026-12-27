@@ -1,11 +1,12 @@
 """Build Thor first, then the compact Solo version. Python 3.9+, stdlib only."""
+import base64
 import json
 from pathlib import Path
 import sys
 
 HERE = Path(__file__).resolve().parent
 RESOURCES = [('STYLE','style.css'), ('ENGINE','engine.js'), ('ARTS','guide-data.js'),
-             ('CARD','card.js'), ('LANDSCAPE','landscape.js'), ('APP','app.js')]
+             ('ICONS','icons.js'), ('CARD','card.js'), ('LANDSCAPE','landscape.js'), ('APP','app.js')]
 
 
 def build(out_dir):
@@ -17,6 +18,13 @@ def build(out_dir):
         raw = (HERE/name).read_text(encoding='utf-8')
         assert '</script' not in raw.lower()
         template = template.replace(f'/* {marker} */', raw)
+    # Use the original WebP bytes once per offline document. Live updates only
+    # reference a class name, so portraits never pass through the Android bridge.
+    art = {name: HERE/'art'/(name+'.webp') for name in ('banner','vahn','noa','gala')}
+    art['logo'] = HERE/'android/res/drawable-nodpi/mistfall_play.webp'
+    urls = [f'--art-{name}:url("data:image/webp;base64,{base64.b64encode(path.read_bytes()).decode()}")'
+            for name, path in art.items()]
+    template = template.replace('/* ARTWORK */', ':root{' + ';'.join(urls) + '}')
     for edition in ('Thor', 'Solo'):
         html = template.replace('@EDITION@', edition).replace('@VERSION@', config['version'])
         html = html.replace('@BRANCH@', config['branch'])

@@ -2,39 +2,11 @@
 'use strict';
 const $=id=>document.getElementById(id);
 const esc=x=>String(x).replace(/[<>&"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const shapes={
-  play:'M6 3v18l15-9z',
-  gear:'M12 3v3m0 12v3M3 12h3m12 0h3M5.5 5.5l2 2m9 9 2 2m0-13-2 2m-9 9-2 2M18 12a6 6 0 1 1-12 0 6 6 0 1 1 12 0M14 12a2 2 0 1 1-4 0 2 2 0 1 1 4 0',
-  screen:'M3 3h18v10H3zM6 16h12v5H6z',
-  party:'M16 21v-3a5 5 0 0 0-5-5H7a5 5 0 0 0-5 5v3M13 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0M17 4a3 3 0 0 1 0 6m1 4q4 0 4 5v2',
-  clock:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 6v6l4 2',
-  storm:'M15 2 4 14h7l-2 8L20 9h-7z',
-  wind:'M2 9h11a3 3 0 1 0-3-3M4 13h15a3 3 0 1 0-3-3M2 17h9a2 2 0 1 1-2 2',
-  link:'M10 13a5 5 0 0 0 7 .5l3-3a5 5 0 1 0-7-7l-2 2M14 11a5 5 0 0 0-7-.5l-3 3a5 5 0 0 0 7 7l2-2',
-  tune:'M4 6h4m4 0h8M4 12h10m4 0h2M4 18h2m4 0h10 M8 4h4v4H8zM14 10h4v4h-4zM6 16h4v4H6z',
-  download:'M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5',upload:'M12 16V3M7 8l5-5 5 5M4 15v5h16v-5',
-  book:'M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14',
-  layers:'M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5',
-  folder:'M2 6q0-2 2-2h6l2 3h8q2 0 2 2v9q0 2-2 2H4q-2 0-2-2zM2 10h20',
-  disc:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0M5 12q1-6 7-7M19 12q-1 6-7 7',
-  shield:'M12 2q4 3 8 3v7q-1 6-8 10-7-4-8-10V5q4 0 8-3zM8 12l3 3 5-6',
-  swords:'M3 3l5 1 11 13-2 2L4 8zM14 20l6-6M18 18l3 3M13 9l4-5 4-1-1 5-4 4M10 14l-4 5-2-2 4-4M4 14l6 6M6 18l-3 3',
-  spark:'m10 3 2.2 7L19 12l-6.8 2.1L10 21l-2.2-6.9L1 12l6.8-2zM19 2v6M16 5h6M20 17v4M18 19h4',
-  coin:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 7l4 5-4 5-4-5z',
-  coins:'M16 9A7 7 0 1 1 2 9a7 7 0 0 1 14 0M17 9a6.5 6.5 0 1 1-8 8M9 6v6M7 7h3q2 1 0 2H8q-2 1 0 2h3',
-  steps:'M8 14c-5 0-6-2-5-7s6-6 7-1-2 5-2 8zM4 17l4 1q0 4-4 2zM16 12c-3-6 0-9 3-7s4 10 1 10l-4 1zM17 19l4-1q1 4-4 4z',
-  flame:'M10 2q5 2 5 9 3-2 3-5c9 16-9 20-13 12Q2 13 7 8q0 3 2 4 3-6 1-10z',
-  save:'M4 3h13l4 4v14H3V3zM7 3v6h9V3M7 21v-8h10v8',
-  fish:'M2 12q8-10 15-1l5-4v10l-5-4Q9 22 2 12zM8 8q3 4 0 8M6 12h.5',
-  reset:'M3 10a9 9 0 1 1 2 8M3 4v6h6',plus:'M4 12h16M12 4v16',
-  x:'M5 5l14 14M19 5 5 19',copy:'M9 8h12v13H9zM5 16H3V3h12v2',
-  expand:'M3 9V3h6M15 3h6v6M21 15v6h-6M9 21H3v-6',star:'M12 2l3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z',
-  leaf:'M20 3C17 6 6 2 4 12q-1 7 7 7Q20 20 20 3zM3 22l12-12',
-  compass:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M16 8l-2 6-6 2 2-6z',
-  remove:'M4 6h16M9 6V3h6v3M6 7l1 14h10l1-14M10 10v7M14 10v7'
-};
-const icon=name=>`<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${shapes[name]}"/></svg>`;
-document.querySelectorAll('[data-icon]').forEach(el=>el.insertAdjacentHTML('afterbegin',icon(el.dataset.icon)));
+const icon=MistIcons.svg;
+document.querySelectorAll('[data-icon]').forEach(el=>{
+ const mono=el.classList.contains('gold')||el.id==='pinned';
+ el.insertAdjacentHTML('afterbegin',icon(el.dataset.icon,mono));
+});
 let s={...Mist.presets.Restored},mods=[],page='patches',format='cht',single='',hero='Vahn',seq='',stars=[],profiles=[],persist=true;
 const edition='@EDITION@',version='@VERSION@';
 const project='https://github.com/whostolemymfname/legaia-patcher';
@@ -52,7 +24,7 @@ function updates(){
  const help=integrated?'Open the signed APK and choose Update. Export your memory card separately before uninstalling.':android?'This preview installs separately from Mistfall. Open the preview APK and tap Update. Keep the installed app so your saved settings stay in place.':'Open the new HTML file and use Updates → Restore to transfer your settings.';
  modal('Updates',`<div class="between"><strong>${integrated?label:'Mistfall '+label}</strong><span class="pill">Installed v${version}</span></div>
  <p>${help} Sign in to the private GitHub repository in your browser if asked.</p>
- <a class="gold wide" href="${link}" target="_blank" rel="noopener noreferrer">${icon('download')} Get latest ${label}</a>
+ <a class="gold wide" href="${link}" target="_blank" rel="noopener noreferrer">${icon('download',true)} Get latest ${label}</a>
  <p class="quiet"><a href="${stable}CHANGELOG.md" target="_blank" rel="noopener noreferrer">Version history</a> · <a href="${latest(other)}" target="_blank" rel="noopener noreferrer">Get ${other} instead</a> · <a href="${android?latest('Thor'):apk}" target="_blank" rel="noopener noreferrer">${android?'Thor HTML':'Get Android app'}</a></p>
  <section class="updatebox"><h3>Keep your settings</h3>
  <p>Back up your current choices, profiles, mods and starred Arts before switching devices or editions. ${android?'Coming from the browser? Back up there first, then tap Restore here.':''}</p>
@@ -162,7 +134,7 @@ function betaSetup(){
      <li>In DuckStation’s main <b>Settings → Folders → Cheats</b>, tap <b>Choose New Location</b>. Create a local folder such as <b>Documents / Legaia Cheats</b>. Choose <b>Copy Files</b> to keep your originals.</li>
      <li>Return here, tap <b>Choose Cheats folder</b> and select that same folder. Use the Cheats folder, not Patches or your games folder.</li>
     </ol>
-    <button class="gold wide" data-action="chooseFolder">${icon('folder')} Choose Cheats folder</button>
+    <button class="gold wide" data-action="chooseFolder">${icon('folder',true)} Choose Cheats folder</button>
     <div class="betaActions"><button class="outline" data-action="launch">Open DuckStation</button><button class="ghost" data-action="close">Keep manual export</button></div>
     <p class="quiet">Folder changes are experimental in DuckStation Beta. Mistfall can’t check which folder the emulator uses. If Folders is missing, keep using Save .cht.</p>`);
    return;
@@ -414,7 +386,7 @@ function meter(label,value,max){
 function member(m){
  const element=({Vahn:'flame',Noa:'wind',Gala:'storm'})[m.hero];
  return `<article class="member ${element}">
-  <div class="portrait">${icon(element)}<strong>${esc(m.name||m.hero)}</strong><span>Lv ${m.level}</span></div>
+  <div class="portrait"><i class="face" aria-hidden="true">${icon(element)}</i><strong>${esc(m.name||m.hero)}</strong><span>Lv ${m.level}</span></div>
   ${meter('HP',m.hp,m.maxHp)}${meter('MP',m.mp,m.maxMp)}
   <button data-arts-for="${m.hero}" aria-label="${m.hero} Arts">${icon('swords')} Arts ${m.ap==null?'':`<b>${m.ap} AP</b>`}</button></article>`;
 }
@@ -549,7 +521,7 @@ if(integrated){
  gameInfo=JSON.parse(android.playerInfo());
  $('graphicsCaption').textContent='Built-in SwanStation';
  $('graphicsNext').textContent='Applied at the next launch';
- $('savePreset').innerHTML=icon('disc')+'Back to Play';
+ $('savePreset').innerHTML=icon('disc',true)+'Back to Play';
  $('playerBack').hidden=false;
  $('playerMenu').hidden=false;
  $('lowerLink').hidden=true;
@@ -562,6 +534,7 @@ function keepOptions(){
 function drawLaunch(){
  if(!integrated)return;
  const show=!live&&!example;
+ document.body.dataset.launch=String(show);
  $('noCard').hidden=true;
  $('launcher').hidden=!show;
  $('cardFoot').hidden=!example;
@@ -572,6 +545,11 @@ function drawLaunch(){
  $('focus').hidden=live;
  $('goVisuals').hidden=live;
  $('playerMenu').hidden=live;
+ const tabMark=live?'party':'play';
+ if($('partyMark').dataset.icon!==tabMark){
+    $('partyMark').dataset.icon=tabMark;
+    $('partyMark').innerHTML=icon(tabMark);
+ }
  $('playBadge').textContent=live?'Party':'Play';
  $('playerTitle').textContent='Mistfall Play';
  if(live){
@@ -580,9 +558,15 @@ function drawLaunch(){
     $('gameStatus').textContent=pace+' · '+frameLabel();
     $('gameStatus').dataset.size=frameSize();
     $('gameStatus').classList.toggle('fallback',!!video?.scale&&!video.gpu&&selectedScale>1);
-    $('fastToggle').textContent=boosted?'≫ Normal':'≫ '+speedLabel();
+    $('fastLabel').textContent=boosted?'Normal':speedLabel();
     $('fastToggle').setAttribute('aria-pressed',String(boosted));
-    $('returnGame').textContent=split?(stopped?'Resume':'Pause'):'Back to game';
+    const playback=split&&!stopped?'pause':'play';
+    const glyph=$('playbackIcon');
+    if(glyph.dataset.glyph!==playback){
+      glyph.dataset.glyph=playback;
+      glyph.innerHTML=icon(playback,true);
+    }
+    $('playbackLabel').textContent=split?(stopped?'Resume':'Pause'):'Back to game';
     if($('modal').open){
       const detail=$('activeVideo');
       if(detail){detail.textContent=videoSummary();$('videoNote').textContent=videoNote()}
@@ -591,12 +575,12 @@ function drawLaunch(){
  }
  $('emptyLive').hidden=true;
  if(example)return;
- $('saveLabel').textContent='SwanStation  ·  SCUS-94254  ·  USA';
+ $('saveLabel').innerHTML='<span class="hardwareName">SwanStation · </span>SCUS-94254 · USA';
  $('scene').textContent='Legend of Legaia';
  const {entries,errors}=Mist.plan(s,mods);
  $('discTitle').textContent=gameInfo.ready?gameInfo.name:'Add your US game disc';
  $('discHint').textContent=gameInfo.ready?(gameInfo.bios?'Personal BIOS':'OpenBIOS')+'  ·  '+(gameInfo.card?'Card ready':'New memory card'):'Choose your .chd once. Mistfall keeps a private copy.';
- $('launchButton').innerHTML=icon(gameInfo.ready?'play':'folder')+(gameInfo.ready?'Play':'Choose CHD');
+ $('launchButton').innerHTML=icon(gameInfo.ready?'play':'folder',true)+(gameInfo.ready?'Play':'Choose CHD');
  $('launchButton').disabled=!!importing||launchPending;
  $('playPatch').textContent=errors.length?'Resolve conflicts':entries.length?entries.length+' selected':'Original';
  $('playScale').textContent=selectedScale+'× '+targets[quality][0];
@@ -845,11 +829,11 @@ function renderArts(){
    $('seq').textContent='Waiting for your party…';$('budget').hidden=true;return;
  }
  if(!heroes.includes(hero)){hero=heroes[0];seq=''}
- $('heroChoice').innerHTML=heroes.map(n=>`<button data-hero="${n}" aria-pressed="${n===hero}">${esc(n)}</button>`).join('');
+ $('heroChoice').innerHTML=heroes.map(n=>`<button data-hero="${n}" aria-pressed="${n===hero}"><i class="face" aria-hidden="true"></i>${esc(n)}</button>`).join('');
  $('pad').innerHTML=Object.entries({...arrows,X:'⌫'}).map(([d,a])=>`<button class="ghost" aria-label="${({U:'Up',D:'Down',L:'Left',R:'Right',X:'Backspace'})[d]}" data-dir="${d}">${a}</button>`).join('');
  const items=Arts[hero].map(([name,combo,ap,kind],i)=>({name,combo,ap,kind,i,fav:stars.includes(hero+':'+combo)})).filter(a=>a.combo.startsWith(seq)&&(!pinnedOnly||a.fav)).sort((a,b)=>Number(b.fav)-Number(a.fav));
  $('seq').innerHTML=digits(seq,seq.length)+' '+items.length+' matching Arts';
- $('artslist').innerHTML=items.map(x=>`<div class="move"><strong>${esc(x.name)}${x.kind==="regular"?"":`<span class="tag">${esc(x.kind)}</span>`}</strong><div class="digits" aria-label="${x.combo}">${digits(x.combo,seq.length)}</div><span class="ap" data-cost="${x.ap}">${x.ap==null?'':esc(x.ap)+' AP'}</span><button class="iconbtn" aria-label="Favorite ${esc(x.name)}" data-star="${x.i}" aria-pressed="${x.fav}">${icon('star')}</button></div>`).join('')||'<div class="pad">No match. Clear your sequence or show all Arts.</div>';
+ $('artslist').innerHTML=items.map(x=>`<div class="move"><strong>${esc(x.name)}${x.kind==="regular"?"":`<span class="tag">${esc(x.kind)}</span>`}</strong><div class="digits" aria-label="${x.combo}">${digits(x.combo,seq.length)}</div><span class="ap" data-cost="${x.ap}">${x.ap==null?'':esc(x.ap)+' AP'}</span><button class="iconbtn" aria-label="Favorite ${esc(x.name)}" data-star="${x.i}" aria-pressed="${x.fav}">${icon('star',!x.fav)}</button></div>`).join('')||'<div class="pad">No match. Clear your sequence or show all Arts.</div>';
  updateBudget();
 }
 function direction(d){seq=d==='X'?seq.slice(0,-1):(seq+d).slice(0,9);renderArts()}
