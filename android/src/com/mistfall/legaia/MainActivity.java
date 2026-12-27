@@ -7,9 +7,12 @@ import android.view.View;
 import org.json.JSONException;
 import org.json.JSONObject;
 import java.util.function.BiConsumer;
+import android.content.BroadcastReceiver;
 import android.content.ClipData;
 import android.content.ClipboardManager;
+import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.net.Uri;
 import android.os.Bundle;
 import android.webkit.JavascriptInterface;
@@ -41,6 +44,18 @@ public final class MainActivity extends Activity {
     private WebView editor;
     private ValueCallback<Uri[]> selection;
     private String pending;
+    private final BatteryStatus battery=new BatteryStatus();
+    private boolean batteryListening, editorReady;
+    private final BroadcastReceiver batteryReceiver=new BroadcastReceiver() {
+        @Override public void onReceive(Context context,Intent intent) {
+            if (batteryListening && Intent.ACTION_BATTERY_CHANGED.equals(intent.getAction())
+                    && battery.update(intent)) sendBattery();
+        }
+    };
+
+    private void sendBattery() {
+        if (editorReady && editor!=null) editor.evaluateJavascript(battery.script(),null);
+    }
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -62,6 +77,11 @@ public final class MainActivity extends Activity {
         settings.setAllowContentAccess(false);
         settings.setBlockNetworkLoads(true);
         editor.setWebViewClient(new WebViewClient() {
+            @Override public void onPageFinished(WebView view,String url) {
+                // The sticky battery broadcast can arrive before the page installs its callback.
+                editorReady=true;
+                sendBattery();
+            }
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 // Never navigate the privileged page, even when an opener requests a new window.
                 return true;
@@ -455,12 +475,23 @@ public final class MainActivity extends Activity {
     @Override protected void onStart() {
         super.onStart();
         screen.foreground(true);
+        Intent current=null;
+        try {
+            // This filter receives only a protected system broadcast.
+            current=registerReceiver(batteryReceiver,new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+            batteryListening=true;
+        } catch (SecurityException ignored) { /* Hide the reading if the device restricts it. */ }
+        if (battery.update(current)) sendBattery();
     }
     @Override protected void onResume() {
         super.onResume();
         updater.resume();
     }
     @Override protected void onStop() {
+        if (batteryListening) {
+            batteryListening=false;
+            unregisterReceiver(batteryReceiver);
+        }
         screen.foreground(false);
         super.onStop();
     }

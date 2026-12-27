@@ -102,7 +102,18 @@ final class TextureGallery {
     }
 
     private static void entry(ZipOutputStream zip,String name,byte[] bytes) throws IOException {
-        zip.putNextEntry(new ZipEntry(name));
+        ZipEntry entry=new ZipEntry(name);
+        // PNG already uses deflate. Changing compression levels after the CSVs
+        // can corrupt the first PNG on Android. Store its bytes directly.
+        if (name.endsWith(".png")) {
+            CRC32 crc=new CRC32();
+            crc.update(bytes);
+            entry.setMethod(ZipEntry.STORED);
+            entry.setSize(bytes.length);
+            entry.setCompressedSize(bytes.length);
+            entry.setCrc(crc.getValue());
+        }
+        zip.putNextEntry(entry);
         zip.write(bytes);
         zip.closeEntry();
     }
@@ -141,7 +152,6 @@ final class TextureGallery {
             entry(zip,"matches.json",matchesJson.getBytes(StandardCharsets.UTF_8));
             entry(zip,"gallery.csv",rows.toString().getBytes(StandardCharsets.UTF_8));
             entry(zip,"installed.csv",inventory.toString().getBytes(StandardCharsets.UTF_8));
-            zip.setLevel(Deflater.NO_COMPRESSION);
             for (Page p:pages) {
                 String name="vram-write-"+p.id+".png";
                 entry(zip,"original/"+name,image(file,p,false));
@@ -166,7 +176,6 @@ final class TextureGallery {
                     if (page==null) throw new IOException(CHOOSE);
                     chosen.add(page);
                 }
-                zip.setLevel(Deflater.NO_COMPRESSION);
                 for (Page page:chosen) entry(zip,"vram-write-"+page.id+".png",image(file,page,true));
             }
             // Reuse the normal decoder, limits and atomic pack swap. A failed build keeps the old pack.

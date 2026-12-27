@@ -2,9 +2,9 @@
 
 [Download Mistfall.apk](https://github.com/whostolemymfname/legaia-patcher/raw/refs/heads/thor-native/dist/Mistfall.apk) · [Changes](CHANGELOG.md) · [Device checks](TESTING.md)
 
-This is **0.5.0-alpha.8.1** for ARM64 Android. This release updates Mistfall Play in place. Mistfall includes SwanStation, the PS1 emulator, and OpenBIOS. Supply your own US Legend of Legaia disc image. No separate emulator, network commands, folder link or cheat import is needed.
+This is **0.5.0-alpha.8.2** for ARM64 Android. This release updates Mistfall Play in place. Mistfall includes SwanStation, the PS1 emulator, and OpenBIOS. Supply your own US Legend of Legaia disc image. No separate emulator, network commands, folder link or cheat import is needed.
 
-**Updating from Alpha 8** — Back up your card, quit the game, then tap **Update → Download update → Install update**. Approve the Android update. Keep the installed app and its data. The new icon has gold lettering on the globe. If you still have the original DuckStation helper named Mistfall, use the icon that opens the **Play** button and shows **v0.5.0-alpha.8.1**.
+**Updating from Alpha 8 or 8.1** — Back up your card, quit the game, then tap **Update → Download update → Install update**. Approve the Android update. Keep the installed app and its data. The new icon has gold lettering on the globe. If you still have the original DuckStation helper named Mistfall, use the icon that opens the **Play** button and shows **v0.5.0-alpha.8.2**.
 
 ## First launch
 
@@ -23,6 +23,7 @@ Choose **Settings → Sample party** to preview the Genesis Tree and three sampl
 - Use the D-pad or left stick, Start, Select and the shoulder buttons. Android A, B, X and Y map to Cross, Circle, Square and Triangle. Button labels can differ with the Thor's controller layout. Turn on the touch pad in Settings if needed.
 - On a usable second display, **Party** and **Arts** appear below the game. Tap a hero's Arts to see AP costs. Swipe between the two views. **Pause** stops the game. **Single** brings the companion back to the game display.
 - The top-screen Menu/Pause button starts hidden. Turn on **Floating button** in Settings to restore it. On one screen, swipe horizontally across the game or use Android Back to pause and view Party. Swipe right on Party or tap **Back to game** to resume. You can select **Settings → Single screen** before launching.
+- During play, check the battery next to **Arts** on either companion layout. A gold bolt means Android reports charging. At 20% or below the indicator turns amber unless charging. It stays hidden when the reading is unavailable.
 - **Change speed now.** Tap the number beside **≫** and choose 1.5×, 2×, 3×, 4×, 6×, 8× or 10×. Picking a speed resumes play. Select **1×** to restore normal speed and audio. The speed percentage shows what your device actually achieves in the current scene.
 - **Toggle fast-forward.** Tap **≫** or click the left stick (**L3**) to switch between 1× and the last fast speed (initially 2×). The arrow button lights up mint and sound mutes while fast-forwarding. The number shows the saved target even when the arrow is off. Switching away or starting another session returns to normal. If you previously turned the shortcut off, it stays off. Select **Fast-forward key** to enable it again.
 - **Remap a button.** Before or during play, open **Settings → Controller mapping**. Tap a physical button and pick its action. Assigning an action already in use swaps the two bindings. Choose **Unassigned** to clear a button. The **D-pad & shoulders** tab includes triggers. D-pad and left-stick directions share bindings. The touch controls keep their original symbols.

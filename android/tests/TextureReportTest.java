@@ -33,6 +33,10 @@ public final class TextureReportTest {
     private static byte[] read(ZipFile zip,String path) throws IOException {
         ZipEntry entry=zip.getEntry(path);
         check(entry!=null);
+        if (path.endsWith(".png")) {
+            check(entry.getMethod()==ZipEntry.STORED);
+            check(entry.getCompressedSize()==entry.getSize());
+        }
         byte[] bytes=new byte[(int)entry.getSize()];
         try (DataInputStream in=new DataInputStream(zip.getInputStream(entry))) {
             in.readFully(bytes);

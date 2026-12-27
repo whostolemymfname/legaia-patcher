@@ -8,6 +8,7 @@
 - Invalid modes, incomplete actor tables or an unfamiliar layout bring back the waiting screen. AI guests do not have Arts lists. Enemy labels use battle slots.
 - Tap **Arts** on a party member to filter moves by direction and compare costs with current AP. Stars save favorites locally. AP alone cannot determine unlocks, equipment effects or input space.
 - The top screen runs the game. Mistfall tries a second Android presentation or a private second activity. If neither is available, swipe across the game to pause and open Party. A right swipe on Party resumes the game.
+- The device battery appears beside Party and Arts during play. Android supplies the percentage and charging state while the app is visible. These values stay in memory and are excluded from HD reports.
 - **Settings** shows the current SwanStation renderer, frame size, texture filter and speed controls. See the [controls and graphics guide](PLAY.md#controls-and-screens).
 - To see the layout before importing a disc, choose **Settings → Sample party**. This is simulated data. Tap **Play** in the top navigation to return.
 

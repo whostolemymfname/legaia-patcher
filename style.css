@@ -337,6 +337,13 @@ body.focus .companionBar{display:flex;align-items:center;justify-content:space-b
 .companionBar .inline{gap:4px}
 .companionBar button{color:var(--sub);padding:6px 12px;gap:6px}
 .companionBar button[aria-pressed=true]{border-color:#497574;background:#15353b;color:var(--mint)}
+#deviceBattery{display:inline-flex;align-items:center;flex:none;gap:5px;margin-left:8px;
+ font-size:14px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--mint);text-shadow:0 1px 3px #000}
+#deviceBattery[data-state=low]{color:var(--warn)}
+#deviceBattery:not([data-state=charging]) .bolt{display:none}
+@media(max-width:420px){
+ #deviceBattery{margin-left:4px;font-size:13px}
+}
 body.focus[data-tab=party] .hero{display:block;height:clamp(80px,16vh,124px);border-radius:13px;margin-bottom:12px}
 body.focus[data-tab=party] #mist{width:100%;height:auto;top:48%;left:0;transform:translateY(-50%)}
 body.focus[data-tab=party] .hero:before{content:'';position:absolute;inset:0;background:linear-gradient(90deg,#081a28de,transparent 62%,#071722cc);z-index:-1}

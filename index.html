@@ -27,6 +27,15 @@
     <button data-action="showVisuals" id="goVisuals" data-icon="spark">Visuals</button>
     <button id="goEditor" data-action="editor" data-icon="tune">Patches</button>
     <button class="ghost" id="playerMenu" data-action="gameSettings" data-icon="gear" aria-label="Game and controls" hidden></button>
+    <span id="deviceBattery" role="img" hidden>
+      <svg viewBox="0 0 26 16" width="26" height="16" aria-hidden="true">
+        <rect x="1" y="2" width="21" height="12" rx="2.5" fill="#09131d" stroke="currentColor" stroke-width="1.5"/>
+        <path d="M24 5.5h.5Q26 5.5 26 7v2q0 1.5-1.5 1.5H24Z" fill="currentColor"/>
+        <rect id="batteryFill" x="3" y="4" width="0" height="8" rx="1" fill="currentColor"/>
+        <path class="bolt" d="M13 0 6 9h5l-1 7 7-10h-5Z" fill="var(--gold)" stroke="#09131d" stroke-width="2" stroke-linejoin="round" paint-order="stroke"/>
+      </svg>
+      <span id="batteryPercent"></span>
+    </span>
   </div>
 </div>
 <div id="runBar" hidden>

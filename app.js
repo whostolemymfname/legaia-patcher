@@ -552,6 +552,19 @@ const padDefaults=[0,1,2,3,4,5,6,7,8,9,10,11,12,13,16,17];
 const padGroups=[[0,8,1,9,14,15,2,3],[10,11,12,13,4,5,6,7]];
 let mapping=padDefaults.slice(),padGroup=0,sourceButton=-1,armScan=false,scanPending=null;
 let armScene=false,capturing=false,scenePending=false,reporting=false;
+// Android may deliver the first reading before Play. Keep it only in this WebView.
+let batteryAvailable=false;
+window.mistfallBattery=(percent,charging)=>{
+ const badge=$('deviceBattery');
+ batteryAvailable=Number.isInteger(percent)&&percent>=0&&percent<=100;
+ badge.hidden=!live||!batteryAvailable;
+ if(!batteryAvailable)return;
+ const state=charging?'charging':percent<=20?'low':'normal';
+ badge.dataset.state=state;
+ badge.setAttribute('aria-label',`Device battery ${percent}%`+(state==='normal'?'':', '+state));
+ $('batteryFill').setAttribute('width',String(17*percent/100));
+ $('batteryPercent').textContent=percent+'%';
+};
 function validPad(a){
  if(!Array.isArray(a)||a.length!==16||!a.every(i=>Number.isInteger(i)&&padLabels[i]))return false;
  const active=a.filter(i=>i!==17);
@@ -1199,6 +1212,7 @@ window.mistfallHome=(message,newPack=false)=>{
  const packImport=importing===5||importing===6;
  baseView=false;scanPending=null;scenePending=capturing=false;
  live=example=launchPending=stopped=split=boosted=false;frame=video=null;liveHeroes=[];gameSpeed=importing=0;
+ $('deviceBattery').hidden=true;
  gameInfo=JSON.parse(android.playerInfo());
  if($('modal').open)$('modal').close();
  if(newPack&&gameInfo.textures){hd=true;keepOptions();syncPlayerOptions()}
@@ -1209,6 +1223,7 @@ window.mistfallHome=(message,newPack=false)=>{
 window.mistfallMode=(dual,paused,pad)=>{
  if(launchPending){capturing=armScene;armScene=false}
  armScan=false;launchPending=false;live=true;example=false;split=dual;stopped=paused;touch=pad;
+ $('deviceBattery').hidden=!batteryAvailable;
  if(page!=='arts'&&page!=='party')switchTab('party');
  else drawParty();
 };

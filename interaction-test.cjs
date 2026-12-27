@@ -256,15 +256,35 @@ if(native){
  info.ready=true;platform.window.mistfallHome('');
  action('hdPanel');action('armScan');action('close');
  click({preset:'Original'});action('playNow');action('playNow');assert.deepEqual(boots,[[3,'',true,false,true,false]]);
+ const battery=get('deviceBattery');
+ platform.window.mistfallBattery(73,false);
+ assert(battery.hidden);
  platform.window.mistfallMode(true,false,false);
+ assert(!battery.hidden);assert.equal(get('batteryPercent').textContent,'73%');
+ assert.equal(battery.dataset.state,'normal');
  assert.equal(get('playbackIcon').dataset.glyph,'pause');assert.equal(body.dataset.launch,'false');
  assert.equal(body.dataset.companion,'true');assert(get('launcher').hidden);
  platform.window.mistfallMode(true,true,false);
  assert.equal(get('playbackIcon').dataset.glyph,'play');
+ platform.window.mistfallBattery(20,false);
+ assert.equal(battery.dataset.state,'low');
+ platform.window.mistfallBattery(20,true);
+ assert.equal(battery.dataset.state,'charging');
+ assert.equal(battery.attrs['aria-label'],'Device battery 20%, charging');
  platform.window.mistfallMode(true,false,false);
  const video={gpu:1,scale:3,pgxp:1,rgb24:0,baseWidth:320,baseHeight:224,width:960,height:672,wide:1,outWidth:1920,outHeight:1080};
  const snap=names=>JSON.stringify({battle:false,paused:false,frames:3600,gold:500,party:names.map(hero=>({hero,level:1,hp:66,maxHp:66,mp:10,maxMp:10,ap:5})),enemies:[]});
  action('showArts');assert.equal(get('heroChoice').innerHTML,'');
+ assert(!battery.hidden);
+ platform.window.mistfallBattery(0,false);
+ assert.equal(get('batteryPercent').textContent,'0%');assert.equal(get('batteryFill').attrs.width,'0');
+ assert.equal(battery.dataset.state,'low');
+ for(const unknown of [-1,101,1.5,null,undefined]){
+   platform.window.mistfallBattery(unknown,false);assert(battery.hidden);
+ }
+ platform.window.mistfallBattery(100,false);
+ assert(!battery.hidden);assert.equal(get('batteryFill').attrs.width,'17');
+ assert.equal(battery.dataset.state,'normal');
  action('liveSettings');assert(!get('modalbody').innerHTML.includes('data-scale'));
  platform.window.mistfallStats(snap(['Vahn']),100,video);
  assert.match(get('modalbody').innerHTML,/data-scale="3" aria-pressed="true"/);action('close');
@@ -346,6 +366,7 @@ if(native){
  click({aspect:'5'});click({rate:'700'});assert.equal(controls.length,0);
  action('resumeGame');action('padGame');action('singleGame');
  platform.window.mistfallMode(false,true,true);
+ assert(!battery.hidden);assert.equal(get('batteryPercent').textContent,'100%');
  for(const release of ['touchend','touchcancel','touchmove']){
    const button=get('runSettings');
    events.touchstart({touches:[{clientX:20,clientY:50}],target:{closest:()=>button}});
@@ -360,6 +381,7 @@ if(native){
  platform.window.mistfallStats('loading',100,false);assert.equal(get('partyGrid').innerHTML,'');
  action('stopGame');assert.equal(controls.length,4);action('endGame');assert.equal(controls.at(-1),'stop');
  platform.window.mistfallHome('');assert(!get('launcher').hidden);
+ assert(battery.hidden);
  assert.equal(body.dataset.companion,'false');assert(get('opening').hidden);
  action('showVisuals');click({aspect:'0'});assert.equal(preferences.at(-1)[3],0);
  action('hdPanel');action('chooseTextures');assert.equal(calls.pop(),5);
@@ -404,6 +426,7 @@ if(native){
  assert.equal(reports[1].version,require('./version.json').version);
  assert.equal(reports[1].requested.scale,1);
  assert.equal(reports[1].installedPages,6);
+ assert.doesNotMatch(JSON.stringify(reports[1]),/battery/i);
  assert.doesNotMatch(JSON.stringify(reports[1]),/\.chd|<test>|SECRET|invalid|enemies|party/);
  platform.window.mistfallWritingReport();assert.match(get('hdReportNote').textContent,/Writing/);
  platform.window.mistfallReportSaved('failed',0);assert.match(get('hdReportNote').textContent,/retry/);

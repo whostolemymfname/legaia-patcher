@@ -1,15 +1,22 @@
-# Mistfall 0.5.0-alpha.8.1
+# Mistfall 0.5.0-alpha.8.2
 
-## Alpha 8.1 quick check
+## Alpha 8.2 quick check
 
-1. In Mistfall Play Alpha 8, back up your card, quit the game and tap **Update → Download update → Install update**. Verify Android offers an update, the new label reads **Mistfall**, and the gold name fits over the globe. Check the card, game, settings, installed pack and saved gallery.
+1. Back up the card and update over Alpha 8.1. Check that the saved gallery, installed textures and card are still present.
+2. Start Play. Compare the battery beside **Arts** with Android. Check Party, Arts and Pause. Plug in and unplug the charger below full charge. The bolt should track active charging. At 20% or below, look for amber when discharging.
+3. Switch away and return. Check the current reading, switch to single screen and swipe to open the companion. The game image should have no battery overlay. Quit and check that the badge disappears.
+4. Export an HD report while playing and extract the entire ZIP. Check the first original PNG and the corresponding enhanced PNG. Battery status should be absent from the ZIP.
+
+## HD report checks
+
+1. If upgrading from Mistfall Play Alpha 8, back up your card, quit the game and tap **Update → Download update → Install update**. Verify Android offers an update, the new label reads **Mistfall**, and the gold name fits over the globe. Check the card, game, settings, installed pack and saved gallery.
 2. Follow [Export one HD report](PLAY.md#export-one-hd-report) in Rim Elm. Try canceling the picker first, retry, then wait for **ZIP saved**. Share just that ZIP for review, without unpacking it.
 3. Verify both PNG folders have the same filenames and match the gallery count, including unselected pages. Compare `gallery.csv` with the selection in `report.json` and the installed IDs in `installed.csv`. Try pausing before export, and test a single display. Opening the picker should preserve settings.
 4. Export from home and check for `session: null` and no live matches. With no gallery, confirm a warning appears before creating a stats-only ZIP. Saving or canceling a report should leave the gallery and pack unchanged.
 
 ## Earlier feature checks
 
-1. Export a card backup, then update over the existing app. Confirm the globe icon opens Mistfall and the home screen says **v0.5.0-alpha.8.1**. Focus Settings with the controller. There should be space above its border on both displays.
+1. Export a card backup, then update over the existing app. Confirm the globe icon opens Mistfall and the home screen says **v0.5.0-alpha.8.2**. Focus Settings with the controller. There should be space above its border on both displays.
 2. Tap **Update**. When this is the current release, expect a current-version message. Check offline behavior and retry. Once a newer signed version exists, verify the download, Android confirmation and cancellation. Back out of the installer to test that your game and card stay available.
 3. Try the [Rim Elm pilot](PLAY.md#rim-elm-pilot). Capture one exterior, compare a page in both modes, assign a category and select it. Save normally and quit. Confirm that your selection remains and build the pack. Return to the same position at 3× or 5×. Look for an increasing **indexed draws matched** counter and compare the roofline or wall with the pack enabled and disabled.
 4. Repeat on one screen. Check that opening the gallery leaves the game paused, that the capture option resets next session and that an empty capture preserves the previous gallery. Check text, transparency, speed and color. Export an HD report while still in the game. Keep disc, saves and BIOS private.
@@ -55,7 +62,8 @@ Use your own US SCUS-94254 CHD and keep the original card. Start with a fresh ga
 
 ## Verified outside the Thor
 
-- Alpha 8.1 exported all 48 original and enhanced pairs byte-for-byte against gallery previews. Six synthetic JNI reports covered 4-bit and 8-bit scenes with zero, one or two installed pages. All 24 PNGs decoded at the expected sizes and preserved the two palettes. Per-page matches and GPU batch counts survived HD toggles and reset on launch. The desktop test used a substitute for Android’s pack encoder.
+- The battery tests cover unknown, zero, low, full and charging readings, duplicate events and hiding the badge on exit. Chromium checked 104 layouts with simulated readings across 13 sizes in dual and single modes. Physical battery events still need a device check.
+- Alpha 8.2 exported all 48 original and enhanced pairs byte-for-byte against gallery previews. Six synthetic JNI reports covered 4-bit and 8-bit scenes with zero, one or two installed pages. All 24 PNGs decoded at the expected sizes and preserved the two palettes. Per-page matches and GPU batch counts survived HD toggles and reset on launch. The desktop test used a substitute for Android’s pack encoder.
 - Chromium with a simulated Android bridge checked the HD report flow and panel widths from 320 to 1280 CSS pixels. These checks exclude the Android picker and physical display behavior.
 
 - Mesa GLES rendered two test quads using the same packed data and different palettes. Matching the first page produced 40 stripe transitions at 5×, kept 800 original pixels under transparent PNG samples and preserved all 1,600 pixels on the other palette. Both 4-bit and 8-bit runs passed all four filters and live pack switching.

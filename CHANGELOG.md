@@ -1,5 +1,10 @@
 # Mistfall releases
 
+## 0.5.0-alpha.8.2 · Companion battery
+
+- The live Party and Arts toolbar shows the device battery percentage on dual and single screens. A gold bolt indicates charging. The indicator turns amber at 20% or below when the battery is not charging.
+- Fixed a damaged first preview in some Android HD report ZIPs. Mistfall stores the compressed PNG files directly in reports and local pilot packs.
+
 ## 0.5.0-alpha.8.1 · Mistfall
 
 - Use [Export HD report](PLAY.md#export-one-hd-report) for a single ZIP with every saved page in original and 2× sizes, selections, labels and installed IDs. During play, the ZIP adds measured graphics settings, recent counters and indexed GPU batches per replacement.
