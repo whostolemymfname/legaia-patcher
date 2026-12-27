@@ -146,7 +146,7 @@ events.keydown({key:'Escape'});assert(!body.classList.contains('focus'));
 click({tab:'patches'});action('guide');assert.match(get('modalbody').innerHTML,/SCUS-94254/);
 action('close');action('updates');
 if(native){
- const href='https://github.com/whostolemymfname/legaia-patcher/blob/main/dist/Mistfall.apk?raw=true';
+ const href='https://github.com/whostolemymfname/mistfall-legaia-patcher/blob/main/dist/Mistfall.apk?raw=true';
  assert(get('modalbody').innerHTML.includes(href));
  events.click({isTrusted:true,target:{closest:q=>q==='a[href]'?{href}:null},preventDefault:dummy});
  assert.equal(platform.href,href);
