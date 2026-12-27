@@ -25,6 +25,7 @@ function el(name){
 }
 for(const match of html.split('<script>')[0].matchAll(/\bid="([^"]+)"/g))all[match[1]]=el(match[1]);
 for(const id of ['out','scope','modalmsg','exportLabel','gameName','activeVideo','videoNote','matchStatus','scanStatus','scanDetails','scanToggle','scanExport','updateMessage','updateMeter','getUpdate','captureNow','sceneNotice','hdReportButton','hdReportNote','pageTag','pickPage','galleryReturn','rimSelect','rimSlider','rimBefore','rimAfter','rimStatus','rimFrame','rimZoom',
+ 'recTitle','recMode','recFights','recSamples','recMarks','recImages','recOptions','recData','recPhotos','recHint','recStart','recStop','recExport','recMessage','recWarning','recClear',
  'unitStats','autoNote','autoSpace','autoSaved','autoMeter','autoDetail','autoBuilt','autoUsed','autoReused','autoFound','panelOriginal','panelHD'])all[id]=el(id);
 const get=id=>{assert.ok(all[id],'Missing element '+id);return all[id]};
 const tabs=['patches','mods','profiles','arts','party','visuals'].map(tab=>Object.assign(el(tab),{dataset:{tab}}));
@@ -546,6 +547,57 @@ if(native){
  feedHD(0);assert(get('hdTextures').disabled);assert.equal(get('activeNow').textContent,'0');
  feedHD(1);click({hd:'0'});platform.window.mistfallHome('');boot();
  assert.deepEqual(videoPrefs.at(-1).slice(8),[false,false,true]);
+
+ // Battle recording is opt-in. Exercise the native acknowledgements, including
+ // late picker results, without storing any report data in the player profile.
+ action('gameSettings');assert.doesNotMatch(get('modalbody').innerHTML,/data-action="battlePanel"/);
+ const commands=[],views=[];
+ Object.assign(bridge,{battleAction:cmd=>commands.push(cmd),battleView:(id,raw)=>views.push([id,JSON.parse(raw)])});
+ const rec=(event,patch={})=>platform.window.mistfallBattle({event,running:false,pictures:false,
+   size:0,battles:0,marks:0,shots:0,failures:0,dropped:0,pending:0,...patch});
+ boot();get('opening').onclick();action('gameSettings');
+ assert.match(get('modalbody').innerHTML,/data-action="battlePanel"/);action('battlePanel');
+ assert.equal(get('recData').attrs['aria-pressed'],'true');assert(get('recExport').hidden);
+ action('battleExport');action('battleMark');assert.deepEqual(commands,[]);
+ action('battlePhotos');assert.equal(get('recPhotos').attrs['aria-pressed'],'true');
+ action('battleStart');action('battleStart');assert.deepEqual(commands,['photos']);
+ assert(get('recStart').disabled);rec('started',{running:true,pictures:true});
+ assert(!get('modal').open);assert(get('battleTools').hidden);
+ action('battleMark');assert.equal(commands.length,1); // Armed at home, no game yet.
+ click({preset:'Original'});action('playNow');platform.window.mistfallMode(true,false,false);
+ assert(!get('battleTools').hidden && !get('battlePin').hidden);
+ const raw=JSON.stringify({...fight,enemies:[{hp:30,maxHp:90,turn:'action',name:'Ash Ram'}]});
+ platform.window.mistfallStats(raw,100,video);assert.equal(views.length,0);
+ // The view must capture the displayed HP even if it differs from the native value.
+ get('opponents').children.push({dataset:{health:'ok',turn:'action'},querySelectorAll:selector=>
+   selector==='[data-read]'?[{dataset:{read:'current'},textContent:'29'}]:[]});
+ platform.window.mistfallStats(raw,100,video,42);
+ assert.equal(views[0][0],42);assert.equal(views[0][1].board,'battle');
+ assert.equal(views[0][1].enemies[0].current,'29');assert.match(views[0][1].scene,/Ash Ram/);
+ assert.doesNotMatch(JSON.stringify(views),/\.chd|battery|achievement|SECRET/i);
+ get('opponents').children.length=0;
+ action('battleMark');action('battleMark');assert.deepEqual(commands,['photos','mark']);
+ const result={pictures:true,size:2,battles:1,shots:1,marks:1};
+ rec('marked',{...result,running:true});assert(!get('battlePin').disabled);
+ action('liveSettings');assert.match(get('modalbody').innerHTML,/data-action="battlePanel"/);
+ action('battlePanel');assert(get('recOptions').hidden && !get('recExport').hidden);
+ assert.deepEqual(['recFights','recSamples','recMarks','recImages'].map(id=>get(id).textContent),['1','2','1','1']);
+ action('battleExport');action('battleExport');assert.deepEqual(commands,['photos','mark','export']);
+ assert(get('recExport').disabled);rec('stopped',result);assert(get('battlePin').hidden);
+ platform.window.mistfallBattleSaved('cancelled');assert.match(get('recMessage').textContent,/cancel/i);
+ assert(!get('recExport').disabled && !get('recClear').hidden);
+ platform.window.mistfallHome('');action('gameSettings');action('battlePanel');
+ assert.equal(get('recSamples').textContent,'2');action('battleExport');
+ platform.window.mistfallBattleSaved('writing');assert(get('recClear').disabled);
+ platform.window.mistfallBattleSaved('saved');assert.match(get('recMessage').textContent,/ZIP saved/);
+ platform.confirm=()=>false;action('battleClear');assert.equal(commands.length,4);
+ platform.confirm=()=>true;action('battleClear');assert.equal(commands.at(-1),'clear');rec('cleared');
+ assert(!get('recStart').hidden && get('recExport').hidden);
+ assert.equal(get('recData').attrs['aria-pressed'],'true');action('battleStart');assert.equal(commands.at(-1),'start');
+ rec('started',{running:true});action('battlePanel');action('battleStop');assert.equal(commands.at(-1),'stop');
+ rec('stopped',{size:1});platform.confirm=()=>false;action('battleExport');
+ assert.equal(commands.at(-1),'stop'); // No encounters detected, declined diagnostics-only export.
+ assert(![...data.values()].some(value=>value.includes('Ash Ram')));
 }
 console.log('PASS',variant,'bundled UI logic with DOM doubles, downloads, focus filter, profiles, escaping and conflicts.');
 

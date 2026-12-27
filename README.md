@@ -11,7 +11,13 @@
 3. To continue an existing save, use **Import card** before starting a new game. See [memory card setup](PLAY.md#first-launch).
 4. Tap **Play** for the original rules at 3× Balanced. To change the rules, choose **Patches → Back to Play → Play**, then review the selection. Mistfall applies enabled patches at launch. Your original CHD stays intact.
 
-**Updating from Alpha 10 or 11?** Back up your card and quit the game. From home, choose **Update → Download update → Install update**. From Alpha 9 or earlier, use the APK link above once because the repository moved. Install over the existing player to keep your saves and gallery.
+**Updating from Alpha 10, 11 or 12?** Back up your card and quit the game. From home, choose **Update → Download update → Install update**. From Alpha 9 or earlier, use the APK link above once because the repository moved. Install over the existing player to keep your saves and gallery.
+
+## Alpha 12.1 battle reports
+
+Want to check what the companion saw? Open **Settings → Battle report** and choose **Start recording**. For a visual comparison, select **Data + game images** before you start. Pause and tap **Mark** on Party when something looks off. After the fight, tap **REC · Report → Export battle report** to [save one ZIP](PLAY.md#export-a-battle-report). You choose whether to share it.
+
+The little globe next to the Mistfall title now matches the launcher.
 
 ## Alpha 12 battle dashboard
 

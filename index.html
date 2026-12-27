@@ -22,7 +22,7 @@
 <main class="wrap">
 <div class="companionHead">
 <div class="companionBar">
-  <strong data-icon="spark"><span id="playerTitle">Mistfall</span></strong>
+  <strong><span class="titleOrb" aria-hidden="true"></span><span id="playerTitle">Mistfall</span></strong>
   <div class="inline">
     <button data-action="showParty" id="goParty"><span id="partyMark" data-icon="party"></span><span id="playBadge">Party</span></button>
     <button data-action="showArts" data-icon="swords" id="goArts">Arts</button>
@@ -58,6 +58,10 @@
 <div class="meta"><span data-icon="disc">SCUS-94254</span><em></em> USA <em></em> CHD</div></div>
 <div id="journal">
  <div><small id="saveLabel">US · SCUS-94254</small><h1 id="scene">Party log</h1></div>
+ <div id="battleTools" hidden>
+  <button id="battleOpen" class="ghost" data-action="battlePanel">Report</button>
+  <button id="battlePin" class="outline" data-action="battleMark" aria-label="Mark this moment in the battle report">Mark</button>
+ </div>
  <div id="resources" hidden><span data-icon="clock" id="playTime"></span><span data-icon="coin" id="wallet"></span></div>
 </div>
 </section>

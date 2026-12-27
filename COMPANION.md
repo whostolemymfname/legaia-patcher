@@ -40,6 +40,17 @@ Choose **Settings → Companion layout** at home or in play. Adjust card size an
 - On Party, tap **Original / HD** to compare textures at your current resolution. Tap the [texture counters](PLAY.md#automatic-hd) for automatic builds, reuse, active pack pages and saved library size.
 - **Settings** shows the current SwanStation renderer, frame size, texture filter and speed controls. See the [controls and graphics guide](PLAY.md#controls-and-screens).
 
+## Comparing the dashboard with the game
+
+[Record a battle](PLAY.md#export-a-battle-report) to compare three stages of a single sample. Each entry in `report.json` (format `mistfall-battle`, schema 1) has a unique recording sample ID, elapsed milliseconds, emulator frame number, speed, pause and fast-forward flags, encounter number and manual mark.
+
+- `evidence` captures selected numeric inputs and validation results for the field roster, battle seats, actors and turn state. It includes values that may be rejected, including inactive heroes.
+- `readings` holds the decoded snapshot sent to the companion model. A null value indicates loading or an unreadable state. A field reading or more than three seconds of unreadable data separates inferred battles.
+- `view` holds the rendered labels and numbers returned for that ID. A hidden single-screen companion has no view. On Arts, expect the selected hero and budget instead of Party cards.
+- `picture` and `lagMs` link an optional game image to its sample. Check the image for what the game actually showed. The counter and decoder share the same underlying memory, so agreement between them alone cannot confirm an address.
+
+Run `python3 tools/check-battle.py Mistfall-battle-report.zip` to list marks and compare available HP, MP and AP fields offline. The [checker](tools/check-battle.py) reports missing data separately from mismatches and leaves the ZIP intact. Review images manually for enemy names, target order, status and whose turn it is.
+
 ## Implementation
 
 [LiveParty](android/src/com/mistfall/legaia/LiveParty.java) validates a two MiB buffer, field mode, seat IDs, actor pointers and HP. [LiveLinkProbe](android/tests/LiveLinkProbe.java) tests synthetic field and battle data. Actual US game readings still need [verification](TESTING.md).
@@ -60,4 +71,4 @@ The [monster record and actor table](https://github.com/AndrewAltimit/legend-of-
 - Enemy rows carry `hp` and `maxHp`. A host should give each enemy a stable `actorId` for that encounter. This distinguishes enemies sharing the same name and HP. Both rows can supply `name`, `status` and `turn` (command or action).
 - [dashboard.js](dashboard.js) renders the result in a browser view. [The integration test](android/tests/companion-integration.cjs) exercises the Java reader and the shared model together without a disc. Run `node companion-test.cjs` and `node android/tests/companion-integration.cjs` with Node and a JDK.
 
-A Windows or macOS companion window and a swipeable iOS view could use the same tracker and fixtures. Those hosts would still need emulator, display, input, file and lifecycle integration. Alpha 12 ships on ARM64 Android.
+A Windows or macOS companion window and a swipeable iOS view could use the same tracker and fixtures. Those hosts would still need emulator, display, input, file and lifecycle integration. Alpha 12.1 ships on ARM64 Android.

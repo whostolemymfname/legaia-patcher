@@ -8,6 +8,7 @@ import org.json.JSONException;
 import org.json.JSONObject;
 import java.util.function.BiConsumer;
 import java.util.function.IntConsumer;
+import java.util.function.Consumer;
 import android.content.BroadcastReceiver;
 import android.content.ClipData;
 import android.content.ClipboardManager;
@@ -34,13 +35,14 @@ import java.util.concurrent.Executors;
 
 /** Local game and companion. Only the bundled editor gets access to the Android bridge. */
 public final class MainActivity extends Activity {
-    private static final int OPEN = 10, SAVE = 11, HD_REPORT = 12;
+    private static final int OPEN = 10, SAVE = 11, HD_REPORT = 12, BATTLE_REPORT = 13;
     private static final int PLAYER = 100;
     private PlayerFiles files;
     private PlayerScreen screen;
     private PlayUpdate updater;
     private boolean importing, reporting;
     private String pendingReport, pendingMatches;
+    private BattleLog.Snapshot pendingBattle;
     private static final Executor CARD_WORKER = Executors.newSingleThreadExecutor();
     private WebView editor;
     private ValueCallback<Uri[]> selection;
@@ -280,6 +282,38 @@ public final class MainActivity extends Activity {
                 }
             });
         }
+        @JavascriptInterface public void battleView(final int sampleId,String json) {
+            if (sampleId<1 || json==null || json.length()>4096) return;
+            try {
+                // Parse on the WebView bridge thread. Never concatenate JS text into the ZIP.
+                screen.battleView(sampleId,new JSONObject(json).toString());
+            } catch (JSONException | RuntimeException ignored) {}
+        }
+        @JavascriptInterface public void battleAction(final String command) {
+            if (command==null || !command.matches("start|photos|mark|stop|clear|export")) return;
+            runOnUiThread(new Runnable() {
+                @Override public void run() {
+                    if (editor==null) return;
+                    if (reporting || importing || pending!=null || updater.installing()) {
+                        battleResult("busy");
+                        return;
+                    }
+                    if (!"export".equals(command)) {
+                        screen.battleAction(command);
+                        return;
+                    }
+                    reporting=true;
+                    screen.exportBattle(new Consumer<BattleLog.Snapshot>() {
+                        @Override public void accept(final BattleLog.Snapshot snapshot) {
+                            runOnUiThread(new Runnable() {
+                                @Override public void run() { chooseBattle(snapshot); }
+                            });
+                        }
+                    });
+                }
+            });
+        }
+
         @JavascriptInterface public void exportHdReport(final String metadata) {
             runOnUiThread(new Runnable() {
                 @Override public void run() {
@@ -418,6 +452,51 @@ public final class MainActivity extends Activity {
         }
     }
 
+    private void battleResult(String result) {
+        if (editor!=null) editor.evaluateJavascript("window.mistfallBattleSaved('"+result+"')",null);
+    }
+
+    private void battleDone(String result) {
+        pendingBattle=null;
+        reporting=false;
+        battleResult(result);
+    }
+
+    private void chooseBattle(BattleLog.Snapshot snapshot) {
+        if (editor==null) return;
+        if (snapshot==null || snapshot.size()==0) {
+            battleDone(snapshot==null?"failed":"empty");
+            return;
+        }
+        pendingBattle=snapshot;
+        try {
+            startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT)
+                    .addCategory(Intent.CATEGORY_OPENABLE).setType("application/zip")
+                    .putExtra(Intent.EXTRA_TITLE,"Mistfall-battle-report.zip"),BATTLE_REPORT);
+        } catch (RuntimeException error) { battleDone("failed"); }
+    }
+
+    private void saveBattle(final Uri url) {
+        final BattleLog.Snapshot frozen=pendingBattle;
+        pendingBattle=null;
+        battleResult("writing");
+        CARD_WORKER.execute(new Runnable() {
+            @Override public void run() {
+                String state="saved";
+                try (OutputStream stream=getContentResolver().openOutputStream(url,"wt")) {
+                    if (stream==null) throw new IOException("No stream");
+                    String version=getPackageManager().getPackageInfo(getPackageName(),0).versionName;
+                    frozen.write(stream,version);
+                } catch (android.content.pm.PackageManager.NameNotFoundException | IOException |
+                         RuntimeException | OutOfMemoryError error) { state="failed"; }
+                final String result=state;
+                runOnUiThread(new Runnable() {
+                    @Override public void run() { battleDone(result); }
+                });
+            }
+        });
+    }
+
     // Take the snapshot before the picker can pause the game or disconnect its surface.
     // A home export has no session, so old counters cannot be attributed to a new pack.
     private void chooseReport(String metadata,String session,String matches) {
@@ -472,6 +551,12 @@ public final class MainActivity extends Activity {
         super.onActivityResult(request, result, data);
         final Uri url = result == RESULT_OK && data != null ? data.getData() : null;
         boolean valid = url != null && "content".equals(url.getScheme());
+        if (request==BATTLE_REPORT) {
+            if (pendingBattle==null) notice("Battle export interrupted. Please try again.");
+            else if (valid) saveBattle(url);
+            else battleDone(result==RESULT_OK?"failed":"cancelled");
+            return;
+        }
         if (request==HD_REPORT) {
             if (pendingReport==null || pendingMatches==null) {
                 notice("Report interrupted. Please export again.");
@@ -591,7 +676,7 @@ public final class MainActivity extends Activity {
                     });
             return;
         }
-        if (reporting) { notice("Finishing the HD report…"); return; }
+        if (reporting) { notice("Finishing the report…"); return; }
         if (importing) { notice("Please let the import finish."); return; }
 
         editor.evaluateJavascript("Boolean(window.mistfallBack && window.mistfallBack())",
@@ -606,6 +691,7 @@ public final class MainActivity extends Activity {
         updater.close();
         if (selection != null) selection.onReceiveValue(null);
         selection = null;
+        pendingBattle=null;
         screen.destroy();
         editor.removeJavascriptInterface("MistfallAndroid");
         editor.destroy();

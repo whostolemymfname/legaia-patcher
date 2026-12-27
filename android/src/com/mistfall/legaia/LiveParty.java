@@ -7,7 +7,7 @@ import java.nio.charset.StandardCharsets;
 final class LiveParty {
     private static final String[] HERO = {"Vahn","Noa","Gala"};
     private static final int MODE = 0x7b83c, FIELD = 3, BATTLE = 0x15;
-    private static final int RECORD = 0x84708, STRIDE = 0x414, ACTORS = 0x1c9370;
+    private static final int RECORD = 0x84708, STRIDE = 0x414, ACTORS = 0x1c9370, MONSTERS = 0x1c9348;
     private final ByteBuffer ram;
     private LiveParty(ByteBuffer ram) { this.ram = ram; }
     private static class BadData extends Exception {}
@@ -16,6 +16,15 @@ final class LiveParty {
         if (memory == null || memory.capacity() != 2097152) return "loading";
         try { return new LiveParty(memory.duplicate()).snapshot(paused); }
         catch (BadData ex) { return "loading"; }
+    }
+
+    // Explicit reports only. Capture the inputs to the reader's decisions, including
+    // rejected readings. Never include user-entered names, scene strings or RAM blocks.
+    static String evidence(ByteBuffer memory) {
+        if (memory == null || memory.capacity() != 2097152 || memory.limit() != memory.capacity())
+            return "{\"error\":\"buffer\"}";
+        try { return new LiveParty(memory.duplicate()).evidence(); }
+        catch (BadData ex) { return "{\"error\":\"bounds\"}"; }
     }
 
     private byte[] read(int address, int length) throws BadData {
@@ -106,13 +115,24 @@ final class LiveParty {
 
     // Optional monster record metadata. A bad name never invalidates HP or
     // another slot. Only accept a short, terminated US label inside the block.
+    private int monsterLabelAddress(int base) throws BadData {
+        long address=u32(read(base,4),0)-0x80000000L;
+        return address<base+0x4c || address>=Math.min(base+0x2823c,0x1c5d2c) ? -1 : (int)address;
+    }
+
     private String monsterName(int slot) {
         try {
-            int base=heap(read(0x1c9348+slot*4,4),0);
-            long address=u32(read(base,4),0)-0x80000000L;
-            if (address<base+0x4c || address>=Math.min(base+0x2823c,0x1c5d2c)) return null;
-            return label((int)address,24);
+            int address=monsterLabelAddress(heap(read(MONSTERS+slot*4,4),0));
+            return address<0 ? null : label(address,24);
         } catch (BadData bad) { return null; }
+    }
+
+    private String nameCheck(int slot) {
+        try {
+            int address=monsterLabelAddress(heap(read(MONSTERS+slot*4,4),0));
+            if (address<0) return "pointer";
+            return label(address,24)==null ? "label" : "ok";
+        } catch (BadData bad) { return "record"; }
     }
 
     private String label(int address,int limit) throws BadData {
@@ -152,6 +172,91 @@ final class LiveParty {
         String turn=phase(ctx,seat);
         if (turn!=null && u16(stats,0)>0 && (mask&4)==0)
             json.append(",\"turn\":\"").append(turn).append('"');
+    }
+
+    private static void numbers(StringBuilder json,byte[] data,int offset,int count) {
+        json.append('[');
+        for (int i=0;i<count;i++) {
+            if (i>0) json.append(',');
+            json.append(data[offset+i]&255);
+        }
+        json.append(']');
+    }
+
+    // Field records persist through battles, but the game uses the actor copies for
+    // live vitals. Show both even if a single bad slot made snapshot() return loading.
+    private String evidence() throws BadData {
+        int mode=u16(read(MODE,2),0);
+        StringBuilder json=new StringBuilder(1536).append("{\"mode\":").append(mode);
+        if (mode!=FIELD && mode!=BATTLE) return json.append(",\"error\":\"mode\"}").toString();
+        byte[] field=read(0x84570,48);
+        int count=field[0x24]&255;
+        json.append(",\"frames\":").append(u32(field,0)).append(",\"gold\":").append(u32(field,0x2c))
+            .append(",\"flag225\":").append(storyFlag(0x225)).append(",\"flag227\":").append(storyFlag(0x227))
+            .append(",\"opening\":").append(opening()).append(",\"rosterCount\":").append(count)
+            .append(",\"rosterIds\":");
+        numbers(json,field,0x28,Math.min(count,4));
+        json.append(",\"mask\":");
+        try { json.append(rosterMask(field)); }
+        catch (BadData bad) { json.append("null,\"rosterError\":\"invalid\""); }
+        json.append(",\"heroes\":[");
+        for (int id=0;id<HERO.length;id++) {
+            int base=RECORD+id*STRIDE;
+            byte[] xp=read(base,8), s=read(base+0x104,45);
+            if (id>0) json.append(',');
+            json.append("{\"id\":").append(id).append(",\"level\":").append(s[44]&255)
+                .append(",\"hp\":").append(u16(s,2)).append(",\"maxHp\":").append(u16(s,0))
+                .append(",\"mp\":").append(u16(s,6)).append(",\"maxMp\":").append(u16(s,4))
+                .append(",\"ap\":").append(u16(s,10)).append(",\"exp\":").append(u32(xp,0))
+                .append(",\"nextExp\":").append(u32(xp,4)).append('}');
+        }
+        json.append(']');
+        if (mode==BATTLE) battleEvidence(json);
+        return json.append('}').toString();
+    }
+
+    private void battleEvidence(StringBuilder json) throws BadData {
+        byte[] seats=read(0x7bd10,0x62);
+        int ready=seats[0x61]&255;
+        json.append(",\"ready\":").append(ready);
+        if (ready!=255) { json.append(",\"error\":\"setup\""); return; }
+        byte[] ctx;
+        try { ctx=read(heap(seats,0x14),0x14); }
+        catch (BadData bad) { json.append(",\"error\":\"context\""); return; }
+        int party=ctx[0]&255, foes=ctx[1]&255;
+        json.append(",\"partyCount\":").append(party).append(",\"enemyCount\":").append(foes)
+            .append(",\"flow\":").append(ctx[6]&255).append(",\"state\":").append(ctx[7]&255)
+            .append(",\"active\":").append(ctx[0x13]&255).append(",\"seats\":");
+        numbers(json,seats,0,Math.min(party,3));
+        if (party<1 || party>3 || foes<1 || foes>5) {
+            json.append(",\"error\":\"counts\"");
+            return;
+        }
+        byte[] pointers=read(ACTORS,32);
+        json.append(",\"actors\":[");
+        for (int i=0;i<party+foes;i++) {
+            int seat=i<party ? i : i-party+3;
+            if (i>0) json.append(',');
+            json.append("{\"seat\":").append(seat);
+            if (seat>=3) json.append(",\"nameCheck\":\"").append(nameCheck(seat-3)).append('"');
+            if (seat<3 && (seats[seat]<1 || seats[seat]>4)) json.append(",\"error\":\"seat\"");
+            else actorEvidence(json,pointers,seat);
+            json.append('}');
+        }
+        json.append(']');
+    }
+
+    private void actorEvidence(StringBuilder json,byte[] pointers,int seat) {
+        try {
+            int actor=heap(pointers,seat*4);
+            byte[] s=read(actor+0x14c,seat<3 ? 38 : 36);
+            int hp=u16(s,0), max=u16(s,2);
+            json.append(",\"actorId\":").append(actor/4).append(",\"hp\":").append(hp)
+                .append(",\"maxHp\":").append(max).append(",\"status\":").append(u16(s,34));
+            if (seat<3) json.append(",\"mp\":").append(u16(s,4)).append(",\"maxMp\":").append(u16(s,6))
+                .append(",\"ap\":").append(u16(s,36));
+            if (max==0 || hp>max) json.append(",\"error\":\"hp\"");
+        } catch (BadData bad) { json.append(",\"error\":\"actor\""); }
     }
 
     private String snapshot(boolean paused) throws BadData {

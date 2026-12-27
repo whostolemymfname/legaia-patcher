@@ -1,0 +1,137 @@
+package com.mistfall.legaia;
+
+import java.io.*;
+import java.nio.charset.StandardCharsets;
+import java.util.*;
+import java.util.zip.*;
+
+/** Exercise the recorder and the same streaming ZIP used with Android's file picker. */
+public final class BattleLogTest {
+    private static final String FIELD="{\"battle\":false,\"party\":[{\"hp\":80,\"maxHp\":90}],\"enemies\":[]}";
+    private static final String FIGHT="{\"battle\":true,\"party\":[{\"name\":\"Tester\",\"hp\":35,\"maxHp\":90}],"+
+            "\"enemies\":[{\"hp\":15,\"maxHp\":120},{\"hp\":0,\"maxHp\":70}]}";
+    private static final String EVIDENCE="{\"mode\":21}", VIEW="{\"delta\":-45}";
+    private static final String VERSION="0.5.0-alpha.12.1";
+    private static final byte[] JPEG={(byte)255,(byte)216,1,(byte)255,(byte)217};
+
+    private static void check(boolean test) { if (!test) throw new AssertionError(); }
+    private static int add(BattleLog log,long ms,String data,boolean mark) {
+        return log.add(ms,ms*60/1000,100,false,false,data,EVIDENCE,mark);
+    }
+
+    private static Map<String,byte[]> unzip(BattleLog.Snapshot snapshot,String version) throws IOException {
+        ByteArrayOutputStream out=new ByteArrayOutputStream();
+        snapshot.write(out,version);
+        Map<String,byte[]> files=new HashMap<>();
+        try (ZipInputStream zip=new ZipInputStream(new ByteArrayInputStream(out.toByteArray()))) {
+            byte[] buf=new byte[8192];
+            for (ZipEntry e;(e=zip.getNextEntry())!=null;) {
+                ByteArrayOutputStream file=new ByteArrayOutputStream();
+                int n;
+                while ((n=zip.read(buf))!=-1) file.write(buf,0,n);
+                check(files.put(e.getName(),file.toByteArray())==null);
+            }
+        }
+        return files;
+    }
+
+    private static String text(Map<String,byte[]> files,String name) {
+        return new String(files.get(name),StandardCharsets.UTF_8);
+    }
+
+    private static void timeline() throws IOException {
+        BattleLog log=new BattleLog();
+        check(!log.running() && add(log,100,FIELD,false)==0);
+        log.start(true);
+        check(log.running() && log.pictures());
+        add(log,5000,FIELD,false);
+        int id=add(log,5250,FIGHT,true);
+        add(log,5500,"loading",false);
+        add(log,5750,FIGHT,false);
+        check(log.battles()==1);
+        add(log,6000,"loading",false);
+        add(log,9250,FIGHT,false);
+        check(log.battles()==2);
+        add(log,9500,FIELD,false);
+        int last=log.add(9750,990,0,true,true,FIGHT,EVIDENCE,false);
+        check(log.battles()==3 && log.size()==8 && last==8);
+        log.stop();
+        check(!log.running() && add(log,10000,FIELD,false)==0);
+        BattleLog.Snapshot before=log.snapshot();
+        byte[] copy=JPEG.clone();
+        log.view(id,VIEW);
+        log.picture(id,copy,17);
+        copy[2]=0;
+        log.picture(last,null,0);
+        log.picture(last,new byte[256*1024+1],0);
+        log.picture(last,new byte[]{1,2,3,4},0);
+        check(log.shots()==1 && log.shotFailures()==3);
+        BattleLog.Snapshot saved=log.snapshot();
+        log.view(id,"{}");
+        log.picture(last,JPEG,0);
+        log.start(false);
+        int next=add(log,20000,FIGHT,false);
+        log.view(last,VIEW);
+        log.view(next,"{"+String.join("",Collections.nCopies(2100,"é"))+"}");
+        log.picture(last,JPEG,0);
+        log.picture(next,JPEG,0);
+        check(next>last && log.shots()==0 && !log.pictures() && log.shotFailures()==0);
+        check(saved.shots()==1 && saved.size()==8 && before.shots()==0);
+        check(!text(unzip(before,VERSION),"report.json").contains("\"view\""));
+        Map<String,byte[]> files=unzip(saved,VERSION);
+        check(files.size()==4 && Arrays.equals(files.get("screens/2.jpg"),JPEG));
+        String csv=text(files,"timeline.csv"), json=text(files,"report.json");
+        check(csv.contains("2,250,315,battle,1,100,false,false,MARK,HP 35/90,HP 15/120 | 0/70,screens/2.jpg,17"));
+        check(!csv.contains("Tester") && csv.split("\r\n").length==9);
+        check(json.contains("\"evidence\":"+EVIDENCE+",\"view\":"+VIEW+",\"picture\":\"screens/2.jpg\",\"lagMs\":17"));
+        check(json.contains("\"readings\":null") && json.contains("\"readings\":"+FIGHT));
+        check(json.contains("\"shots\":1,\"shotFailures\":3") && json.contains("\"battles\":3"));
+        check(json.contains("\"fast\":true,\"paused\":true") && json.contains(VERSION));
+        check(text(files,"SUMMARY.txt").contains("Manual marks           1"));
+        String fresh=text(unzip(log.snapshot(),"unexpected / user string"),"report.json");
+        check(!fresh.contains("\"view\"") && !fresh.contains("user string") && fresh.contains("\"ms\":0,"));
+        log.clear();
+        check(!log.running() && log.size()==0 && log.shots()==0 && log.battles()==0);
+        try {
+            saved.write(new OutputStream() {
+                @Override public void write(int b) throws IOException { throw new IOException("Full"); }
+            },VERSION);
+            throw new AssertionError("Failed export reported success");
+        } catch (IOException expected) { check(unzip(saved,VERSION).size()==4); }
+    }
+
+    private static void retention() throws IOException {
+        BattleLog log=new BattleLog();
+        log.start(true);
+        int old=add(log,0,FIGHT,true);
+        for (int i=1;i<=18;++i) add(log,250L*i,FIGHT,false);
+        for (int i=19;i>=1;--i) log.picture(i,JPEG,1);
+        Map<String,byte[]> files=unzip(log.snapshot(),VERSION);
+        check(log.shots()==16 && files.size()==19 && log.marks()==1);
+        check(files.containsKey("screens/1.jpg") && files.containsKey("screens/19.jpg"));
+        check(!files.containsKey("screens/4.jpg"));
+        for (int i=20;i<=36;++i) log.picture(add(log,250L*i,FIGHT,true),JPEG,2);
+        files=unzip(log.snapshot(),VERSION);
+        check(log.shots()==16 && files.containsKey("screens/36.jpg") && !files.containsKey("screens/20.jpg"));
+        for (int i=37;i<=2436;++i) add(log,250L*i,"loading",false);
+        log.view(old,VIEW);
+        log.picture(old,JPEG,3);
+        check(log.size()==2400 && log.dropped()==36 && log.shots()==0 && log.battles()==0 && log.marks()==0);
+        for (int i=2437;i<=4900;++i) add(log,250L*i,FIGHT,false);
+        check(log.battles()==1 && log.dropped()==2500);
+        String json=text(unzip(log.snapshot(),VERSION),"report.json");
+        check(json.contains("\"id\":2501,") && !json.contains("\"id\":2500,"));
+        check(!json.contains("screens/") && !json.contains("\"view\""));
+        log.start(true);
+        int next=add(log,0,FIGHT,false);
+        log.picture(old,JPEG,2);
+        log.view(old,VIEW);
+        check(log.shots()==0 && next>old && log.dropped()==0 && log.size()==1);
+    }
+
+    public static void main(String[] args) throws IOException {
+        timeline();
+        retention();
+        System.out.println("PASS battle ZIP, timelines, marks, retained views, late pictures, rolling bounds and write failure");
+    }
+}

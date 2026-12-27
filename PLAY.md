@@ -2,11 +2,11 @@
 
 [Download Mistfall.apk](https://github.com/whostolemymfname/mistfall-legaia-patcher/raw/refs/heads/thor-native/dist/Mistfall.apk) · [Changes](CHANGELOG.md) · [Device checks](TESTING.md)
 
-This is **0.5.0-alpha.12** for ARM64 Android. The integrated player updates in place. Mistfall includes SwanStation, the PS1 emulator, and OpenBIOS. Supply your own US Legend of Legaia disc image. No separate emulator, network commands, folder link or cheat import is needed.
+This is **0.5.0-alpha.12.1** for ARM64 Android. The integrated player updates in place. Mistfall includes SwanStation, the PS1 emulator, and OpenBIOS. Supply your own US Legend of Legaia disc image. No separate emulator, network commands, folder link or cheat import is needed.
 
-**Updating from Alpha 10 or 11** — Back up your memory card, quit the game and tap **Update → Download update → Install update** on Play. Android handles the final install.
+**Updating from Alpha 10, 11 or 12** — Back up your memory card, quit the game and tap **Update → Download update → Install update** on Play. Android handles the final install.
 
-**Updating from Alpha 9 or earlier** — Back up your card and quit the game. Your updater uses the previous repository name. Install the APK linked above over the built-in player so Android keeps your saves and gallery. Confirm **v0.5.0-alpha.12** on Play. Future checks use **Update → Download update → Install update** at the new repository.
+**Updating from Alpha 9 or earlier** — Back up your card and quit the game. Your updater uses the previous repository name. Install the APK linked above over the built-in player so Android keeps your saves and gallery. Confirm **v0.5.0-alpha.12.1** on Play. Future checks use **Update → Download update → Install update** at the new repository.
 
 ## First launch
 
@@ -42,6 +42,17 @@ On **Party**, the lower screen follows the fight. The top screen stays clear. On
 - Red and green numbers show the net HP lost or gained in about 1.6 seconds. Several attacks can add up, especially during fast-forward. The gold outline shows command selection or action when recognized.
 - **Settings → Companion layout** offers **Auto** or **Party first**, **Detailed** or **Compact** cards, larger type, optional HP changes and texture display preferences. The same settings work inside the preview. Mistfall remembers them locally.
 - With **Texture stats → Auto**, the counters collapse during a battle. **Original / HD** stays accessible. Use the chevron to keep a full or compact row, or select **Auto** again in Companion layout.
+
+## Export a battle report
+
+1. Open **Settings → Battle report** at home or during play. **Data only** is the default. Choose **Data + game images** if you want to compare Party with the game screen. Tap **Start recording**. From home, press **Play** and use your regular US save. Preview battle uses simulated data and stays out of reports.
+2. Leave **Party** open and play one fight at normal speed. Try **Pause → Mark** with the enemy list or party stats visible, then resume. Mark any other moment you want checked. On one screen, swipe across the game to reach Party.
+3. Return to the field. Tap **REC · Report → Export battle report**, pick **Downloads** and tap **Save**. Wait for **Battle ZIP saved**. Export stops recording. Even if Battles stays at zero, you can save the readings to help diagnose a missed fight.
+4. Review and share just `Mistfall-battle-report.zip` privately. It contains `SUMMARY.txt`, `timeline.csv`, `report.json` and any game images. Character names can appear. Mistfall leaves out the disc, BIOS, save files, full memory, account details and device identifiers. Nothing uploads automatically.
+
+**Before you close Mistfall**, export the recording. The last 2,400 readings, about ten minutes of active play, stay in memory. Quitting the game stops recording. You can find the report again in Settings until you clear it or close the app. Canceling the Android picker keeps the recording available for another attempt. Choose **Clear recording** to start a new one. Files you already saved stay on your device.
+
+With images enabled, Mistfall requests a game-only picture at battle entry, when the first valid battle reading arrives, about every four seconds in combat, at marks and on return to the field. It keeps up to 16, giving marks priority. Images can lag behind a reading or fail when the game surface is unavailable. A missed image leaves the numbers intact. For a closer comparison, pause before marking.
 
 ## Picture shape
 

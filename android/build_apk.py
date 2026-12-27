@@ -144,7 +144,7 @@ def main():
         run('javac', '-parameters', '-source', '8', '-target', '8', '-encoding', 'UTF-8', '-bootclasspath', jar,
             '-classpath', classes, '-d', tests, *sorted((HERE/'tests').glob('*.java')))
         run('node', HERE/'tests/companion-integration.cjs', os.pathsep.join(map(str,(tests,classes,jar,HERE))))
-        for probe in ('LiveLinkProbe', 'ManagedProfileTest', 'PlayerPadTest', 'StorageTest', 'PlaybackTest', 'TexturePackTest',
+        for probe in ('LiveLinkProbe', 'BattleLogTest', 'BattleRecorderTest', 'ManagedProfileTest', 'PlayerPadTest', 'StorageTest', 'PlaybackTest', 'TexturePackTest',
                       'AutoEnhanceTest', 'AutoLibraryTest', 'AutoSessionTest',
                       'TextureGalleryTest', 'RimElmTest', 'TextureReportTest', 'PlayUpdateTest', 'BatteryStatusTest',
                       'FrameTimingTest', 'CompanionDimTest', 'AdaptiveScaleTest'):

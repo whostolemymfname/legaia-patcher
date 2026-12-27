@@ -28,9 +28,11 @@ import android.widget.Toast;
 import org.json.JSONObject;
 import java.lang.ref.WeakReference;
 import java.util.function.BiConsumer;
+import java.util.function.Consumer;
+import java.util.concurrent.TimeUnit;
 
 /** The main display always owns the game. Only the companion changes windows. */
-final class PlayerScreen implements SurfaceHolder.Callback, Swan.Listener {
+final class PlayerScreen implements SurfaceHolder.Callback, Swan.Listener, BattleRecorder.Host {
     static WeakReference<PlayerScreen> active = new WeakReference<>(null);
     private static final int FULL = View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
             | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_LAYOUT_STABLE
@@ -45,6 +47,8 @@ final class PlayerScreen implements SurfaceHolder.Callback, Swan.Listener {
     private final CompanionDim dimmer;
     private boolean autoDim;
     private Swan core;
+    private final BattleRecorder battle = new BattleRecorder(this);
+    private volatile int session;
     private Presentation presentation;
     private CompanionActivity secondary;
     private int target = -1;
@@ -118,6 +122,70 @@ final class PlayerScreen implements SurfaceHolder.Callback, Swan.Listener {
         else if (core==null) callback.accept("null","[]");
         else core.hdReport(callback);
     }
+    @Override public void reportStatus(final String json) {
+        main.runOnUiThread(new Runnable() {
+            @Override public void run() { call("mistfallBattle("+json+")"); }
+        });
+    }
+
+    @Override public void requestPicture(int id,long time) {
+        final int activeSession=session;
+        final BattlePictures picture=new BattlePictures(battle,id,time);
+        main.runOnUiThread(new Runnable() {
+            @Override public void run() {
+                picture.request(!dead && !closing && foreground && running() && session==activeSession ? panel : null);
+            }
+        });
+    }
+
+    void battleView(final int id,final String json) {
+        Swan.WORKER.execute(new Runnable() {
+            @Override public void run() { battle.view(id,json); }
+        });
+    }
+
+    void battleAction(final String command) {
+        if (dead) return;
+        final Swan current=core;
+        final boolean quitting=closing && current!=null;
+        Swan.WORKER.execute(new Runnable() {
+            @Override public void run() {
+                if ("clear".equals(command)) { battle.clear(); return; }
+                if ("stop".equals(command)) { battle.stop(); return; }
+                if (quitting) { battle.status("unavailable"); return; }
+                if ("start".equals(command) || "photos".equals(command)) {
+                    if (!battle.running()) {
+                        battle.start("photos".equals(command));
+                        if (current!=null) current.sampleBattle(false);
+                    }
+                } else if ("mark".equals(command) && current!=null) current.sampleBattle(true);
+                else battle.status("unavailable");
+            }
+        });
+    }
+
+    // Freezing the recording also makes a cancelled save immediately retryable.
+    // Give WebView acknowledgements and in-flight PixelCopy requests a bounded wait.
+    void exportBattle(final Consumer<BattleLog.Snapshot> ready) {
+        Swan.WORKER.execute(new Runnable() {
+            @Override public void run() {
+                battle.stop();
+                Swan.WORKER.schedule(new Runnable() {
+                    @Override public void run() {
+                        if (battle.pending()) {
+                            Swan.WORKER.schedule(this,80,TimeUnit.MILLISECONDS);
+                            return;
+                        }
+                        BattleLog.Snapshot snapshot;
+                        try { snapshot=battle.snapshot(); }
+                        catch (RuntimeException | OutOfMemoryError failed) { snapshot=null; }
+                        ready.accept(snapshot);
+                    }
+                },200,TimeUnit.MILLISECONDS);
+            }
+        });
+    }
+
     private boolean dual() { return presentation != null || secondary != null; }
     private void call(String expression) {
         if (!dead) editor.evaluateJavascript("window."+expression,null);
@@ -195,7 +263,8 @@ final class PlayerScreen implements SurfaceHolder.Callback, Swan.Listener {
         }
         paused = menuUp = closing = boosted = false;
         padOn=touch;
-        core=new Swan(files,pad,scale,codes,this,aspect,visuals,scanAtBoot,capture);
+        ++session;
+        core=new Swan(files,pad,scale,codes,this,aspect,visuals,scanAtBoot,capture,battle);
         main.getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         game.setVisibility(View.VISIBLE);
         if (panel.getHolder().getSurface().isValid()) core.bind(panel.getHolder().getSurface());
@@ -369,11 +438,12 @@ final class PlayerScreen implements SurfaceHolder.Callback, Swan.Listener {
         if (running()) core.bind(null);
     }
 
-    @Override public void status(final String value,final int speed,final String video) {
+    @Override public void status(final String value,final int speed,final String video,final int sampleId) {
+        final int source=session;
         main.runOnUiThread(new Runnable() {
             @Override public void run() {
-                if (running() && !closing)
-                    call("mistfallStats("+JSONObject.quote(value)+","+speed+","+video+")");
+                if (running() && !closing && session==source)
+                    call("mistfallStats("+JSONObject.quote(value)+","+speed+","+video+","+sampleId+")");
             }
         });
     }
@@ -412,6 +482,9 @@ final class PlayerScreen implements SurfaceHolder.Callback, Swan.Listener {
         dead=true;
         dimmer.active(false);
         if (core!=null) core.stop();
+        Swan.WORKER.execute(new Runnable() {
+            @Override public void run() { battle.clear(); }
+        });
         fold();
         if (editor.getParent()!=null) ((ViewGroup)editor.getParent()).removeView(editor);
     }

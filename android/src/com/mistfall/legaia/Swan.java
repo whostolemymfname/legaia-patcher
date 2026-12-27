@@ -50,13 +50,14 @@ final class Swan implements Runnable {
     static final ScheduledExecutorService WORKER = Executors.newSingleThreadScheduledExecutor();
 
     interface Listener {
-        void status(String values, int speed, String video);
+        void status(String values, int speed, String video, int sampleId);
         void finished(String error);
         void problem(String message);
         void sceneSaved(String error);
     }
 
     private final PlayerFiles files;
+    private final BattleRecorder battle;
     private final PlayerPad pad;
     private final int scale, initialAspect;
     private final VisualOptions initial;
@@ -82,7 +83,8 @@ final class Swan implements Runnable {
     private final AdaptiveScale resolution=new AdaptiveScale();
 
     Swan(PlayerFiles files, PlayerPad pad, int scale, String codes, Listener listener, int aspect,
-         VisualOptions options,boolean scanAtBoot,boolean capture) {
+         VisualOptions options,boolean scanAtBoot,boolean capture,BattleRecorder battle) {
+        this.battle=battle;
         this.capture=capture;
         this.scanAtBoot=scanAtBoot;
         this.files = files;
@@ -189,10 +191,38 @@ final class Swan implements Runnable {
         return video.substring(0,video.length()-1)+",\"automatic\":"+textures.report()+"}";
     }
 
-    private void stats(boolean pause) {
+    // Called on WORKER at a frame boundary, including when already paused.
+    void sampleBattle(boolean mark) {
+        if (!battle.running() || !started || closing || ended) {
+            if (mark) battle.status("unavailable");
+            return;
+        }
+        stats(!playing,mark);
+    }
+
+    private void stats(boolean pause) { stats(pause,false); }
+    private void stats(boolean pause,boolean mark) {
         // Keep a short, frame-based history of renderer counters only. Pausing in Settings
         // or opening the Android picker must not overwrite the last few seconds of play.
         boolean sample=frameNumber-lastVideoSample>=60 || (recentVideo.isEmpty() && frameNumber>0);
+        boolean recordingBattle=battle.running();
+        if (!companionVisible && !sample && !recordingBattle) return;
+        int sampleId=0;
+        String current=null;
+        if (companionVisible || recordingBattle) {
+            ByteBuffer ram=memory(false);
+            current=LiveParty.read(ram,pause);
+            if (recordingBattle) {
+                try {
+                    sampleId=battle.record(ram,current,SystemClock.elapsedRealtime(),
+                            frameNumber,pause?0:speed,clock.fast(),pause,mark);
+                } catch (RuntimeException | OutOfMemoryError error) {
+                    // A diagnostic failure must not interrupt play or card saves.
+                    battle.stop();
+                    battle.status("failed");
+                }
+            }
+        }
         if (!companionVisible && !sample) return;
         String video=graphicsReport();
         if (sample) {
@@ -200,15 +230,14 @@ final class Swan implements Runnable {
             recentVideo.addLast(videoSample(video));
             lastVideoSample=frameNumber;
         }
-        // During single-screen play skip party decoding and WebView dispatch, not reports.
+        // Hidden single-screen mode can collect a report without waking the WebView.
         if (!companionVisible) return;
-        String current = LiveParty.read(memory(false),pause);
         if (!scanResult.isEmpty())
             video=video.substring(0,video.length()-1)+",\"scanResult\":\""+scanResult+"\"}";
-        if (!current.equals(previous) || !video.equals(lastVideo) || frames == 0 || pause) {
+        if (sampleId>0 || !current.equals(previous) || !video.equals(lastVideo) || frames == 0 || pause) {
             previous = current;
             lastVideo = video;
-            listener.status(current, pause ? 0 : speed, video);
+            listener.status(current, pause ? 0 : speed, video, sampleId);
         }
     }
 
@@ -410,6 +439,7 @@ final class Swan implements Runnable {
     private void finish(String error) {
         if (ended) return;
         ended = true;
+        battle.stop();
         if (started) {
             save(SystemClock.elapsedRealtime(),true);
             if (saveWarning) error = "Could not save the latest card. Check free storage. The previous file was kept.";

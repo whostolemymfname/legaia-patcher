@@ -330,3 +330,38 @@ button.identity{width:calc(100% + 2 * var(--inset-card));gap:0;border-radius:0;m
   -webkit-mask-image:linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent);
   mask-image:linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent)}
 }
+
+/* Diagnostics are opt-in. The play surface and texture controls stay untouched. */
+.companionActions{display:flex;gap:8px;flex-wrap:wrap}
+.companionActions .boardLink{flex:1 1 auto;font-size:14px}
+#journal #battleTools{display:flex;gap:6px;flex:none;align-items:center;margin-left:auto;margin-right:7px}
+#battleTools button{background:#07141ee6;min-height:40px;font-size:13px;padding:5px 11px}
+#battleOpen[data-recording=true]{color:#ffcfb5;border-color:#a16150}
+#battleOpen[data-recording=true]:before{content:'';width:7px;height:7px;border-radius:50%;background:#fd8478;margin-right:1px}
+#battlePin{color:var(--mint)}
+.battlePanel{font-size:15px;line-height:1.45}
+#recMode{font-size:13px;color:var(--mint)}
+.recCounters{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:12px 0 16px;padding:10px 0;background:#091925bd;border:1px solid #456171;border-radius:10px}
+.recCounters>div{color:#bed2db;font-size:13px;text-align:center}
+.recCounters>div+div{border-left:1px solid #375260}
+.recCounters b{display:block;font:24px Georgia,serif;font-variant-numeric:tabular-nums;color:#fff1d4}
+#recOptions,.recButtons{width:100%;display:flex;gap:6px}
+#recOptions button{flex:1;padding-inline:6px;font-size:14px}
+.recButtons button{font-size:15px;gap:6px;min-height:46px}
+.recButtons .gold{flex:1}
+#recMessage:not(:empty),#recWarning:not(:empty){margin-top:10px;color:var(--mint);font-size:14px}
+#recWarning:not(:empty){color:#ffcd98}
+.battlePanel .between:last-child{justify-content:flex-end;gap:16px}
+.battlePanel p.quiet{margin:14px 0;font-size:13px;line-height:1.42}
+@media(max-width:600px){
+ #journal:has(#battleTools:not([hidden])){flex-wrap:wrap}
+ #journal #battleTools{order:3;width:100%;margin:0;justify-content:flex-end}
+ #battleTools button{min-height:34px}
+}
+@media(max-width:420px){
+ .companionActions .boardLink{width:100%;margin-bottom:0}
+ .battlePanel{font-size:14px}
+ .recCounters>div{font-size:11px}
+ .recCounters b{font-size:20px}
+ .recButtons button,#recOptions button{padding-inline:7px;font-size:13px}
+}

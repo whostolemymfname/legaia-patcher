@@ -16,6 +16,8 @@ The local package goes to `android/build/local.apk`. Use a separate test device 
 
 From the repository root, run `node companion-test.cjs` to exercise the platform-independent model and `node android/tests/companion-integration.cjs` to pass synthetic US field and battle data from the Java reader through that same model. The latter also needs `java` and `javac` on PATH. Neither requires an Android SDK or a game. The signed build runs both tests plus `LiveLinkProbe` and UI interaction checks. See the [snapshot contract](../COMPANION.md#portable-companion).
 
+The build also runs `BattleLogTest` and `BattleRecorderTest`. They cover synthetic game memory, marks, rolling limits, failed image requests, late callbacks and ZIP output. Recording runs on the emulation worker between frames. The optional Android image source uses PixelCopy on the game surface only, with a two-second timeout. JPEG compression and ZIP writing run off the emulation thread. See [battle report fields and the offline checker](../COMPANION.md#comparing-the-dashboard-with-the-game).
+
 ## Publishing updates
 
 Match `version` and `versionCode` in the manifest and `version.json`. Increment the code for every release. The signed build computes `sha256` from the final APK. Publish the manifest, source, `version.json` and APK in the same commit on `thor-native`. The verifier checks the digest and rebuilds the internal UI to compare with the APK. Keep `com.mistfall.legaia.play` and the release signer stable for in-place updates. Legacy standalone bundles are frozen in [the archive](../archive/README.md). Local test builds leave release metadata alone.

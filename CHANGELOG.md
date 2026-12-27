@@ -1,5 +1,12 @@
 # Mistfall releases
 
+## 0.5.0-alpha.12.1 · Battle reports
+
+- In **Settings → Battle report**, record a fight and [save one ZIP](PLAY.md#export-a-battle-report) with a summary, timeline, selected game counters and the companion's displayed values. Recording starts only when requested.
+- Select **Data + game images** to include up to 16 pictures of the game surface. Use **Mark** on Party to flag a moment. Export still works when the reader misses the fight or a picture fails.
+- The [offline checker](tools/check-battle.py) compares available HP, MP and AP values by sample ID. The companion title now shows the Mistfall globe.
+- Use **Update → Download update → Install update** from Alpha 10 through 12. This release keeps the same package name and signing certificate.
+
 ## 0.5.0-alpha.12 · Battle dashboard
 
 - Update from Alpha 10 or 11 on Play using **Update → Download update → Install update**, or [install Mistfall.apk](https://github.com/whostolemymfname/mistfall-legaia-patcher/raw/refs/heads/thor-native/dist/Mistfall.apk) over the existing app.

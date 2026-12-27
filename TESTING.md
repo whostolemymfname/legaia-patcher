@@ -1,14 +1,27 @@
-# Mistfall 0.5.0-alpha.12
+# Mistfall 0.5.0-alpha.12.1
+
+## Alpha 12.1 battle report check
+
+1. Back up your memory card, quit the game and update in place. Confirm **v0.5.0-alpha.12.1**. Check the globe next to Mistfall where the companion title fits.
+2. Follow [Export a battle report](PLAY.md#export-a-battle-report) with images. Keep Party visible at normal speed. Pause on the target list, mark it, resume, take damage and mark the new HP. Finish the fight and walk a few steps.
+3. Cancel the first save. Retry, save to Downloads and review the ZIP. Match MARK rows to the corresponding images and JSON samples. Compare HP and turn with the game. Check `lag_ms`, missed images and loading rows. Keep zero-battle reports for investigation.
+4. Clear the recording, try **Data only** and verify there are no images. Quit the game before export, then save from Settings. Try the hidden single-screen companion and verify that readings continue and views return when you swipe in.
+
+### Alpha 12.1 desktop results
+
+- The signed release build passed the reader, ZIP, recorder, companion, HD report and update checks. Alpha 12 and 12.1 have the same package name and signing certificate.
+- With synthetic game memory and the bundled UI in Chromium, the checker matched 38 raw and 38 displayed values, then flagged a deliberately incorrect Vahn HP value at the marked sample. Touch checks included both capture modes, switching tabs, stopping, clearing, canceling and retrying.
+- Actual Android image capture, the save picker, a retail fight and dual-display performance still need a Thor check.
 
 ## Alpha 12 quick check
 
-1. Back up your card, quit and update over the existing player. Check **v0.5.0-alpha.12**, your saved game, controller mapping, HD library and graphics settings.
+1. Back up your card, quit and update over the existing player. Check **v0.5.0-alpha.12.1**, your saved game, controller mapping, HD library and graphics settings.
 2. From Play, open **Settings → Preview battle**. Check the three new portraits, tap **Damage**, then **Heal**. Look for red and green numbers. Tap an enemy and a portrait. Check **Field** for the new Genesis Tree and EXP bars. Reset the sample and use **Play** to exit.
 3. Start a real US save. On **Party**, compare hero names, HP, MP, gold and EXP remaining with the game. A new game should have only Vahn in the roster. Ignore the other heroes in the background painting.
 4. At normal speed, enter a fight. Check the enemy count and names against the target picker, who is outlined in gold during commands and actions, and any status effects. If a name fails, the HP gauge should remain. Watch an enemy take damage, heal a hero and check for KO. Tap an enemy during the fight and watch the values change. The details should close when the actor goes away.
 5. Open a hero's **Arts** list and finish the battle. Confirm Arts stays open. Go back to **Party**. The enemy bars should be gone, EXP should reflect the reward and the full texture row should return in Auto. Check Original and HD.
 6. Try **Settings → Companion layout → Party first**, **Compact** cards and **Large** text. Quit and relaunch to check persistence. Test a single display by swiping into the paused battle and back to the game. Tiny screens may scroll vertically.
-7. If anything looks wrong, note the enemy or hero name, what the game displayed and what Party displayed. No screenshot or game files needed.
+7. If anything looks wrong, use **Mark** in a battle recording. A short note about what the game displayed also helps.
 
 ### Alpha 12 desktop results
 
@@ -18,7 +31,7 @@
 
 ## Alpha 11 quick check
 
-1. Back up the card and quit. From Alpha 10, use **Update → Download update → Install update** or install [Mistfall.apk](https://github.com/whostolemymfname/mistfall-legaia-patcher/raw/refs/heads/thor-native/dist/Mistfall.apk) over the existing app. Check **v0.5.0-alpha.12** and your saved game, installed pack and gallery.
+1. Back up the card and quit. From Alpha 10, use **Update → Download update → Install update** or install [Mistfall.apk](https://github.com/whostolemymfname/mistfall-legaia-patcher/raw/refs/heads/thor-native/dist/Mistfall.apk) over the existing app. Check **v0.5.0-alpha.12.1** and your saved game, installed pack and gallery.
 2. Select **5× Clarity**, **Fixed**, **Sharp**, **Smart** and **Game textures → Original** in Visuals. Leave scanning and capture off. Start a game, load a save and walk outside. Check that Active stays at zero.
 3. Tap **HD** in Party while standing near a wall or path. Walk around for 10–20 seconds, then enter a house. Tap the [counters](PLAY.md#automatic-hd). Check for automatic builds or reuse. If your pack already matches, look for active pack pages and try another area. Watch speed, sound, text, colors and seams in a battle, the menu and a new town.
 4. Switch **Original → HD** in the same spot and move a few steps each time. Check that Active drops to zero in Original, Storage stays put and the measured resolution and filter are unchanged. Repeat on a single screen by swiping in. Check **Original 1×** separately and return to **Enhanced**.
@@ -43,7 +56,7 @@ Desktop verification used a 39-page capture with 24 matches, including 3 ground,
 
 ## Alpha 9 quick check
 
-1. Back up your card and install over the built-in player. Confirm **v0.5.0-alpha.12** on Play and check your previous filter, patches, card and HD pack.
+1. Back up your card and install over the built-in player. Confirm **v0.5.0-alpha.12.1** on Play and check your previous filter, patches, card and HD pack.
 2. In **Visuals**, use **5× Clarity**, **Sharp**, **16:9** and **Fixed 5×**. Walk past a fence in Rim Elm. In the companion’s **Settings → Screen filter**, switch between **Crisp** and **Smart** and repeat the walk. Compare motion, fine lines and text. Try **Sharpen → Mild** and look for **Smart+** beside the frame size.
 3. Try **Original 1×**, then **Enhanced**. Quit and relaunch to check the filter persists. Try the same controls on a single screen. Check movies, menus, battle HUDs and transitions for stale pixels or new borders.
 4. Turn on **Adaptive** and play a demanding area at normal speed. The scale should hold on brief dips and change in single steps after sustained slowdowns. Fast-forward must not trigger a change. Return to Fixed before comparing filters.
@@ -66,7 +79,7 @@ Desktop verification used a 39-page capture with 24 matches, including 3 ground,
 
 ## Earlier feature checks
 
-1. Export a card backup, then update over the existing app. Confirm the globe icon opens Mistfall and the home screen says **v0.5.0-alpha.12**. Focus Settings with the controller. There should be space above its border on both displays.
+1. Export a card backup, then update over the existing app. Confirm the globe icon opens Mistfall and the home screen says **v0.5.0-alpha.12.1**. Focus Settings with the controller. There should be space above its border on both displays.
 2. Tap **Update**. When this is the current release, expect a current-version message. Check offline behavior and retry. Once a newer signed version exists, verify the download, Android confirmation and cancellation. Back out of the installer to test that your game and card stay available.
 3. Try the [Rim Elm pilot](PLAY.md#rim-elm-pilot). Capture one exterior, compare a page in both modes, assign a category and select it. Save normally and quit. Confirm that your selection remains and build the pack. Return to the same position at 3× or 5×. Look for an increasing **indexed draws matched** counter and compare the roofline or wall with the pack enabled and disabled.
 4. Repeat on one screen. Check that opening the gallery leaves the game paused, that the capture option resets next session and that an empty capture preserves the previous gallery. Check text, transparency, speed and color. Export an HD report while still in the game. Keep disc, saves and BIOS private.

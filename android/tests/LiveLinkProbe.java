@@ -22,7 +22,64 @@ public final class LiveLinkProbe {
         }
         if (!expected.equals(names.toString())) throw new AssertionError(actual);
     }
+
+    private static void reportChecks() {
+        ByteBuffer ram=ByteBuffer.allocate(2097152).order(ByteOrder.LITTLE_ENDIAN);
+        check(LiveParty.evidence(null).contains("\"buffer\""));
+        check(LiveParty.evidence(ByteBuffer.allocate(12)).contains("\"buffer\""));
+        ram.limit(32);
+        check(LiveParty.evidence(ram).contains("\"buffer\""));
+        ram.clear();
+        check(LiveParty.evidence(ram).equals("{\"mode\":0,\"error\":\"mode\"}"));
+
+        ram.putShort(0x7b83c,(short)3).putInt(0x84570,2700).putInt(0x8459c,500);
+        ram.put(0x84594,(byte)3).putInt(0x84598,0x03020100).put(0x8579c,(byte)4);
+        ram.putInt(0x84708,68).putInt(0x8470c,121).put(0x84838,(byte)1);
+        ram.putShort(0x8480c,(short)329).putShort(0x8480e,(short)250);
+        ram.position(0x84708+0x2a7);
+        ram.put("Player\0".getBytes(StandardCharsets.US_ASCII));
+        scene(ram,"town01");
+        String field=LiveParty.evidence(ram);
+        check(field.contains("\"frames\":2700,\"gold\":500,\"flag225\":true,\"flag227\":false,\"opening\":true"));
+        check(field.contains("\"rosterCount\":3,\"rosterIds\":[0,1,2],\"mask\":1"));
+        check(field.contains("\"level\":1,\"hp\":250,\"maxHp\":329") && field.contains("\"exp\":68,\"nextExp\":121"));
+        check(!field.contains("Player") && !field.contains("town01") && !field.contains("actors"));
+        ram.put(0x84594,(byte)255);
+        check(LiveParty.evidence(ram).contains("\"rosterIds\":[0,1,2,3],\"mask\":null,\"rosterError\""));
+
+        int ctx=0xeb654;
+        ram.putShort(0x7b83c,(short)21).putInt(0x7bd10,0x00020103);
+        check(LiveParty.evidence(ram).contains("\"error\":\"setup\""));
+        ram.put(0x7bd71,(byte)255).putInt(0x7bd24,0x800eb655); // unaligned
+        check(LiveParty.evidence(ram).contains("\"error\":\"context\""));
+        ram.putInt(0x7bd24,0x800eb654).put(ctx,(byte)3).put(ctx+1,(byte)255);
+        check(LiveParty.evidence(ram).contains("\"error\":\"counts\""));
+        ram.put(ctx+1,(byte)5).put(ctx+6,(byte)255).put(ctx+7,(byte)30).put(ctx+19,(byte)7);
+        for (int i=0;i<8;i++) {
+            int actor=0xec9e8+i*0x2d4;
+            ram.putInt(0x1c9370+4*i,0x80000000+actor);
+            ram.putShort(actor+0x14c,(short)(100+i)).putShort(actor+0x14e,(short)400);
+            ram.putShort(actor+0x16e,(short)0x8800).putShort(actor+0x170,(short)200);
+        }
+        ram.putInt(0x1c9374,1).putShort(0xec9e8+0x14e,(short)90);
+        ram.putInt(0x1c9348,0x80110000).putInt(0x110000,0x80110103);
+        ram.putInt(0x1c934c,0x80120000).putInt(0x120000,0x801ffffd);
+        ram.putInt(0x1c9350,0x80130000).putInt(0x130000,0x80130103);
+        ram.position(0x110103);
+        ram.put("Ash Ram\0".getBytes(StandardCharsets.US_ASCII));
+        ByteBuffer input=ram.asReadOnlyBuffer();
+        String battle=LiveParty.evidence(input);
+        check(input.position()==ram.position() && battle.length()<2048);
+        check(battle.contains("\"flow\":255,\"state\":30,\"active\":7,\"seats\":[3,1,2]"));
+        check(battle.contains("\"ap\":200,\"error\":\"hp\"") && battle.contains("\"seat\":1,\"error\":\"actor\""));
+        check(battle.contains("\"hp\":107,\"maxHp\":400,\"status\":34816"));
+        check(!battle.contains("Ash Ram") && !battle.contains("Player"));
+        for (String result:new String[]{"ok","pointer","label","record"})
+            check(battle.contains("\"nameCheck\":\""+result+"\""));
+    }
+
     public static void main(String[] args) {
+        reportChecks();
         ByteBuffer ram = ByteBuffer.allocateDirect(2097152).order(ByteOrder.LITTLE_ENDIAN);
         check(LiveParty.read(ram, false).equals("loading"));
         ram.putShort(0x7b83c,(short)3).putInt(0x8459c,500).put(0x84594,(byte)3);
@@ -126,6 +183,6 @@ public final class LiveLinkProbe {
         ram.putInt(0x1c937c,0x7fffffff);
         check(LiveParty.read(ram, false).equals("loading"));
         check(ram.position() == 0);
-        System.out.println("PASS prologue, field party, joins, seat order, guest, battle and invalid pointers");
+        System.out.println("PASS prologue, field party, joins, seat order, guest, battle, invalid pointers and report evidence");
     }
 }

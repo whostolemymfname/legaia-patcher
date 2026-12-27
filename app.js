@@ -441,7 +441,10 @@ try{
 function storeBoard(){
  try{localStorage.setItem('mistfall-companion',JSON.stringify(board))}catch{toast('Companion choices will last for this session.')}
 }
-function boardLink(){return `<button data-action="boardSettings" class="outline wide boardLink">${icon('party')} Companion layout</button>`}
+function boardLink(){
+ return `<div class="companionActions"><button data-action="boardSettings" class="outline boardLink">${icon('party')} Companion layout</button>
+ ${canRecord?`<button data-action="battlePanel" class="outline boardLink">${icon('swords')} Battle report</button>`:''}</div>`;
+}
 function boardSettings(){
  const rows=Object.entries(boardChoices).map(([key,[label,...list]])=>
   `<div class="liveRow"><strong>${label}</strong><div class="choice" role="group" aria-label="${label}">${list.map((name,i)=>`<button data-board="${key}" data-choice="${i}" aria-pressed="${board[key]===i}">${name}</button>`).join('')}</div></div>`).join('');
@@ -469,6 +472,7 @@ function boardState(data){
  $('foldStats').setAttribute('aria-expanded',String(!compact));
  $('foldStats').setAttribute('aria-label',(compact?'Expand':'Collapse')+' texture stats');
  $('trialBar').hidden=!example;
+ battleTools();
  if(example){
    $('demoMode').textContent=battle?'Field':'Battle';
    $('demoHit').disabled=!data.party.some(m=>m.hp>0)&&!data.enemies.some(m=>m.hp>0);
@@ -801,7 +805,7 @@ function drawLaunch(){
  $('loadProgress').value=0;
 }
 function playerTransfer(kind){
- if(reporting)return toast('Finishing the HD report…');
+ if(reporting)return toast('Finishing the report…');
  if(importing||launchPending||live)return;
  if(kind===5&&gameInfo.textures&&!confirm('Replace the installed pack? Even one PNG replaces the entire pack.'))return;
  if(kind===1&&gameInfo.ready&&!confirm('Replace the game copy in Mistfall? The original CHD and memory card stay in place.'))return;
@@ -811,7 +815,7 @@ function playerTransfer(kind){
 }
 function playNow(){
  if(!gameInfo.ready)return playerTransfer(1);
- if(reporting)return toast('Finishing the HD report…');
+ if(reporting)return toast('Finishing the report…');
  if(importing||launchPending||live)return;
  const {entries,errors}=Mist.plan(s,mods);
  if(errors.length){openEditor();return review()}
@@ -1063,7 +1067,7 @@ function rimPanel(pages,installed){
  </section>`;
 }
 function buildRim(){
- if(reporting)return toast('Finishing the HD report…');
+ if(reporting)return toast('Finishing the report…');
  if(live||launchPending||importing||!android.buildRimElm)return;
  const matches=rimMatches(readGallery()).filter(p=>p.group&rimMask);
  if(!matches.length)return;
@@ -1224,7 +1228,7 @@ function togglePage(){
  $('galleryReturn').textContent='Gallery · '+marked.size+' selected';
 }
 function buildPilot(){
- if(reporting)return toast('Finishing the HD report…');
+ if(reporting)return toast('Finishing the report…');
  if(live||launchPending||importing||!marked.size||marked.size>16)return;
  if(gameInfo.textures&&!confirm('Replace your installed pack with the selected pages? Keep the original pack file to switch back.'))return;
  packProgress='Building 2× pilot pack';
@@ -1464,6 +1468,144 @@ window.mistfallAchievements=()=>{
  const panel=document.getElementById("achievements");
  if(panel)panel.outerHTML=achievementPanel();
 };
+// A recording is always opt-in and scoped to this app session. No status or
+// image data enters localStorage, backup files, network calls or profiles.
+const canRecord=integrated&&typeof android.battleAction==='function';
+let reportBattle={running:false,size:0,battles:0,shots:0,marks:0};
+let pictureChoice=false,battleSaving=false,battleMessage='',battleCommand='';
+const inBattlePanel=()=>$('modal').open&&$('modaltitle').textContent==='Battle report';
+function battleTools(){
+ const state=reportBattle;
+ const hidden=!canRecord||!live||(!state.running&&!state.size);
+ $('battleTools').hidden=hidden;
+ if(hidden)return;
+ if($('battleOpen').dataset.recording!==String(state.running)){
+   $('battleOpen').dataset.recording=String(state.running);
+   $('battleOpen').textContent=state.running?'REC · Report':'Report';
+ }
+ $('battlePin').hidden=!state.running;
+ $('battlePin').disabled=!!battleCommand||battleSaving;
+}
+function battlePanel(){
+ if(!canRecord)return;
+ const s=reportBattle;
+ modal('Battle report',`<section class="battlePanel">
+ <div class="between"><strong id="recTitle"></strong><span id="recMode"></span></div>
+ <div class="recCounters">
+ <div><b id="recFights"></b>Battles</div><div><b id="recSamples"></b>Readings</div>
+ <div><b id="recMarks"></b>Marks</div><div><b id="recImages"></b>Images</div></div>
+ <div id="recOptions" class="choice" role="group" aria-label="Report contents">
+ <button data-action="battleData" id="recData">Data only</button>
+ <button data-action="battlePhotos" id="recPhotos">Data + game images</button></div>
+ <p id="recHint"></p>
+ <div class="recButtons">
+ <button class="gold" id="recStart" data-action="battleStart">Start recording</button>
+ <button class="outline" id="recStop" data-action="battleStop">Stop</button>
+ <button class="gold" id="recExport" data-action="battleExport">${icon('download',true)} Export battle report</button>
+ </div>
+ <div id="recMessage" role="status"></div>
+ <div id="recWarning" class="quiet"></div>
+ <p class="quiet">Only the latest 2,400 readings stay in memory, about 10 minutes of play. Export one ZIP before closing Mistfall. It can contain in-game names. No save, disc, account or full memory dump. Nothing uploads automatically.</p>
+ <div class="between"><button class="plain" id="recClear" data-action="battleClear">Clear recording</button>
+ <button class="ghost" data-action="close">Done</button></div></section>`);
+ refreshBattle();
+}
+function refreshBattle(){
+ battleTools();
+ if(!inBattlePanel())return;
+ const s=reportBattle,has=s.size>0,locked=s.running||has;
+ const photos=locked?s.pictures:pictureChoice;
+ const busy=battleSaving||!!battleCommand;
+ $('recTitle').textContent=s.running?(live?'Recording':'Ready for Play'):has?'Recording stopped':'Ready to record';
+ $('recMode').textContent=photos?'With game images':'Data only';
+ for(const [id,n] of Object.entries({recFights:s.battles,recSamples:s.size,recMarks:s.marks,recImages:s.shots}))$(id).textContent=fmt(n);
+ $('recOptions').hidden=locked;
+ $('recData').setAttribute('aria-pressed',String(!photos));
+ $('recPhotos').setAttribute('aria-pressed',String(photos));
+ const hint=has&&!s.running?'Export the ZIP or clear this recording to start a new one.':
+   (live?'Record one fight and return to the field. ':'Press Play, fight once and return to the field. ')+
+   'Tap Mark on Party to flag a mismatch. '+(photos?
+    'Capture up to 16 game images during battle, on return to the field and at marks. Pause before Mark for a closer match.':
+    'The report compares game readings with the visible companion. No images are taken.');
+ $('recHint').textContent=hint;
+ $('recStart').hidden=locked;
+ $('recStop').hidden=!s.running;
+ $('recClear').hidden=!has||s.running;
+ $('recExport').hidden=!has;
+ for(const id of ['recData','recPhotos','recStart','recStop','recClear','recExport'])$(id).disabled=busy;
+ $('recMessage').textContent=battleMessage||(s.running&&has?'Export stops recording. You can retry a canceled save.':'');
+ $('recWarning').textContent=[s.failures?`${fmt(s.failures)} ${s.failures===1?'image':'images'} missed. The readings are still available.`:'',
+    s.dropped?`${fmt(s.dropped)} older readings rolled off.`:'',
+    s.pending?'Waiting for a game image…':''].filter(Boolean).join(' ');
+}
+function battleSend(command){
+ if(!canRecord||battleSaving||battleCommand)return;
+ if(reporting||importing||launchPending||scenePending||saving){toast('Finish the current file operation first.');return}
+ const s=reportBattle;
+ if((command==='start'||command==='photos')&&(s.running||s.size))return;
+ if(command==='mark'&&(!s.running||!live)||command==='stop'&&!s.running)return;
+ if(command==='clear'&&(s.running||!s.size||!confirm('Clear this recording from memory? Exported ZIP files will stay on your device.')))return;
+ if(command==='export'){
+   if(!s.size)return;
+   if(!s.battles&&!confirm('No battles detected. Save the diagnostic readings anyway?'))return;
+   reporting=battleSaving=true;
+   battleMessage='Choose Downloads and tap Save in Android.';
+ }else {battleCommand=command;battleMessage=''}
+ refreshBattle();
+ try{android.battleAction(command)}catch{window.mistfallBattleSaved('failed')}
+}
+window.mistfallBattle=s=>{
+ const event=s.event;
+ if(['started','stopped','cleared','marked','failed','unavailable'].includes(event))battleCommand='';
+ reportBattle=s;
+ if(event==='started'){
+   pictureChoice=false;
+   if(inBattlePanel())$('modal').close();
+   toast(live?'Recording · Tap Mark on Party to flag a moment.':'Recording will begin when you press Play.');
+ }else if(event==='marked')toast('Moment marked · '+s.marks);
+ else if(event==='cleared')battleMessage='Recording cleared.';
+ else if(event==='failed'||event==='unavailable'){
+   battleMessage=event==='failed'?'Recording stopped. Try exporting the available readings.':'Wait for the game to start.';
+   if(!inBattlePanel())toast(battleMessage);
+ }
+ refreshBattle();
+};
+window.mistfallBattleSaved=result=>{
+ battleCommand='';
+ if(result==='writing')battleMessage='Writing the battle ZIP…';
+ else{
+   if(battleSaving)reporting=battleSaving=false;
+   battleMessage=({saved:'Battle ZIP saved. You can send that one file.',
+     cancelled:'Save canceled. Your recording is still here.',busy:'Finish the other file operation first.',
+     empty:'No readings yet. Start the game and try again.'})[result]||'Couldn’t save the ZIP. Check free space and try Downloads.';
+   if(!inBattlePanel())toast(battleMessage);
+ }
+ refreshBattle();
+};
+// Report the dashboard's rendered text, independently of the original native
+// values. Only known numeric, status and game label elements are included.
+function recordView(id){
+ if(!canRecord||typeof android.battleView!=='function')return;
+ try{
+   const row=node=>{
+     const result={health:node.dataset.health,turn:node.dataset.turn};
+     for(const el of node.querySelectorAll('[data-read]'))result[el.dataset.read]=el.textContent;
+     return result;
+   };
+   const view={tab:page,paused:stopped,dual:split,dialog:$('modal').open};
+   if(page==='party')Object.assign(view,{board:document.body.dataset.board,scene:$('scene').textContent,
+     label:$('saveLabel').textContent,changes:!board.changes,
+     gold:$('resources').hidden||$('wallet').hidden?null:$('wallet').textContent,
+     party:Array.from($('partyGrid').children,row),enemies:Array.from($('opponents').children,row)});
+   if(page==='arts')Object.assign(view,{hero,budget:$('budget').textContent});
+   android.battleView(id,JSON.stringify(view));
+ }catch{} // Keep diagnostics independent of emulation and WebView rendering.
+}
+Object.assign(actions,{battlePanel,battleMark:()=>battleSend('mark'),battleStop:()=>battleSend('stop'),
+ battleStart:()=>battleSend(pictureChoice?'photos':'start'),battleExport:()=>battleSend('export'),
+ battleClear:()=>battleSend('clear'),battleData:()=>{pictureChoice=false;refreshBattle()},
+ battlePhotos:()=>{pictureChoice=true;refreshBattle()}});
+
 function liveSettings(){
  if(!live)return;
  const gpu=!!video?.gpu;
@@ -1569,7 +1711,7 @@ window.mistfallMode=(dual,paused,pad)=>{
  if(page!=='arts'&&page!=='party')switchTab('party');
  else drawParty();
 };
-window.mistfallStats=(raw,speed,info)=>{
+window.mistfallStats=(raw,speed,info,sampleId=0)=>{
  if(!live)return;
  const graphicsChanged=!!video?.gpu!==!!info?.gpu || video?.scale!==info?.scale || video?.smooth!==info?.smooth;
  gameSpeed=speed;video=info;
@@ -1588,6 +1730,7 @@ window.mistfallStats=(raw,speed,info)=>{
  const changed=roster.length>0&&roster.join()!==liveHeroes.join();
  if(changed)liveHeroes=roster;
  if(page==='party')drawParty();else {drawLaunch();if(changed)renderArts();else updateBudget()}
+ if(sampleId>0)recordView(sampleId);
 };
 Object.assign(actions,{
  hdPanel,clearAutomatic,chooseTextures:()=>playerTransfer(5),toggleScan,exportScan:()=>exportReport(false),

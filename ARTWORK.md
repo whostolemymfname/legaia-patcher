@@ -17,6 +17,8 @@ The [lake](landscape.js) is still used for the offline Party view before a card 
 
 Alpha 12 uses the new transparent [Vahn](art/vahn.webp) and [Gala](art/gala.webp) portraits at 512 × 512, [Noa](art/noa.webp) at 1024 × 1024 and the updated Genesis Tree. Each hero has separate CSS framing for [Party](dashboard.css) and the circular [Arts](style.css) icons. The offline bundle holds each WebP once. No file access or network requests are needed to display the art.
 
+The companion title uses the existing transparent [globe](art/orb.webp) in a 28 px slot beside Mistfall. The other sparkle icons keep their original meaning.
+
 ## UI symbols
 
 [icons.js](icons.js) contains 36 original vector designs on a 24-unit grid. The faceted versions are for dark backgrounds. The outlines use currentColor and work on light buttons or as inactive stars. Run `node export-icons.cjs /path/to/output` to export both sets as individual SVGs. Rebuild the internal UI with `python3 build.py` after changing artwork.

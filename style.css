@@ -925,3 +925,5 @@ dialog:has(.rimCompare){width:min(94vw,calc(91dvh + 120px),806px)}
  #textureStrip .choice button{min-height:33px}
  #autoReadout{min-height:37px}
 }
+.companionBar .titleOrb{display:inline-block;vertical-align:middle;flex:none;width:28px;height:28px;margin-right:6px;
+ background:var(--art-orb) center/125% auto no-repeat;filter:drop-shadow(0 0 3px #65e9bd47)}
