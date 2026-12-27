@@ -113,15 +113,17 @@ final class PlayerScreen implements SurfaceHolder.Callback, Swan.Listener {
         call("mistfallMode("+dual()+","+pause+","+padOn+")");
         if (foreground && !closing) immersive(main.getWindow(),true);
     }
-    private boolean padOn, boosted, shortcut=true;
+    private boolean padOn, boosted;
     private int boost=200, aspect;
     private VisualOptions visuals=new VisualOptions(0,true,true,false,3,0,true,false,false,false);
 
     void videoOptions(VisualOptions value) { visuals=value; }
 
-    void options(boolean floating, int rate, boolean r3, int nextAspect) {
+    void controllerMap(String csv) { pad.controllerMap(csv); }
+
+    void options(boolean floating, int rate, boolean shortcut, int nextAspect) {
         menu.setVisibility(floating ? View.VISIBLE : View.GONE);
-        shortcut=r3;
+        pad.shortcut(shortcut);
         if (nextAspect>=0 && nextAspect<=2) aspect=nextAspect;
         if (Playback.validBoost(rate)) boost=rate;
         if (boosted && running()) core.speed(boost);
@@ -151,7 +153,7 @@ final class PlayerScreen implements SurfaceHolder.Callback, Swan.Listener {
         }
     }
 
-    void begin(int scale,String codes,boolean two,boolean touch) {
+    void begin(int scale,String codes,boolean two,boolean touch,boolean scanAtBoot) {
         if (running() || dead) return;
         if (!files.ready()) { main.transferDone("Choose your CHD first."); return; }
         if (scale<1 || scale>6 || codes==null || codes.length()>90000 ||
@@ -160,7 +162,7 @@ final class PlayerScreen implements SurfaceHolder.Callback, Swan.Listener {
         }
         paused = menuUp = closing = boosted = false;
         padOn=touch;
-        core=new Swan(files,pad,scale,codes,this,aspect,visuals);
+        core=new Swan(files,pad,scale,codes,this,aspect,visuals,scanAtBoot);
         main.getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         game.setVisibility(View.VISIBLE);
         if (panel.getHolder().getSurface().isValid()) core.bind(panel.getHolder().getSurface());
@@ -213,6 +215,7 @@ final class PlayerScreen implements SurfaceHolder.Callback, Swan.Listener {
             @Override public void onWindowFocusChanged(boolean hasFocus) {
                 super.onWindowFocusChanged(hasFocus);
                 if (hasFocus && running()) immersive(getWindow(),true);
+                if (!hasFocus) clearInput();
             }
             @Override public boolean dispatchKeyEvent(KeyEvent event) {
                 if (event.getKeyCode()==KeyEvent.KEYCODE_BACK) {
@@ -312,17 +315,17 @@ final class PlayerScreen implements SurfaceHolder.Callback, Swan.Listener {
         } else return;
         sync();
     }
-    boolean key(KeyEvent event) {
-        if (!running() || closing || !foreground || menuUp || paused) return false;
-        if (shortcut && event.getKeyCode()==KeyEvent.KEYCODE_BUTTON_THUMBR) {
-            if (event.getAction()==KeyEvent.ACTION_DOWN && event.getRepeatCount()==0)
-                fastForward(!boosted);
-            return true;
-        }
-        return pad.key(event);
+    void clearInput() { if (running()) pad.clear(); }
+    private boolean acceptingInput() {
+        return running() && !dead && !closing && foreground && !menuUp && !paused;
     }
+    private boolean handled(boolean accepted) {
+        if (accepted && pad.takeFastPress()) fastForward(!boosted);
+        return accepted;
+    }
+    boolean key(KeyEvent event) { return acceptingInput() && handled(pad.key(event)); }
     boolean motion(MotionEvent event) {
-        return running() && !menuUp && !paused && pad.motion(event);
+        return acceptingInput() && handled(pad.motion(event));
     }
     @Override public void surfaceCreated(SurfaceHolder h) {
         if (running()) core.bind(h.getSurface());

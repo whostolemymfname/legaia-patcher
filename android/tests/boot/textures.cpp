@@ -6,13 +6,21 @@
 #include <cstring>
 #include <string>
 
-static std::string catalog() {
+static const std::string header="filename,width,height,uploads,hits,kind,x,y,bpp,draws,masked,copies,movie_writes\n";
+static void checkScan(MistfallScanStats expected, const std::string& rows="") {
+    MistfallScanStats s{};
+    mistfall_textures_status(&s);
+    assert(s.recording==expected.recording && s.uploads==expected.uploads && s.masked==expected.masked &&
+           s.pages==expected.pages && s.draws==expected.draws && s.copies==expected.copies && s.movie==expected.movie);
     const auto bytes = mistfall_textures_csv(nullptr,0);
-    assert(bytes && bytes < 175*1024);
+    assert(bytes && bytes < 350*1024);
     std::vector<char> csv(bytes+1);
     assert(!mistfall_textures_csv(csv.data(),bytes) && !csv[0]);
     assert(mistfall_textures_csv(csv.data(),bytes+1)==bytes && !csv[bytes]);
-    return std::string(csv.data(),bytes);
+    if (std::string(csv.data(),bytes)!=header+rows) {
+        fprintf(stderr,"Unexpected scan:\n%sExpected:\n%s%s",csv.data(),header.c_str(),rows.c_str());
+        assert(false);
+    }
 }
 
 static void checkQuad(bool enhanced, bool aa) {
@@ -45,39 +53,55 @@ int main(int argc, char** argv) {
     assert(argc==4);
     ANativeWindow screen{1600,1120};
     std::array<int16_t,32768> pcm{};
+    const std::string row=std::string(argv[3])+",8,8,";
+    auto step=[&]() { assert(player::run(0,pcm.data(),pcm.size())>=0); };
+    auto redraw=[&](uint32_t selector=0, uint32_t mode=0x08000001) {
+        memcpy(player::ram()+0x20024,&selector,4);
+        memcpy(player::ram()+0x20020,&mode,4);
+        step(); step();
+    };
     for (bool hd : {false,true}) {
         mistfall_textures_reset();
         assert(video::open(&screen) && player::setAspect(2));
         assert(player::setEffects(0,true,hd,false));
         assert(player::boot(argv[1],argv[2],argv[2],5));
-        auto step=[&]() { assert(player::run(0,pcm.data(),pcm.size())>=0); };
         for (int i=0;i<240;++i) step();
         assert(!memcmp(player::ram()+0x20000,"MISTFALL",8));
         assert(player::videoInfo().hd==unsigned(hd));
         assert(!mistfall_textures_count() && mistfall_textures_hits()==unsigned(hd));
         checkQuad(hd,false);
 
-        auto redraw=[&]() {
-            memcpy(player::ram()+0x20020,"\x01\x00\x00\x08",4);
-            step(); step();
-        };
         mistfall_textures_scan(1);
+        // A static view and a renderer-internal VRAM restore are not game uploads.
+        step(); step();
+        checkScan({1,0,0,0,0,0,0});
+        assert(player::setScale(3));
+        step(); step();
+        assert(player::videoInfo().scale==3);
+        assert(player::setScale(5));
+        step(); step();
+        assert(player::videoInfo().scale==5);
+        assert(!mistfall_textures_count());
+        checkScan({1,0,0,0,0,0,0});
         redraw(); redraw();
-        const std::string header="filename,width,height,uploads,hits\n";
-        const auto row=header+argv[3]+",8,8,";
-        assert(mistfall_textures_count()==1 && catalog()==row+(hd?"2,2\n":"2,0\n"));
+        const auto two=row+(hd?"2,2":"2,0")+",upload,512,0,,,0,,\n"
+            ",,,,,page,512,0,16,2,,,\n,,,2,,summary,,,,2,0,0,0\n";
+        assert(mistfall_textures_count()==1);
+        checkScan({1,2,0,1,2,0,0},two);
         mistfall_textures_scan(0);
         video::setEdgeAA(true);
         redraw();
         assert(video::edgeAA());
         checkQuad(hd,true);
-        assert(catalog()==row+(hd?"2,2\n":"2,0\n"));
+        checkScan({0,2,0,1,2,0,0},two);
         mistfall_textures_scan(1);
         redraw();
-        assert(catalog()==row+(hd?"3,3\n":"3,0\n"));
+        checkScan({1,3,0,1,3,0,0},row+(hd?"3,3":"3,0")+",upload,512,0,,,0,,\n"
+            ",,,,,page,512,0,16,3,,,\n,,,3,,summary,,,,3,0,0,0\n");
         assert(mistfall_textures_hits()==(hd?5u:0u));
         mistfall_textures_reset();
-        assert(catalog()==header && !mistfall_textures_count() && !mistfall_textures_hits());
+        assert(!mistfall_textures_count() && !mistfall_textures_hits());
+        checkScan({});
         video::setEdgeAA(false);
         for (bool next : {!hd,hd}) {
             assert(player::setEffects(0,true,next,false));
@@ -87,8 +111,46 @@ int main(int argc, char** argv) {
             checkQuad(next,false);
         }
         assert(!mistfall_textures_count() && mistfall_textures_hits()==1);
+        // A VRAM copy or a textured draw without a fresh upload is useful
+        // activity, but neither should invent a replacement filename.
+        mistfall_textures_reset();
+        mistfall_textures_scan(1);
+        redraw(1);
+        checkScan({1,0,0,0,0,1,0},",,,0,,summary,,,,0,0,1,0\n");
+        redraw(2);
+        checkScan({1,0,0,1,1,1,0},",,,,,page,512,0,16,1,,,\n,,,0,,summary,,,,1,0,1,0\n");
+        assert(!mistfall_textures_count() && !mistfall_textures_hits());
+        mistfall_textures_reset();
+        mistfall_textures_scan(1);
+        redraw(3);
+        checkScan({1,1,1,1,1,0,0},row+"1,0,masked,512,0,,,1,,\n"
+            ",,,,,page,512,0,16,1,,,\n,,,1,,summary,,,,1,1,0,0\n");
+        assert(mistfall_textures_count()==1 && !mistfall_textures_hits());
+        redraw();
+        checkScan({1,2,1,1,2,0,0},row+(hd?"2,1":"2,0")+",upload,512,0,,,1,,\n"
+            ",,,,,page,512,0,16,2,,,\n,,,2,,summary,,,,2,1,0,0\n");
+        assert(mistfall_textures_count()==1 && mistfall_textures_hits()==unsigned(hd));
+        mistfall_textures_reset();
+        mistfall_textures_scan(1);
+        redraw(0,0x08000011);
+        assert(player::videoInfo().rgb24 && !mistfall_textures_count());
+        checkScan({1,0,0,1,1,0,1},",,,,,page,512,0,16,1,,,\n,,,0,,summary,,,,1,0,0,1\n");
         player::stop();
         video::close();
     }
-    puts("PASS OpenGL texture replacement, AA, live toggles, hits, CSV and reset");
+    // Software rendering can still observe game commands, without GPU replacements.
+    mistfall_textures_reset();
+    assert(video::open(&screen) && player::setAspect(2));
+    assert(player::boot(argv[1],argv[2],argv[2],1));
+    for (int i=0;i<240;++i) step();
+    assert(!memcmp(player::ram()+0x20000,"MISTFALL",8) && !player::videoInfo().gpu);
+    mistfall_textures_scan(1);
+    redraw(2);
+    checkScan({1,0,0,1,1,0,0},",,,,,page,512,0,16,1,,,\n,,,0,,summary,,,,1,0,0,0\n");
+    redraw();
+    checkScan({1,1,0,1,2,0,0},row+"1,0,upload,512,0,,,0,,\n"
+        ",,,,,page,512,0,16,2,,,\n,,,1,,summary,,,,2,0,0,0\n");
+    player::stop();
+    video::close();
+    puts("PASS OpenGL replacement, AA, live toggles, hits, software and GPU scans, CSV, reset, scales, copies, pages, masks and movies");
 }

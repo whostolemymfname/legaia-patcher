@@ -814,3 +814,30 @@ body.focus[data-companion=true] .companionBar button:not([aria-pressed=true]){co
  .compare>.outline{order:1}
  .liveRow .choice button{min-width:0}
 }
+
+/* Physical controller bindings on the companion display. */
+.sessionPanel .padLink{display:flex;width:100%;padding:9px 12px;margin:10px 0;gap:8px}
+.padLink span{margin-left:auto;color:var(--sub);font-size:12px;font-weight:500}
+.padSettings .choice button{padding-inline:5px}
+.padSettings .quiet{min-height:19px}
+.padBindings,.padActions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:10px 0 15px}
+.padBindings button{justify-content:flex-start;padding:7px 10px;gap:12px;background:var(--inset)}
+.padBindings b{display:inline-flex;justify-content:center;align-items:center;font-size:13px;color:var(--gold);border:1px solid #5b5746;background:#282c2d;min-width:44px;min-height:30px;border-radius:8px;padding-inline:4px}
+.padBindings span{font-size:13px;text-align:left}
+.padBindings .ff{color:var(--mint)}
+.padActions{grid-template-columns:repeat(3,minmax(0,1fr))}
+.padActions button{padding:8px;font-size:13px;min-height:45px}
+.padActions small{color:var(--sub);font-weight:400}
+.padActions [aria-pressed=true],.packSheet [data-action=armScan][aria-pressed=true]{border-color:#558a80;color:var(--mint);background:#214342}
+.padActions button:last-child{grid-column:span 3}
+.packSheet #scanDetails{font-variant-numeric:tabular-nums}
+.packSheet [data-action=armScan]{min-height:38px;font-size:13px;padding:6px 9px}
+@media(max-width:460px){
+ .sessionPanel .padLink{justify-content:center}
+ .padLink span{display:none}
+ .padBindings button{gap:6px;padding:6px 4px;min-height:49px}
+ .padBindings b{font-size:11px;min-width:30px}
+ .padBindings span,.padActions button{font-size:12px}
+ .padActions{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .padActions button:last-child{grid-column:auto}
+}

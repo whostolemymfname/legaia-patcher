@@ -24,6 +24,9 @@ public final class PlayerPadTest {
             KeyEvent.KEYCODE_BUTTON_THUMBL, KeyEvent.KEYCODE_BUTTON_THUMBR
         };
         PlayerPad.State s = new PlayerPad.State();
+        // Exercise every physical key through an explicit identity mapping.
+        check(s.controllerMap("0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15"));
+        s.shortcut(false);
         for (int i = 0; i < keys.length; ++i) {
             check(s.key(keys[i], true));
             check(s.key(keys[i], true));
@@ -43,6 +46,93 @@ public final class PlayerPadTest {
         equal(0, s.buttons);
         s.key(KeyEvent.KEYCODE_DPAD_LEFT, false);
         equal(128, s.buttons);
+    }
+
+    private static void checkControllerMap() {
+        final int l3=KeyEvent.KEYCODE_BUTTON_THUMBL, r3=KeyEvent.KEYCODE_BUTTON_THUMBR;
+        final int a=KeyEvent.KEYCODE_BUTTON_A, b=KeyEvent.KEYCODE_BUTTON_B;
+        final int trigger=KeyEvent.KEYCODE_BUTTON_L2;
+        PlayerPad.State s=new PlayerPad.State();
+        check(s.key(l3,true) && s.takeFastPress() && !s.takeFastPress());
+        equal(0,s.buttons);
+        check(s.key(l3,true) && !s.takeFastPress());
+        check(s.key(l3,false) && !s.takeFastPress());
+        check(s.key(r3,true) && !s.takeFastPress());
+        equal(0,s.buttons);
+        s.clear();
+        check(s.key(l3,true,true) && !s.takeFastPress());
+        equal(0,s.buttons);
+
+        // A/B swap, X unassigned, Up to Square and L2 to fast-forward.
+        String map="8,17,2,3,1,5,6,7,0,9,10,11,16,13,14,15";
+        s.key(a,true);
+        s.key(KeyEvent.KEYCODE_BUTTON_START,true);
+        check(s.controllerMap(map));
+        equal(8,s.buttons); // Only changed inputs are released.
+        s.key(a,true);
+        equal(8,s.buttons);
+        s.key(a,false);
+        s.key(a,true);
+        s.key(b,true);
+        s.key(KeyEvent.KEYCODE_BUTTON_X,true);
+        equal(256|8|1,s.buttons);
+        check(s.controllerMap(map));
+        equal(256|8|1,s.buttons);
+        s.clear();
+        s.key(l3,true);
+        equal(16384,s.buttons);
+        check(!s.takeFastPress());
+        s.key(l3,false);
+        s.touch(1);
+        s.axes(0,-1,0,0,0,0);
+        equal(1|2,s.buttons);
+        s.axes(0,0,0,-1,0,0);
+        equal(1|2,s.buttons);
+        s.axes(0,0,0,0,0,0);
+        s.key(KeyEvent.KEYCODE_DPAD_UP_LEFT,true);
+        equal(1|2|64,s.buttons);
+        s.clear();
+
+        s.axes(0,0,0,0,1,0);
+        check(s.takeFastPress());
+        check(s.key(trigger,true) && !s.takeFastPress());
+        s.axes(0,0,0,0,0,0);
+        check(!s.takeFastPress());
+        check(s.key(trigger,false) && !s.takeFastPress());
+        check(s.key(trigger,true) && s.takeFastPress());
+        s.axes(0,0,0,0,1,0);
+        check(!s.takeFastPress());
+        equal(0,s.buttons);
+        s.shortcut(false);
+        s.key(trigger,false);
+        s.axes(0,0,0,0,1,0);
+        equal(0,s.buttons); // Wait for both reports to release after rebinding.
+        s.axes(0,0,0,0,0,0);
+        s.axes(0,0,0,0,1,0);
+        equal(4096,s.buttons);
+        s.shortcut(true);
+        equal(0,s.buttons);
+        check(!s.takeFastPress());
+        s.clear();
+
+        for (String bad : new String[] {null,"",map+",",map.substring(2),
+                map.replace("17","18"),map.replace("17","16"),map.replace("17","-1"),
+                map.replace("17","aa"),map.replace("17","")}) check(!s.controllerMap(bad));
+        s.key(a,true);
+        equal(256,s.buttons);
+        check(s.controllerMap("0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,16"));
+        equal(0,s.buttons);
+        s.key(r3,true);
+        check(s.takeFastPress());
+        equal(0,s.buttons);
+        s.clear();
+        check(s.controllerMap("0,0,2,3,4,5,6,7,8,9,10,11,12,13,14,15"));
+        s.key(a,true);
+        s.key(KeyEvent.KEYCODE_BUTTON_X,true);
+        s.key(a,false);
+        equal(1,s.buttons);
+        s.key(KeyEvent.KEYCODE_BUTTON_X,false);
+        equal(0,s.buttons);
     }
 
     private static void checkMixedInput() {
@@ -96,8 +186,9 @@ public final class PlayerPadTest {
 
     public static void main(String[] args) {
         checkKeys();
+        checkControllerMap();
         checkMixedInput();
         checkTouchLayout();
-        System.out.println("PASS digital controller, stick/hat/triggers, touch geometry and input release");
+        System.out.println("PASS controller mapping, L3 fast-forward, stick/hat/triggers, touch geometry and input release");
     }
 }

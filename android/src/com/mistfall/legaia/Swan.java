@@ -42,7 +42,9 @@ final class Swan implements Runnable {
     private final PlayerPad pad;
     private final int scale, initialAspect;
     private final VisualOptions initial;
+    private final boolean scanAtBoot;
     private boolean recording;
+    private String scanResult="";
     private final String codes;
     private final Listener listener;
     private final short[] pcm = new short[32768];
@@ -56,7 +58,8 @@ final class Swan implements Runnable {
     private final Playback clock = new Playback();
 
     Swan(PlayerFiles files, PlayerPad pad, int scale, String codes, Listener listener, int aspect,
-         VisualOptions options) {
+         VisualOptions options,boolean scanAtBoot) {
+        this.scanAtBoot=scanAtBoot;
         this.files = files;
         this.pad = pad;
         this.scale = scale;
@@ -118,6 +121,7 @@ final class Swan implements Runnable {
             store.sample(memory(true),SystemClock.elapsedRealtime(),false);
             ok = true;
             started = true;
+            if (scanAtBoot) startScan();
             Retro.play(files.gamePath(),!codes.isEmpty());
         } finally {
             if (!ok) close();
@@ -153,6 +157,8 @@ final class Swan implements Runnable {
     private void stats(boolean pause) {
         String current = LiveParty.read(memory(false),pause);
         String video=videoInfo();
+        if (!scanResult.isEmpty())
+            video=video.substring(0,video.length()-1)+",\"scanResult\":\""+scanResult+"\"}";
         if (!current.equals(previous) || !video.equals(lastVideo) || frames == 0 || pause) {
             previous = current;
             lastVideo = video;
@@ -210,7 +216,7 @@ final class Swan implements Runnable {
                 switch (request) {
                     case "aspect0": case "aspect1": case "aspect2":
                         ok=setAspect(request.charAt(6)-'0'); break;
-                    case "scanOn": scan(true); recording=true; ok=true; break;
+                    case "scanOn": startScan(); stats(!playing); return;
                     case "scanOff":
                         // Let single-screen players export without leaving their paused menu.
                         stopScan(); stats(!playing); return;
@@ -224,14 +230,23 @@ final class Swan implements Runnable {
         });
     }
 
+    private void startScan() {
+        scanResult="";
+        recording=true;
+        scan(true);
+    }
+
     private void stopScan() {
         scan(false);
         recording=false;
         try {
             String csv=scanCsv();
-            if (csv!=null) files.saveScan(csv);
-            else listener.problem("No uploads yet. Start scanning before changing areas.");
+            if (csv==null) { scanResult="empty"; return; }
+            boolean activity=!csv.contains("\nvram-write-");
+            files.saveScan(csv,activity);
+            scanResult=activity?"activity":"saved";
         } catch (IOException | RuntimeException ex) {
+            scanResult="error";
             listener.problem("Could not save this scan. Check free space and try again.");
         }
     }

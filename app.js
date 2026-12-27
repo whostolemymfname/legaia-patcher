@@ -106,7 +106,7 @@ if(android){
  window.mistfallSaved=result=>{
    const name=saving;saving='';
    if(result==='cancelled')return report('Save cancelled.');
-   if(name==='Mistfall-textures.csv')return report(result==='saved'?'Saved '+name+'.':'Could not save the scan. Try Downloads.');
+   if(name==='Mistfall-textures.csv'||name==='Mistfall-activity.csv')return report(result==='saved'?'Saved '+name+'.':'Could not save the scan. Try Downloads.');
    if(result!=='saved')return report('Could not save. Try Downloads or use Copy for your codes.');
    if(name.endsWith('.opt'))return report('Saved. Check the filename and reopen the game in SwanStation.');
    if(name.endsWith('.json'))return report('Saved '+name+'. Keep this copy private.');
@@ -520,6 +520,18 @@ let gameInfo={}, importing=0, launchPending=false, two=true, touch=false, split=
 let selectedScale=3,gameSpeed=0,video=null,liveHeroes=[];
 const rates=[150,200,300,400,600,800,1000],aspects=['4:3','16:9','Fill'];
 let boost=200,boosted=false,shortcut=true,floating=false,aspect=0;
+// Source order matches PlayerPad. The emulated digital pad has no stick clicks.
+const padNames=['A','X','Select','Start','Up','Down','Left','Right','B','Y','L1','R1','L2','R2','L3','R3'];
+const padLabels=['× Cross','□ Square','Select','Start','Up','Down','Left','Right','○ Circle','△ Triangle','L1','R1','L2','R2','','','Fast-forward','Unassigned'];
+const padDefaults=[0,1,2,3,4,5,6,7,8,9,10,11,12,13,16,17];
+const padGroups=[[0,8,1,9,14,15,2,3],[10,11,12,13,4,5,6,7]];
+let mapping=padDefaults.slice(),padGroup=0,sourceButton=-1,armScan=false,scanPending=null;
+function validPad(a){
+ if(!Array.isArray(a)||a.length!==16||!a.every(i=>Number.isInteger(i)&&padLabels[i]))return false;
+ const active=a.filter(i=>i!==17);
+ return new Set(active).size===active.length;
+}
+function fastName(){return shortcut?padNames[mapping.indexOf(16)]||'':''}
 if(integrated){
  document.body.dataset.player='true';
  // One short opening per WebView. A tap skips it without launching a game.
@@ -527,6 +539,7 @@ if(integrated){
  try{
    const options=JSON.parse(localStorage.getItem('mistfall-play')||'{}');
    two=options.two!==false;touch=!!options.touch;
+   if(validPad(options.mapping))mapping=options.mapping;
    shortcut=options.shortcut!==false;floating=options.floating===true;
    if(rates.includes(options.boost))boost=options.boost;
    if([0,1,2].includes(options.aspect))aspect=options.aspect;
@@ -552,7 +565,7 @@ if(integrated){
  $('editorCaption').textContent='Mistfall Play · SwanStation';
 }
 function keepOptions(){
- try{localStorage.setItem('mistfall-play',JSON.stringify({two,touch,scale:selectedScale,nativeGpu:quality===6,boost,shortcut,floating,aspect,texture,crisp,fastBoot,geometry,movies,edge,hd}))}catch{}
+ try{localStorage.setItem('mistfall-play',JSON.stringify({two,touch,scale:selectedScale,nativeGpu:quality===6,boost,shortcut,mapping,floating,aspect,texture,crisp,fastBoot,geometry,movies,edge,hd}))}catch{}
 }
 function drawLaunch(){
  if(!integrated)return;
@@ -613,7 +626,7 @@ function drawLaunch(){
  $('launchButton').innerHTML=icon(gameInfo.ready?'play':'folder',true)+(gameInfo.ready?'Play':'Choose CHD');
  $('launchButton').disabled=!!importing||launchPending;
  $('playPatch').textContent=errors.length?'Resolve conflicts':entries.length?entries.length+' selected':'Original';
- $('playScale').textContent=selectedScale+'× '+targets[quality][0];
+ $('playScale').textContent=selectedScale+'× '+targets[quality][0]+(armScan?' · Scan':'');
  $('playDisplay').textContent=(two?'Dual':'Single')+' · '+aspects[aspect];
  $('playMessage').textContent=gameInfo.ready?(gameInfo.card?'Save at a save point. Export your card before uninstalling.':'Bringing a save from DuckStation?'):'Open Mistfall on the Thor’s top screen.';
  $('importQuick').hidden=!!gameInfo.card;
@@ -649,7 +662,7 @@ function boot(patched){
  if(plan.errors.length)throw Error(plan.errors[0]);
  const codes=patched?plan.entries.flatMap(e=>e.lines).join('+'):'';
  baseView=false;$('modal').close();launchPending=true;scaleChangedAt=Date.now();syncPlayerOptions();drawLaunch();
- try{android.launchGame(selectedScale,codes,two,touch)}catch{window.mistfallHome('Could not start the player.')}
+ try{android.launchGame(selectedScale,codes,two,touch,armScan)}catch{window.mistfallHome('Could not start the player.')}
 }
 // The active source is measured before Android scales the picture to fit the screen.
 const speedLabel=()=>boost/100+'×';
@@ -693,6 +706,7 @@ function videoNote(){
 function syncPlayerOptions(){
  if(!integrated)return;
  android.playerOptions(floating,boost,shortcut,aspect);
+ if(typeof android.controllerMap==='function')android.controllerMap(mapping.join(','));
  if(typeof android.videoOptions==='function')android.videoOptions(texture,crisp,fastBoot,quality===6,selectedScale,geometry,movies,edge,hd,baseView);
 }
 function aspectControls(){
@@ -712,11 +726,46 @@ function speedMenu(){
  <p class="quiet">Tap a speed to play now. 1× restores sound. Actual speed depends on the scene and your device.</p>
  <button class="ghost" data-action="close">Cancel</button></div>`);
 }
+function padLink(){
+ return `<button class="outline padLink" data-action="controllerSettings">${icon('tune')} Controller mapping <span>${fastName()?fastName()+' · Fast-forward':'Shortcut off'}</span></button>`;
+}
+function padSettings(note=''){
+ if(!integrated)return;
+ sourceButton=-1;
+ modal('Controller mapping',`<div class="sessionPanel padSettings">
+ <div class="choice"><button data-pad-group="0" aria-pressed="${padGroup===0}">Buttons</button>
+ <button data-pad-group="1" aria-pressed="${padGroup===1}">D-pad &amp; shoulders</button></div>
+ <p class="quiet" role="status">${esc(note||(padGroup?'The D-pad and left stick share directions.':'Tap a physical button to change its action. Changes save immediately.'))}</p>
+ <div class="padBindings">${padGroups[padGroup].map(i=>`<button class="ghost" data-physical="${i}"><b>${padNames[i]}</b>
+ <span class="${mapping[i]===16&&shortcut?'ff':''}">${mapping[i]===16&&!shortcut?(i<14?padLabels[i]:'Shortcut off'):padLabels[mapping[i]]}</span></button>`).join('')}</div>
+ <div class="between flow"><button class="plain" data-action="resetController">${icon('reset')} Reset defaults</button>
+ <button class="gold" data-action="${live?'liveSettings':'gameSettings'}">Done</button></div></div>`);
+}
+function chooseAction(index){
+ if(!Number.isInteger(index)||!padNames[index])return;
+ sourceButton=index;
+ modal('Assign '+padNames[index],`<div class="sessionPanel padSettings">
+ <p class="quiet">Choose an action. If another button uses it, the two buttons swap.</p>
+ <div class="padActions">${[0,8,1,9,10,11,12,13,2,3,4,5,6,7,16,17].map(id=>{
+   const from=mapping.indexOf(id);
+   return `<button class="ghost" data-pad-action="${id}" aria-pressed="${mapping[index]===id&&(id!==16||shortcut)}">
+     ${padLabels[id]}${id!==17&&from>=0&&from!==index?`<small>${padNames[from]}</small>`:''}</button>`;
+ }).join('')}</div><button class="plain wide" data-action="padCancel">Cancel</button></div>`);
+}
+function assignButton(id){
+ if(sourceButton<0||!Number.isInteger(id)||!padLabels[id])return;
+ const i=sourceButton,other=mapping.indexOf(id);
+ if(other>=0&&id!==17)mapping[other]=mapping[i];
+ mapping[i]=id;
+ if(id===16)shortcut=true;
+ keepOptions();syncPlayerOptions();
+ padSettings(`${padNames[i]} → ${padLabels[id]}${id!==17&&other!==i&&other>=0?'   ·   '+padNames[other]+' → '+padLabels[mapping[other]]:''}`);
+}
 function speedControls(){
  return `<strong>${live?'Playback speed':'Fast-forward target'}</strong>${rateButtons(live)}
- <p class="quiet">${live?'Tap a speed to play now. 1× restores sound.':'Tap the speed number during play to change it.'} Use ≫${shortcut?' or R3':''} to toggle. Fast-forward mutes sound.</p>
+ <p class="quiet">${live?'Tap a speed to play now. 1× restores sound.':'Tap the speed number during play to change it.'} Use ≫${fastName()?' or '+fastName():''} to toggle. Fast-forward mutes sound.</p>
  <div class="inline flow playPrefs switchRow">
- <button class="ghost" data-action="toggleR3" aria-pressed="${shortcut}">R3 shortcut ${shortcut?'on':'off'}</button>
+ <button class="ghost" data-action="toggleShortcut" aria-pressed="${!!fastName()}">Fast-forward key · ${fastName()||'Off'}</button>
  <button class="ghost" data-action="toggleMenu" aria-pressed="${floating}">Floating button ${floating?'on':'off'}</button></div>`;
 }
 function textureControls(){
@@ -741,53 +790,89 @@ function comparison(){
  <button data-preview="0" aria-pressed="${!baseView}">Enhanced</button></div></div>`;
 }
 function refreshScan(){
- const on=!!video?.scan,n=video?.found||0;
+ const on=!!video?.scan,n=video?.found||0,result=video?.scanResult||'';
  const count=$('scanStatus');
  if(!count)return;
- count.textContent=on||n?`${n.toLocaleString()} ${n===1?'candidate':'candidates'} · ${n>=2048?'Limit reached':on?'Scanning':'Stopped'}`:'Ready to scan';
- $('scanToggle').textContent=on?'Stop scan':n?'Resume scan':'Start scan';
- if(count.dataset.active!==String(on)){
-   const ready=!on&&android.scanReady();
-   count.dataset.active=String(on);
-   $('scanToggle').setAttribute('aria-pressed',String(on));
-   $('scanExport').disabled=!ready;
-   $('modalmsg').textContent=on?'Stop to save this scan on your device.':ready?'Export the latest saved scan.':'Start scanning before changing areas.';
- }
+ const reported=result==='activity',pending=scanPending!==null;
+ const active=on||n||result;
+ const state=on?'Scanning':result==='error'?'Save failed':result==='empty'?'No activity':active?'Stopped':'Ready to scan';
+ count.textContent=active?`${state} · ${n.toLocaleString()} texture ${n===1?'ID':'IDs'}${n>=2048?' · Limit reached':''}`:state;
+ const toggle=$('scanToggle');
+ toggle.disabled=pending;
+ toggle.textContent=pending?(scanPending?'Starting…':'Stopping…'):on?'Stop scan':n||reported?'Resume scan':'Start scan';
+ toggle.setAttribute('aria-pressed',String(on));
+ $('scanDetails').textContent=active?`${(video.uploads||0).toLocaleString()} uploads · ${video.pages||0} pages · ${(video.draws||0).toLocaleString()} draws · ${(video.copies||0).toLocaleString()} copies`:'';
  $('matchStatus').textContent=gameInfo.textures?
-   `${video?.hd?'Enabled':baseView?'Off in Original preview':'Off'} · ${video?.hits||0} matched uploads this session`:
-   'You can scan without a pack.';
+   `Pack ${video?.hd?'on':baseView?'off in preview':'off'} · ${video?.hits||0} replacements matched this session`:
+   'Scanning works without a pack.';
+ const phase=[state,pending,reported,n>0,n>=2048,!!video?.movieWrites,!!video?.draws,!!video?.copies,!!video?.masked].join('-');
+ if(count.dataset.phase===phase)return;
+ count.dataset.phase=phase;
+ const button=$('scanExport');
+ button.disabled=on||pending||(!reported&&(!n||result==='error'||result==='empty'));
+ button.dataset.action=reported?'exportActivity':'exportScan';
+ button.textContent=reported?'Export activity':'Export CSV';
+ let hint='Start before loading a save or walking through a door.';
+ if(on){
+   if(n>=2048)hint='The list is full. Stop and export the scan.';
+   else if(n)hint=video.masked?'Masked uploads are labeled in the CSV. Stop to save.':'Texture IDs found. Stop to save the CSV.';
+   else if(video.draws||video.copies)hint='The game is reusing graphics. Load a save, or stop and export the activity report.';
+   else if(video.movieWrites)hint='Movie data detected. Continue to a 3D scene.';
+   else hint='Waiting for the game to load textures. Try loading a save.';
+ }else if(result==='error')hint='Could not save. Free some space, then resume and stop again.';
+ else if(result==='empty')hint='No transfers or textured draws. Try Scan on next Play in Visuals.';
+ else if(reported)hint='No new IDs. Export activity to check the scan. Your last texture list is safe.';
+ else if(n)hint='Saved. Export this scan to share its texture IDs.';
+ $('modalmsg').textContent=hint;
 }
 function hdPanel(){
  if(!integrated||importing||launchPending)return;
  const count=gameInfo.textures||0,enabled=live?video?.gpu:quality!==3;
- const ready=android.scanReady();
- modal('HD textures',`<div class="sessionPanel packSheet">
- <section><div class="between flow"><strong>${count?count.toLocaleString()+' installed':'No pack installed'}</strong>
- ${count?`<div class="choice"><button data-hd="0" aria-pressed="${!hd}">Off</button><button data-hd="1" aria-pressed="${hd}" ${enabled?'':'disabled'}>On</button></div>`:'<span class="pill">SCUS-94254</span>'}</div>
+ const ready=android.scanReady(),activity=android.activityReady?.();
+ const scan=`<section><div class="between flow"><strong>Texture scan</strong>
+ ${live?'':`<button class="ghost" data-action="armScan" aria-pressed="${armScan}">Scan on next Play · ${armScan?'On':'Off'}</button>`}</div>
+ ${live?`<p id="scanStatus" class="liveReadout"></p><p class="quiet" id="scanDetails"></p>`:
+ `<p class="quiet">${armScan?'The next session will scan from the first frame. Stop it in Settings → HD textures.':'Start a scan in Settings during play or enable it here for one launch.'}</p>`}
+ <div class="inline flow switchRow">
+ ${live?`<button id="scanToggle" class="gold" data-action="toggleScan">Start scan</button>`:''}
+ <button id="scanExport" class="outline" data-action="exportScan" ${ready?'':'disabled'}>${icon('download')} ${live?'Export CSV':'Export last CSV'}</button>
+ ${!live&&activity?'<button class="ghost" data-action="exportActivity">Export last activity</button>':''}</div>
+ <p id="modalmsg" class="quiet" role="status">Only IDs, coordinates and counts are saved. No pictures or game files.</p></section>`;
+ const pack=`<section><div class="between flow"><strong>${count?count.toLocaleString()+' installed':'No pack installed'}</strong>
+ ${count?`<div class="choice"><button data-hd="0" aria-pressed="${!hd}" ${live&&!enabled?'disabled':''}>Off</button><button data-hd="1" aria-pressed="${hd}" ${enabled?'':'disabled'}>On</button></div>`:'<span class="pill">SCUS-94254</span>'}</div>
  ${live?`<p class="liveReadout" id="matchStatus"></p>
  <p class="quiet">${count?'Re-enter the area to refresh loaded textures.':'Import a pack from Visuals after quitting the game.'}</p>`:
  `<p class="quiet">Use a SwanStation VRAM replacement ZIP or a single PNG named with its texture ID. Each import replaces the pack.</p>
  <button class="outline" data-action="chooseTextures">${icon('upload')} ${count?'Replace':'Import'} pack</button>`}
- ${enabled?'':'<p class="quiet">Choose a GPU preset such as Clarity to use textures and scanning.</p>'}</section>
- <section><strong>Texture scan</strong>
- ${live?`<p id="scanStatus" class="liveReadout"></p>`:''}
- <p class="quiet">${live?'Start before entering Rim Elm. Walk in, stop the scan and export the list.':'In game, open Settings → HD textures to scan a new area.'} Only IDs, dimensions and counts are saved. No pictures or game files.</p>
- <div class="inline flow switchRow">
- ${live?`<button id="scanToggle" class="gold" data-action="toggleScan" ${enabled?'':'disabled'}>Start scan</button>`:''}
- <button id="scanExport" class="outline" data-action="exportScan" ${ready?'':'disabled'}>${icon('download')} Export CSV</button></div>
- <p id="modalmsg" class="quiet" role="status">${ready?'The latest saved scan is available.':'Stop a scan to save the list here.'}</p></section>
+ ${enabled?'':'<p class="quiet">Scanning works in software mode. Use a GPU preset to display replacements.</p>'}</section>`;
+ modal('HD textures',`<div class="sessionPanel packSheet">${live?scan+pack:pack+scan}
  <button class="ghost wide" data-action="${live?'liveSettings':'close'}">${live?'Back to settings':'Done'}</button></div>`);
- if(live){$('scanStatus').dataset.active='';refreshScan()}
+ if(live){$('scanStatus').dataset.phase='';refreshScan()}
 }
 function toggleScan(){
- if(!live||!video?.gpu)return;
- const command=video.scan?'scanOff':'scanOn';
- if(!split&&!video.scan)return playSetting(command);
- control(command);
+ if(!live||scanPending!==null)return;
+ const start=!video?.scan;
+ scanPending=start;
+ try{
+   control(start?'scanOn':'scanOff');
+   if(!split&&start)$('modal').close();
+   else refreshScan();
+   setTimeout(()=>{
+     if(scanPending!==start)return;
+     scanPending=null;
+     if($('modal').open&&$('modaltitle').textContent==='HD textures'){
+       refreshScan();report('No response from the player. Resume play and try again.');
+     }
+   },4000);
+ }catch(e){scanPending=null;throw e}
 }
-function exportScan(){
- if(saving||!android.scanReady()||video?.scan)return;
- saving='Mistfall-textures.csv';android.exportScan();
+function exportReport(activity){
+ if(saving||video?.scan||scanPending!==null)return;
+ if(live&&(video?.scanResult==='error'||video?.scanResult==='empty'||(!activity&&!video?.found)))return;
+ if(activity?!android.activityReady():!android.scanReady())return report('No saved report yet.');
+ saving=activity?'Mistfall-activity.csv':'Mistfall-textures.csv';
+ try{if(activity)android.exportActivity();else android.exportScan()}
+ catch{saving='';report('Could not open the picker. Try again.')}
 }
 function achievementInfo(){
  if(!integrated||typeof android.achievementInfo!=='function')return null;
@@ -829,7 +914,8 @@ function liveSettings(){
  <strong class="liveReadout" id="activeVideo">${esc(videoSummary())}</strong>
  <p id="videoNote" class="quiet">${esc(videoNote())}</p>
  ${gpu?`${comparison()}<div class="liveRow"><strong>3D resolution</strong><div class="choice scales">
- ${scales.map(n=>`<button data-scale="${n}" aria-pressed="${selectedScale===n}">${n}×</button>`).join('')}</div></div>`:''}
+ ${scales.map(n=>`<button data-scale="${n}" aria-pressed="${selectedScale===n}">${n}×</button>`).join('')}</div></div>`:`<button class="outline wide" data-action="hdPanel">${icon('spark')} HD textures &amp; scan</button>`}
+ ${padLink()}
  ${aspectControls()}
  ${gpu?`${textureControls()}<p class="quiet">Graphics are saved. ${stopped?'Changing them resumes play. ':''}Preview lasts for this session.</p>`:''}
  ${speedControls()}
@@ -873,7 +959,7 @@ function gameSettings(){
  <div class="inline flow playPrefs"><button class="ghost" aria-pressed="${two}" data-action="dualOn">Thor · Dual</button>
  <button class="ghost" aria-pressed="${!two}" data-action="dualOff">Single screen</button>
  <button class="ghost" aria-pressed="${touch}" data-action="toggleTouch">Touch pad ${touch?'on':'off'}</button></div>
- <div class="sessionPanel">${aspectControls()}
+ <div class="sessionPanel">${padLink()}${aspectControls()}
  <div class="liveRow"><strong>Fast Boot</strong><div class="choice">
  <button data-boot="fast" aria-pressed="${fastBoot}">Skip BIOS</button>
  <button data-boot="full" aria-pressed="${!fastBoot}">Show BIOS</button></div></div>
@@ -905,7 +991,7 @@ window.mistfallProgress=percent=>{
 };
 window.mistfallHome=(message,newPack=false)=>{
  const packImport=importing===5;
- baseView=false;
+ baseView=false;scanPending=null;
  live=example=launchPending=stopped=split=boosted=false;frame=video=null;liveHeroes=[];gameSpeed=importing=0;
  gameInfo=JSON.parse(android.playerInfo());
  if($('modal').open)$('modal').close();
@@ -915,7 +1001,7 @@ window.mistfallHome=(message,newPack=false)=>{
  else if(message)toast(message);
 };
 window.mistfallMode=(dual,paused,pad)=>{
- launchPending=false;live=true;example=false;split=dual;stopped=paused;touch=pad;
+ armScan=false;launchPending=false;live=true;example=false;split=dual;stopped=paused;touch=pad;
  if(page!=='arts'&&page!=='party')switchTab('party');
  else drawParty();
 };
@@ -923,6 +1009,7 @@ window.mistfallStats=(raw,speed,info)=>{
  if(!live)return;
  const graphicsChanged=!!video?.gpu!==!!info?.gpu || video?.scale!==info?.scale || video?.smooth!==info?.smooth;
  gameSpeed=speed;video=info;
+ if(scanPending===!!video?.scan)scanPending=null;
  // The panel can open before the first GPU frame or while a setting is pending.
  if(graphicsChanged&&$('modal').open&&$('modaltitle').textContent!=='HD textures'&&$('activeVideo')){
    const scroll=$('modal').scrollTop;
@@ -936,13 +1023,22 @@ window.mistfallStats=(raw,speed,info)=>{
  if(page==='party')drawParty();else {drawLaunch();if(changed)renderArts();else updateBudget()}
 };
 Object.assign(actions,{
- hdPanel,chooseTextures:()=>playerTransfer(5),toggleScan,exportScan,
+ hdPanel,chooseTextures:()=>playerTransfer(5),toggleScan,exportScan:()=>exportReport(false),
+ exportActivity:()=>exportReport(true),armScan:()=>{armScan=!armScan;hdPanel()},
  gameSettings,playNow,bootMods:()=>boot(true),bootOriginal:()=>boot(false),patchEdit:()=>{$('modal').close();openEditor()},
  gameFile:()=>playerTransfer(1),biosFile:()=>playerTransfer(2),importSave:()=>playerTransfer(3),exportSave:()=>playerTransfer(4),
  dualOn:()=>preferences(true,touch),dualOff:()=>preferences(false,touch),toggleTouch:()=>preferences(two,!touch),
  tryParty:()=>{$('modal').close();switchTab('party');sampleParty()},
  liveSettings,speedMenu,fastGame:()=>control('forward'),
- toggleMenu:()=>{floating=!floating;updatePrefs()},toggleR3:()=>{shortcut=!shortcut;updatePrefs()},
+ toggleMenu:()=>{floating=!floating;updatePrefs()},toggleShortcut:()=>{
+   if(!mapping.includes(16))return padSettings('Choose a button and assign Fast-forward.');
+   shortcut=!shortcut;updatePrefs();
+ },
+ controllerSettings:()=>{padGroup=0;padSettings()},padCancel:()=>padSettings(),
+ resetController:()=>{
+   if(!confirm('Restore all controller buttons and set fast-forward to L3?'))return;
+   mapping=padDefaults.slice();shortcut=true;keepOptions();syncPlayerOptions();padGroup=0;padSettings('Defaults restored. Click L3 to toggle fast-forward.');
+ },
  resumeGame:()=>control('toggle'),padGame:()=>playSetting('touch'),singleGame:()=>playSetting('single'),
  stopGame:()=>modal('Close the game?',`<p>Save at an in-game save point first. Unsaved progress will be lost.</p>
  <div class="inline flow"><button class="gold" data-action="endGame">Quit game</button><button class="ghost" data-action="close">Cancel</button></div>`),
@@ -1162,6 +1258,9 @@ document.addEventListener('click',e=>{
    if(d.load){loadProfile(profiles[+d.load].raw,false);return}
    if(d.delete){if(confirm('Delete this saved profile?')){profiles.splice(+d.delete,1);store();renderProfiles()}return}
    if(d.format){format=d.format;document.querySelectorAll('[data-format]').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.format===format)));preview();return}
+   if(integrated&&['0','1'].includes(d.padGroup)){padGroup=+d.padGroup;padSettings();return}
+   if(integrated&&d.physical!==undefined){chooseAction(+d.physical);return}
+   if(integrated&&d.padAction!==undefined){assignButton(+d.padAction);return}
    if(integrated&&d.aspect&&[0,1,2].includes(+d.aspect)){
      aspect=+d.aspect;keepOptions();
      if(live)changeGraphics('aspect'+aspect);

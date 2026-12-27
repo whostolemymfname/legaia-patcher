@@ -1,5 +1,12 @@
 # Mistfall releases
 
+## 0.5.0-alpha.7.1 · Texture scanner and controller mapping
+
+- **L3** toggles fast-forward by default. An existing preference to disable the shortcut is preserved. In **Settings → Controller mapping**, swap buttons, move fast-forward or leave a button unassigned. Changes work during play and persist on restart.
+- **Visuals → HD textures → Scan on next Play** records early uploads for one session. Both GPU and software scans see masked uploads. Changing resolution no longer creates a false texture ID.
+- The scan shows texture IDs, uploads, pages, draws and copies independently of pack matches. Activity with no new IDs has its own export. An empty scan no longer offers an earlier texture list as the current result.
+- [Scan Rim Elm](PLAY.md#scan-rim-elm) · [Test the update on the Thor](TESTING.md)
+
 ## 0.5.0-alpha.7 · Graphics and HD texture tools
 
 - Compare **Original 1×** and **Enhanced** in the same game session. The preview leaves the saved graphics preset, aspect ratio, card and patch choices alone.

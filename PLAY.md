@@ -2,7 +2,7 @@
 
 [Download Mistfall.apk](https://github.com/whostolemymfname/legaia-patcher/raw/refs/heads/thor-native/dist/Mistfall.apk) · [Changes](CHANGELOG.md) · [Device checks](TESTING.md)
 
-This is **0.5.0-alpha.7** for ARM64 Android. It installs beside Mistfall and Mistfall Preview. Keep your working setup and a separate copy of your save while testing. Mistfall Play includes SwanStation, the PS1 emulator, and OpenBIOS. Supply your own US Legend of Legaia disc image. No separate emulator, network commands, folder link or cheat import is needed.
+This is **0.5.0-alpha.7.1** for ARM64 Android. It installs beside Mistfall and Mistfall Preview. Keep your working setup and a separate copy of your save while testing. Mistfall Play includes SwanStation, the PS1 emulator, and OpenBIOS. Supply your own US Legend of Legaia disc image. No separate emulator, network commands, folder link or cheat import is needed.
 
 **Updating from an earlier Play alpha** — Export your card, then install this APK over Mistfall Play. Keep the existing installation and its storage. You should be able to go straight to Play.
 
@@ -24,7 +24,9 @@ Choose **Settings → Sample party** to preview the Genesis Tree and three sampl
 - On a usable second display, **Party** and **Arts** appear below the game. Tap a hero's Arts to see AP costs. Swipe between the two views. **Pause** stops the game. **Single** brings the companion back to the game display.
 - The top-screen Menu/Pause button starts hidden. Turn on **Floating button** in Settings to restore it. On one screen, swipe horizontally across the game or use Android Back to pause and view Party. Swipe right on Party or tap **Back to game** to resume. You can select **Settings → Single screen** before launching.
 - **Change speed now.** Tap the number beside **≫** and choose 1.5×, 2×, 3×, 4×, 6×, 8× or 10×. Picking a speed resumes play. Select **1×** to restore normal speed and audio. The speed percentage shows what your device actually achieves in the current scene.
-- **Toggle fast-forward.** Tap **≫** or click the right stick (**R3**) to switch between 1× and the last fast speed (initially 2×). The arrow button lights up mint and sound mutes while fast-forwarding. The number shows the saved target even when the arrow is off. Switching away or starting another session returns to normal. Settings lets you disable R3.
+- **Toggle fast-forward.** Tap **≫** or click the left stick (**L3**) to switch between 1× and the last fast speed (initially 2×). The arrow button lights up mint and sound mutes while fast-forwarding. The number shows the saved target even when the arrow is off. Switching away or starting another session returns to normal. If you previously turned the shortcut off, it stays off. Select **Fast-forward key** to enable it again.
+- **Remap a button.** Before or during play, open **Settings → Controller mapping**. Tap a physical button and pick its action. Assigning an action already in use swaps the two bindings. Choose **Unassigned** to clear a button. The **D-pad & shoulders** tab includes triggers. D-pad and left-stick directions share bindings. The touch controls keep their original symbols.
+- Changes apply immediately and persist across launches. **Reset defaults** restores all bindings and turns L3 fast-forward back on. R3 starts unassigned.
 - If the lower panel is unavailable, use the single-screen controls. Open Mistfall from the top screen with the lower screen turned on before starting a dual session. Other connected displays may affect which display Android exposes.
 - **Waiting for your party** is expected during boot, menus, transitions and unsupported scenes. Compare the first field and battle readings against the game. The numbers need verification on retail hardware. See [companion details](COMPANION.md).
 
@@ -81,14 +83,17 @@ Alpha 7 includes the tools for testing artwork. It does not contain a Legaia HD 
 
 ### Scan Rim Elm
 
-1. Start the game using a GPU preset such as Balanced or Clarity. Near the village, open **Settings → HD textures → Start scan** on the companion.
-2. Enter Rim Elm. If you are already there, start indoors and walk outside so the game loads the street. Walk past the same storefront or roof for a few seconds. A short scan of one location is easiest to interpret.
-3. Choose **Stop scan → Export CSV**. Save `Mistfall-textures.csv` to Downloads. On a single screen, reopen the companion after walking. Stopping the scan leaves the menu open.
-4. For feedback, share the CSV with a short description of the route. An optional screenshot of that spot helps identify what to check. Keep your disc, firmware and memory card private.
+1. Before launching, go to **Visuals → HD textures** and turn on **Scan on next Play**. Tap **Play** and load a memory-card save. This captures early uploads for one launch. For a shorter scan during play, choose **Settings → HD textures → Start scan** before entering the area.
+2. Walk outside a house in Rim Elm. On a single screen, swipe to reopen the companion. In **Settings → HD textures**, compare the texture IDs and uploads with the draw and copy counters. A scene can reuse graphics already loaded in video memory. A movie can also play without adding IDs.
+3. Choose **Stop scan → Export CSV**. Save `Mistfall-textures.csv` to Downloads. If there was activity without any texture IDs, choose **Export activity** for `Mistfall-activity.csv`. If there was no activity at all, resume the game and retry from launch.
+4. Share the CSV with a short description of the route. An optional screenshot of that spot helps identify what to check. Keep your disc, firmware and memory card private.
 
-The scan runs only when enabled and keeps up to 2,048 unique filename and size combinations per game session. **Resume scan** continues the current list. A fresh launch starts a new list. Stopping or quitting with a nonempty scan replaces the last saved list. You can export that copy later from **Visuals → HD textures**. Export before scanning another area if you want to keep both.
+Scanning works in GPU and software modes. It starts off by default and records up to 2,048 distinct filename and size combinations per session. **Resume scan** continues the current list. A fresh launch starts a new list. Stopping or quitting with a nonempty scan updates the saved report of that type. Activity reports and empty scans preserve the last texture list. Export either saved report later under **Visuals → HD textures**. Export before scanning another area if you want to keep both.
 
-The CSV contains `filename,width,height,uploads,hits` for eligible video memory writes. It contains no images, account information, game files or saves. A single upload can describe a palette, a group of images or a temporary buffer. An ID alone cannot identify a specific roof, character or menu. The list helps narrow down candidates for an in-game test.
+The first five columns are `filename,width,height,uploads,hits`. A zero in `hits` is normal without a matching pack. The CSV contains metadata only. One upload might describe a palette, several images or a temporary buffer. An ID alone cannot identify what appeared on screen.
+
+- For replacement tests use rows with `kind=upload` and a GPU preset. The coordinates show the first location seen. A `masked` row means all uploads of that ID required a mask check, which prevents replacement.
+- A `page` row identifies a texture page by location and bit depth and counts textured draws. It has no replacement filename. The `summary` row gives totals, including video-memory copies and 24-bit movie writes. Do not add those totals to the individual rows.
 
 ### Try a replacement
 
@@ -96,7 +101,7 @@ While the game is closed, use **Visuals → HD textures → Import pack**. Pick 
 
 Start with art you made or have permission to use. For a first test, preserve the original proportions and try an integer multiple of the reported width and height. Use the original filename. Generic PNGs and other emulators’ texture names will not match automatically.
 
-Switch the pack on or off from the HD textures panel. Re-enter the area to reload art already in video memory. **Matched uploads** counts all session matches, including repeats. A match confirms the core found a replacement. Check the result visually for colors, seams, text readability and incorrect transparency. If a replacement causes problems, quit and disable it in Visuals.
+Switch the pack on or off from the HD textures panel. Re-enter the area to reload art already in video memory. The replacement counter counts all session matches, including repeats. A match confirms the core found a replacement. Check the result visually for colors, seams, text readability and incorrect transparency. If a replacement causes problems, quit and disable it in Visuals.
 
 ## Saves and updates
 

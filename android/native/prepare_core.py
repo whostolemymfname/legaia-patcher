@@ -42,26 +42,38 @@ def prepare(cache):
     if code.count(before) != 1:
         raise ValueError("Unexpected SwanStation OpenGL readback implementation")
     code = code.replace(before, after)
-    # Keep the lookup and drawing conditions intact. Record metadata only for
-    # writes eligible for replacement, using the same thread as the renderer.
+    # Observe actual PS1 transfers, including writes which a renderer cannot
+    # replace. Never treat a resolution-change reupload as a game texture.
     for name in ('mistfall_textures.h', 'mistfall_textures.inc'):
         shutil.copyfile(here/name, gl.parent/name)
+    def once(text, old, new):
+        if text.count(old) != 1:
+            raise ValueError("Unexpected SwanStation GPU source near " + old[:50])
+        return text.replace(old, new)
+    gpu = gl.parent/'gpu.c'
+    commands = gpu.read_text(encoding='utf-8')
+    begin = 'static void finish_vram_write(void)\n{'
+    end = 'static void draw_primitive(uint32_t rc)\n{'
+    first, last = commands.index(begin), commands.index(end)
+    writes = commands[first:last]
+    if writes.count('g_gpu.renderer->update_vram(') != 3:
+        raise ValueError("Unexpected SwanStation VRAM upload commands")
+    commands = (commands[:first] + '#include "mistfall_textures.inc"\n\n' +
+                writes.replace('g_gpu.renderer->update_vram(', 'mistfall_submit(') + commands[last:])
+    commands = once(commands, end, end + '\n   mistfall_draw(rc);')
+    copy = '            copy_vram(source, destination, width, height);'
+    commands = once(commands, copy, '            if (mistfall_scan.stats.recording)\n'
+                    '               mistfall_increment(&mistfall_scan.stats.copies);\n' + copy)
+    gpu.write_text(commands, encoding='utf-8')
     include = '#include "texture_replacements.h"'
-    before = """   if (!check_mask && g_gpu_hw.multisamples == 1 &&
-         (replacement = texture_replacements_find(data, GPU_XY_W(size) * GPU_XY_H(size))))
-      draw_replacement(replacement, position, size);"""
-    after = """   if (!check_mask && g_gpu_hw.multisamples == 1)
-   {
-      replacement = texture_replacements_find(data, GPU_XY_W(size) * GPU_XY_H(size));
-      if (mistfall_scan.recording || replacement)
-         mistfall_observe_write(data, GPU_XY_W(size), GPU_XY_H(size), replacement);
-      if (replacement)
-         draw_replacement(replacement, position, size);
-   }"""
-    if code.count(include) != 1 or code.count(before) != 1:
-        raise ValueError("Unexpected SwanStation OpenGL replacement path")
-    code = code.replace(include, include + '\n#include "mistfall_textures.inc"')
-    gl.write_text(code.replace(before, after), encoding='utf-8')
+    code = once(code, include, include + '\n#include "mistfall_textures.h"')
+    draw = '      draw_replacement(replacement, position, size);'
+    code = once(code, draw, """   {
+      if (data != g_vram)
+         mistfall_textures_match(replacement->hash, GPU_XY_W(size), GPU_XY_H(size));
+      draw_replacement(replacement, position, size);
+   }""")
+    gl.write_text(code, encoding='utf-8')
     # A SurfaceView should not expose the window behind SwanStation's borders.
     display = root/'src/core/host_display_opengl.c'
     code = display.read_text(encoding='utf-8')

@@ -20,9 +20,9 @@ picture = (0x02201008, 0, 0x00f00140,
 if '--textures' in sys.argv[2:]:
     # Each redraw uploads an 8x8 red direct-color texture and uses it on a
     # quad centered near (160,120). The desktop test replaces just this upload.
-    picture += (0xa0000000, 0x00000200, 0x00080008, *([0x001f001f]*32),
-                0xe1000508, 0x2d808080, 0x007800a0, 0, 0x007800a8, 0x01080008,
-                0x008000a0, 0x00000800, 0x008000a8, 0x00000808)
+    quad = (0xe1000508, 0x2d808080, 0x007800a0, 0, 0x007800a8, 0x01080008,
+            0x008000a0, 0x00000800, 0x008000a8, 0x00000808)
+    picture += (0xa0000000, 0x00000200, 0x00080008, *([0x001f001f]*32), *quad)
 gpu(0x1810, *picture)
 
 code += [
@@ -49,8 +49,22 @@ code += [
 ]
 # A live resolution change preserves old pixels. Redraw the geometry only on
 # request so the tests can tell a genuine higher-resolution render from a zoom.
+if '--textures' in sys.argv[2:]:
+    # A second mailbox chooses a copy, a draw from a resident texture or a
+    # masked upload. A zero selector leaves the regular redraw unchanged.
+    code += [0x8d0e0024, 0]  # lw t6,36(t0); nop
+    for selector, commands in [(1, (0x80000000, 0x00000200, 0x00000220, 0x00080008)), (2, quad)]:
+        code += [0x240f0000 | selector,  # addiu t7,zero,selector
+                 0x15cf0000 | (3 * len(commands) + 3), 0]  # bne t6,t7,skip; nop
+        gpu(0x1810, *commands)
+        code += [0x10000000 | ((loop - len(code) - 1) & 0xffff), 0]
+    code += [0x240f0003, 0x15cf0004, 0]  # if selector == 3, check mask bits
+    gpu(0x1810, 0xe6000002)
 gpu(0x1810, *picture)
+if '--textures' in sys.argv[2:]:
+    gpu(0x1810, 0xe6000000)
 code += [0x10000000 | ((loop - len(code) - 1) & 0xffff), 0]  # beq zero,zero,loop; nop
+assert len(code) <= 512
 exe=bytearray(4096)
 exe[0:8]=b'PS-X EXE'
 struct.pack_into('<4I',exe,0x10,0x80010000,0,0x80010000,2048)

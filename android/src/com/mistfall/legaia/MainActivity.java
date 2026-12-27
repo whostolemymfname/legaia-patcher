@@ -127,8 +127,11 @@ public final class MainActivity extends Activity {
                     ",\"textures\":"+files.textureCount()+"}";
         }
         @JavascriptInterface public boolean scanReady() { return files.hasScan(); }
-        @JavascriptInterface public void exportScan() {
-            try { save("Mistfall-textures.csv",files.readScan()); }
+        @JavascriptInterface public boolean activityReady() { return files.hasActivity(); }
+        @JavascriptInterface public void exportScan() { exportReport(false); }
+        @JavascriptInterface public void exportActivity() { exportReport(true); }
+        private void exportReport(boolean activity) {
+            try { save(activity?"Mistfall-activity.csv":"Mistfall-textures.csv",files.readScan(activity)); }
             catch (IOException ex) {
                 runOnUiThread(new Runnable() {
                     @Override public void run() { saved("failed"); }
@@ -136,11 +139,11 @@ public final class MainActivity extends Activity {
             }
         }
         @JavascriptInterface public void launchGame(final int scale,final String codes,
-                                                   final boolean two,final boolean touch) {
+                                                   final boolean two,final boolean touch,final boolean scanAtBoot) {
             runOnUiThread(new Runnable() {
                 @Override public void run() {
                     if (editor==null || importing || screen.running()) return;
-                    screen.begin(scale,codes,two,touch);
+                    screen.begin(scale,codes,two,touch,scanAtBoot);
                 }
             });
         }
@@ -148,6 +151,12 @@ public final class MainActivity extends Activity {
                                                       final boolean shortcut, final int aspect) {
             runOnUiThread(new Runnable() {
                 @Override public void run() { if (editor!=null) screen.options(floating,boost,shortcut,aspect); }
+            });
+        }
+        @JavascriptInterface public void controllerMap(final String csv) {
+            if (csv==null || csv.length()>47) return;
+            runOnUiThread(new Runnable() {
+                @Override public void run() { if (editor!=null) screen.controllerMap(csv); }
             });
         }
         @JavascriptInterface public void playerControl(final String action) {
@@ -192,7 +201,7 @@ public final class MainActivity extends Activity {
 
         @JavascriptInterface public void save(final String name, final String text) {
             boolean options = name != null && name.matches("[A-Za-z0-9][A-Za-z0-9 _.,()\\[\\]!-]{0,119}\\.opt");
-            if (name == null || (!options && !"Mistfall-textures.csv".equals(name) && !name.matches("Mistfall-[A-Za-z0-9.-]{1,96}\\.(cht|txt|json)"))
+            if (name == null || (!options && !"Mistfall-textures.csv".equals(name) && !"Mistfall-activity.csv".equals(name) && !name.matches("Mistfall-[A-Za-z0-9.-]{1,96}\\.(cht|txt|json)"))
                     || text == null || text.length() > 10000000) return;
             runOnUiThread(new Runnable() {
                 @Override public void run() {
@@ -317,6 +326,7 @@ public final class MainActivity extends Activity {
     @Override public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
         if (hasFocus && screen!=null && screen.running()) PlayerScreen.immersive(getWindow(),true);
+        if (!hasFocus && screen!=null) screen.clearInput();
     }
     @Override protected void onStart() {
         super.onStart();

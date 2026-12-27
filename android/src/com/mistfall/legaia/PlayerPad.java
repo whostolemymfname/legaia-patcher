@@ -15,6 +15,7 @@ final class PlayerPad {
     private static final int UP = 16, DOWN = 32, LEFT = 64, RIGHT = 128;
     private static final int CIRCLE = 256, TRIANGLE = 512, L1 = 1024, R1 = 2048;
     private static final int L2 = 4096, R2 = 8192, L3 = 16384, R3 = 32768;
+    private static final int FAST = 1 << 16;
 
     private final State state = new State();
     private final Overlay overlay;
@@ -22,6 +23,9 @@ final class PlayerPad {
     PlayerPad(Context context) { overlay = new Overlay(context); }
     View touchView() { return overlay; }
     int buttons() { return state.buttons; }
+    void controllerMap(String csv) { state.controllerMap(csv); }
+    void shortcut(boolean enabled) { state.shortcut(enabled); }
+    boolean takeFastPress() { return state.takeFastPress(); }
 
     void clear() {
         state.clear();
@@ -30,7 +34,8 @@ final class PlayerPad {
 
     boolean key(KeyEvent e) {
         if (e.getAction() != KeyEvent.ACTION_DOWN && e.getAction() != KeyEvent.ACTION_UP) return false;
-        return state.key(e.getKeyCode(), e.getAction() == KeyEvent.ACTION_DOWN && !e.isCanceled());
+        return state.key(e.getKeyCode(), e.getAction() == KeyEvent.ACTION_DOWN && !e.isCanceled(),
+                e.getRepeatCount() != 0);
     }
 
     boolean motion(MotionEvent e) {
@@ -50,10 +55,55 @@ final class PlayerPad {
 
     static final class State {
         // Account for duplicate reports (trigger key + trigger axis, D-pad + hat).
-        private int keys, stick, hat, fingers;
+        private int keys, stick, hat, fingers, waitForRelease;
+        private boolean shortcut=true, fastHeld, fastPress;
+        // Physical order: A, X, Select, Start, d-pad U/D/L/R, B, Y, shoulders and stick clicks.
+        private int[] targets = {CROSS,SQUARE,SELECT,START,UP,DOWN,LEFT,RIGHT,
+                CIRCLE,TRIANGLE,L1,R1,L2,R2,FAST,0};
         volatile int buttons;
 
-        boolean key(int code, boolean pressed) {
+        // Validate the full mapping before replacing it. 0–15 are libretro bit
+        // numbers, 16 toggles fast-forward and 17 leaves a button unassigned.
+        boolean controllerMap(String csv) {
+            if (csv==null || csv.length()<31 || csv.length()>47) return false;
+            String[] fields=csv.split(",",-1);
+            if (fields.length!=16) return false;
+            int[] next=new int[16];
+            int changed=0;
+            boolean hasFast=false;
+            for (int i=0; i<16; i++) {
+                if (!fields[i].matches("[0-9]|1[0-7]")) return false;
+                int id=Integer.parseInt(fields[i]);
+                next[i]=id==17 ? 0 : 1<<id;
+                if (next[i]==FAST) {
+                    if (hasFast) return false;
+                    hasFast=true;
+                }
+                if (targets[i]!=next[i]) changed |= 1<<i;
+            }
+            targets=next;
+            // Release changed controls immediately, then require a fresh press.
+            waitForRelease |= changed;
+            publish();
+            return true;
+        }
+
+        void shortcut(boolean enabled) {
+            if (shortcut==enabled) return;
+            shortcut=enabled;
+            for (int i=0; i<16; i++) if (targets[i]==FAST) waitForRelease |= 1<<i;
+            publish();
+        }
+
+        boolean takeFastPress() {
+            boolean pressed=fastPress;
+            fastPress=false;
+            return pressed;
+        }
+
+        boolean key(int code, boolean pressed) { return key(code,pressed,false); }
+
+        boolean key(int code, boolean pressed, boolean repeat) {
             int bit;
             switch (code) {
                 case KeyEvent.KEYCODE_BUTTON_A: bit = CROSS; break;
@@ -79,6 +129,8 @@ final class PlayerPad {
                 case KeyEvent.KEYCODE_DPAD_DOWN_RIGHT: bit = 1 << 19; break;
                 default: return false;
             }
+            // A held button can send repeats after focus returns without a fresh press.
+            if (pressed && repeat) return true;
             keys = pressed ? keys | bit : keys & ~bit;
             publish();
             return true;
@@ -98,17 +150,33 @@ final class PlayerPad {
         }
 
         void touch(int mask) { fingers = mask; publish(); }
-        void clear() { keys = stick = hat = fingers = buttons = 0; }
+        void clear() {
+            keys = stick = hat = fingers = buttons = waitForRelease = 0;
+            fastHeld = fastPress = false;
+        }
 
         private void publish() {
-            int mask = (keys & 0xffff) | stick | hat | fingers;
-            if ((keys & (1 << 16)) != 0) mask |= UP | LEFT;
-            if ((keys & (1 << 17)) != 0) mask |= UP | RIGHT;
-            if ((keys & (1 << 18)) != 0) mask |= DOWN | LEFT;
-            if ((keys & (1 << 19)) != 0) mask |= DOWN | RIGHT;
+            int raw = (keys & 0xffff) | stick | hat;
+            if ((keys & (1 << 16)) != 0) raw |= UP | LEFT;
+            if ((keys & (1 << 17)) != 0) raw |= UP | RIGHT;
+            if ((keys & (1 << 18)) != 0) raw |= DOWN | LEFT;
+            if ((keys & (1 << 19)) != 0) raw |= DOWN | RIGHT;
+            waitForRelease &= raw;
+            raw &= ~waitForRelease;
+            // Touch targets already use the symbols shown on the overlay.
+            int mask = fingers;
+            for (int bits=raw; bits!=0; bits &= bits-1) {
+                int index=Integer.numberOfTrailingZeros(bits);
+                int target=targets[index];
+                mask |= target==FAST && !shortcut ? 1<<index : target;
+            }
+            // Merge axes and keys first, so a trigger reported both ways toggles once.
+            boolean fast=(mask & FAST)!=0;
+            if (fast && !fastHeld) fastPress=true;
+            fastHeld=fast;
             if ((mask & (UP | DOWN)) == (UP | DOWN)) mask &= ~(UP | DOWN);
             if ((mask & (LEFT | RIGHT)) == (LEFT | RIGHT)) mask &= ~(LEFT | RIGHT);
-            buttons = mask;
+            buttons = mask & 0xffff;
         }
     }
 

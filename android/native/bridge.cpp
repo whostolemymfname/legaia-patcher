@@ -12,7 +12,6 @@ namespace {
 constexpr int kCard = 131072;
 constexpr int kSamples = 32768;
 int16_t scratch[kSamples];
-bool scanning = false;
 struct Utf {
     JNIEnv* env;
     jstring text;
@@ -35,7 +34,6 @@ extern "C" JNIEXPORT jint JNICALL JNI(launch)(JNIEnv* env, jclass, jobject targe
         jint texture, jboolean crisp, jboolean fastBoot, jboolean nativeGpu,
         jint pgxp, jboolean movies, jboolean edge, jboolean hd) {
     mistfall_textures_reset();
-    scanning = false;
     if (!surface(env,target,true) || !player::setAspect(aspect)) return 1;
     video::setCrisp(crisp);
     video::setEdgeAA(edge && (scale > 1 || nativeGpu));
@@ -69,14 +67,18 @@ extern "C" JNIEXPORT jobject JNICALL JNI(memory)(JNIEnv* env,jclass,jboolean car
 extern "C" JNIEXPORT jdouble JNICALL JNI(rate)(JNIEnv*,jclass) { return player::fps(); }
 extern "C" JNIEXPORT jstring JNICALL JNI(videoInfo)(JNIEnv* env,jclass) {
     const auto v = player::videoInfo();
-    char info[640];
+    MistfallScanStats stats{};
+    mistfall_textures_status(&stats);
+    char info[768];
     std::snprintf(info,sizeof(info),"{\"gpu\":%u,\"scale\":%u,\"rgb24\":%u,\"pgxp\":%u,"
         "\"downsample\":%u,\"baseWidth\":%u,\"baseHeight\":%u,\"width\":%u,\"height\":%u,\"smooth\":%u,"
         "\"wide\":%u,\"outWidth\":%u,\"outHeight\":%u,\"chroma\":%u,\"precise\":%u,\"edge\":%u,"
-        "\"hd\":%u,\"scan\":%u,\"found\":%u,\"hits\":%u}",
+        "\"hd\":%u,\"scan\":%u,\"found\":%u,\"hits\":%u,\"uploads\":%u,\"masked\":%u,"
+        "\"pages\":%u,\"draws\":%u,\"copies\":%u,\"movieWrites\":%u}",
         v.gpu,v.scale,v.rgb24,v.pgxp,v.downsample,v.baseWidth,v.baseHeight,v.width,v.height,
         v.smooth,v.wide,video::outputWidth(),video::outputHeight(),v.chroma,v.precise,
-        unsigned(video::edgeAA()),v.hd,unsigned(scanning),mistfall_textures_count(),mistfall_textures_hits());
+        unsigned(video::edgeAA()),v.hd,stats.recording,mistfall_textures_count(),mistfall_textures_hits(),
+        stats.uploads,stats.masked,stats.pages,stats.draws,stats.copies,stats.movie);
     return env->NewStringUTF(info);
 }
 extern "C" JNIEXPORT jboolean JNICALL JNI(setAspect)(JNIEnv*,jclass,jint mode) {
@@ -92,13 +94,14 @@ extern "C" JNIEXPORT jboolean JNICALL JNI(applyVisuals)(JNIEnv*,jclass,jint scal
     return true;
 }
 extern "C" JNIEXPORT void JNICALL JNI(scan)(JNIEnv*,jclass,jboolean enabled) {
-    scanning = enabled;
-    mistfall_textures_scan(scanning);
+    mistfall_textures_scan(enabled);
 }
 extern "C" JNIEXPORT jstring JNICALL JNI(scanCsv)(JNIEnv* env,jclass) {
-    if (!mistfall_textures_count()) return nullptr;
+    MistfallScanStats stats{};
+    mistfall_textures_status(&stats);
+    if (!stats.uploads && !stats.draws && !stats.copies && !stats.movie) return nullptr;
     const size_t n = mistfall_textures_csv(nullptr,0);
-    if (!n || n > 2048*96+128) return nullptr;
+    if (!n || n >= 384*1024) return nullptr;
     std::vector<char> data(n+1);
     if (mistfall_textures_csv(data.data(),data.size()) != n) return nullptr;
     return env->NewStringUTF(data.data());

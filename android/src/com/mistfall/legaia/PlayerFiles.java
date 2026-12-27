@@ -15,7 +15,7 @@ final class PlayerFiles {
     static final int GAME=1, BIOS=2, CARD=3, EXPORT=4, PACK=5;
     interface Progress { void update(int percent); }
     private final Context app;
-    private final File root, game, bios, saves, card, report;
+    private final File root, game, bios, saves, card, report, activity;
     private final TexturePacks packs;
 
     PlayerFiles(Context context) {
@@ -32,6 +32,7 @@ final class PlayerFiles {
         saves.mkdirs();
         packs=new TexturePacks(new File(systemDir()));
         report=new File(root,"textures.csv");
+        activity=new File(root,"texture-activity.csv");
     }
     String gamePath() { return game.getPath(); }
     String systemDir() { return bios.getParent(); }
@@ -43,17 +44,25 @@ final class PlayerFiles {
     String gameName() { return app.getSharedPreferences("player",0).getString("title","Legaia.chd"); }
 
     int textureCount() { return packs.count(); }
-    boolean hasScan() { return report.isFile() && report.length()>0 && report.length()<200000; }
-    String readScan() throws IOException {
-        if (!hasScan()) throw new IOException("Stop a scan with at least one texture first.");
-        return new String(Files.readAllBytes(report.toPath()),java.nio.charset.StandardCharsets.US_ASCII);
+    private static final int REPORT_LIMIT=384*1024;
+    private static boolean hasReport(File file) {
+        return file.isFile() && file.length()>0 && file.length()<REPORT_LIMIT;
     }
-    void saveScan(String csv) throws IOException {
-        if (csv==null || csv.isEmpty() || csv.length()>=200000) throw new IOException("Invalid scan size.");
+    boolean hasScan() { return hasReport(report); }
+    boolean hasActivity() { return hasReport(activity); }
+    String readScan(boolean activityOnly) throws IOException {
+        File file=activityOnly?activity:report;
+        if (!hasReport(file)) throw new IOException("No saved report.");
+        return new String(Files.readAllBytes(file.toPath()),java.nio.charset.StandardCharsets.US_ASCII);
+    }
+    // Never replace a list of real texture IDs with an activity-only report.
+    void saveScan(String csv,boolean activityOnly) throws IOException {
+        if (csv==null || csv.isEmpty() || csv.length()>=REPORT_LIMIT) throw new IOException("Invalid scan size.");
+        File file=activityOnly?activity:report;
         File temp=File.createTempFile("scan-",".part",root);
         try {
             Files.write(temp.toPath(),csv.getBytes(java.nio.charset.StandardCharsets.US_ASCII));
-            Files.move(temp.toPath(),report.toPath(),StandardCopyOption.ATOMIC_MOVE,StandardCopyOption.REPLACE_EXISTING);
+            Files.move(temp.toPath(),file.toPath(),StandardCopyOption.ATOMIC_MOVE,StandardCopyOption.REPLACE_EXISTING);
         } finally { temp.delete(); }
     }
 
