@@ -1,12 +1,12 @@
-# Mistfall Play 0.5.0-alpha.3
+# Mistfall Play 0.5.0-alpha.4
 
 ## Check the update on the Thor
 
-1. Export a backup of the card. Install over alpha 1 or 2 and check that the existing CHD and card are still available.
-2. Start New Game. Watch Party and Arts during the opening and the first walk in Rim Elm. Expect a wait before valid data, then Vahn alone. Compare both tabs after another hero joins and after loading a later save. Check a battle with a guest.
-3. The upper display should be clear. Try the lower Pause button, a horizontal swipe on the upper display and Android Back. Turn on the floating button, reopen the game and switch it off again.
-4. From Balanced, check the live renderer and size in **Settings**. Compare a stationary 3D scene at 1× and 3×. Try 2×, 5× and both texture filters. Check for a blank picture or lost textures. The 24-bit video indicator can show 1× regardless of the preset. Confirm a relaunch restores Balanced.
-5. Click R3, look for faster action and muted sound, then tap **≫ Normal**. Check sound returns. Try all four targets, disable R3 and confirm the touch toggle still works. Switch apps while fast-forwarding and check playback returns to normal. Repeat on a single display.
+1. Export a backup of the card, then install over the existing Mistfall Play. Confirm the CHD and card are still available.
+2. Start Balanced in Rim Elm. Under **Settings → Aspect ratio**, switch from 4:3 to 16:9. On a full 1080p display the picture should widen from 1440 × 1080 to 1920 × 1080. Compare a battle and a menu. Check Fill, then choose your preferred mode and verify it survives Quit and Play.
+3. Switch **3D resolution** between 1× and 3×. Walk a few steps after each change, then compare model edges. Verify that the internal size changes while the screen size holds steady. Try 2× and 5× and both filters. Check for lost textures. Movies can stay at native detail. Relaunch and confirm Balanced returns.
+4. Tap and hold Play, Settings and Party. Only the pressed control should light up. Check both game edges during play, after touching the companion, and after returning from another app. Android bars revealed by an edge swipe should disappear again.
+5. Tap the number beside **≫**, step through 2×, 4×, 6×, 8× and 10×, then choose 1×. Verify sound returns. Try 1.5× and 3× too. Check the measured percentage and R3 toggle. Disable R3 and confirm the touch toggle still works. Switch apps during fast-forward and check playback returns to normal. Repeat in single-screen mode.
 
 ## First test on the Thor
 
@@ -28,13 +28,12 @@ Use your own US SCUS-94254 CHD and keep the original card. Start with a fresh ga
 
 ## Verified outside the Thor
 
-- Alpha 3 passed 104 simulated Android UI checks in desktop Chromium. Thirteen states at eight sizes covered launch, controls, battle, Arts and a one-person party. The five original WebP files were embedded without re-encoding. The signed APK uses the same DEX and native executables as alpha 2.
-
-- JavaScript suites covered 20,480 built-in combinations, 7,680 blocked combinations, 60 Arts, card parsing, profiles, original and patched launches, single-screen gestures, controls and export logic. Desktop Chromium used a simulated Android interface at 12 viewport sizes.
-- Java tests covered fast-forward pacing and presentation, a seeded opening, new party members, guest seats, invalid pointers, gamepad and touch state, card backups and change detection, and CHD, card and BIOS header checks. See [test sources](android/tests).
-- The Linux test below used the pinned SwanStation core with OpenBIOS, the production C++ host, Mesa offscreen GLES surfaces and an original test CHD. All four modes reached the program marker at frame 556, emitted audio samples, handled a surface change and passed a conditional patch and reset. A 320 × 224 test scene gave 640 × 448, 960 × 672 and 1600 × 1120 at 2×, 3× and 5×. The 24-bit view remained at 320 × 224. The probe also checked a live switch to 1× and back, bright and dark pixels, filter changes and running without presenting every frame. The Android JNI disc check intentionally rejects this synthetic serial. This test runs beneath the JNI layer.
+- Chromium with a simulated Android bridge passed 196 UI checks across 14 states and 14 viewport sizes, including the speed picker, live settings and one-person party. Ten simulated touch holds across two sizes showed feedback inside each pressed control with no visible change beyond its edges.
+- JavaScript suites covered 20,480 built-in combinations, 7,680 blocked combinations, 60 Arts, card parsing, profiles, original and patched launches, single-screen gestures, controls and export logic.
+- Java tests covered fast-forward pacing and presentation through 10×, a seeded opening, new party members, guest seats, invalid pointers, gamepad and touch state, card backups and change detection, and CHD, card and BIOS header checks. See [test sources](android/tests).
+- The Linux test below used the pinned SwanStation core with OpenBIOS, the production C++ host, Mesa offscreen GLES surfaces and an original test CHD. All four modes reached the program marker at frame 556, emitted audio samples, handled a surface change and passed a conditional patch and reset. A 320 × 224 test scene gave 640 × 448, 960 × 672 and 1600 × 1120 at 2×, 3× and 5×. The 24-bit view remained at 320 × 224. The probe also checked a live switch to 1× and back, bright and dark pixels, filter changes and running without presenting every frame. For all four presets the probe checked rendered pixels along the edges of four surfaces in 4:3, 16:9 and Fill, including a simulated 1920 × 1080 screen. On that surface, an original triangle redrawn at 3× had 528 distinct edge positions compared with 176 at 1×. The Android JNI disc check intentionally rejects this synthetic serial. This test runs beneath the JNI layer.
 - Both Android ARM64 libraries were built with the NDK. The signed APK passed v2 and v3 signature checks, DEX checksum, alignment, release certificate, metadata and asset verification. The app has no manifest permissions.
-- Alpha 1 launched the game on a Thor. Alpha 3 still needs a device check for installation, both displays, real-game scaling and performance, party readings, patch results, controller shortcuts and saves.
+- Alpha 3 reported 3× GPU in Rim Elm on the Thor. Alpha 4 still needs a physical device check for the gray strip, touch feedback, widescreen compatibility, real-game scaling, fast-forward speeds, controls and saves.
 
 ## Repeat the desktop boot probe
 

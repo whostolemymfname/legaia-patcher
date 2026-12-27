@@ -28,8 +28,8 @@ bool surface(JNIEnv* env, jobject target, bool init) {
 #define JNI(name) Java_com_mistfall_legaia_Swan_##name
 
 extern "C" JNIEXPORT jint JNICALL JNI(launch)(JNIEnv* env, jclass, jobject target,
-        jstring path, jstring system, jstring save, jint scale, jstring codes, jbyteArray card) {
-    if (!surface(env,target,true)) return 1;
+        jstring path, jstring system, jstring save, jint scale, jstring codes, jbyteArray card, jint aspect) {
+    if (!surface(env,target,true) || !player::setAspect(aspect)) return 1;
     Utf game(env,path), bios(env,system), dir(env,save), mods(env,codes);
     if (!game.value || !bios.value || !dir.value || !mods.value ||
             !player::boot(game.value,bios.value,dir.value,scale)) return 2;
@@ -61,10 +61,14 @@ extern "C" JNIEXPORT jstring JNICALL JNI(videoInfo)(JNIEnv* env,jclass) {
     const auto v = player::videoInfo();
     char info[384];
     std::snprintf(info,sizeof(info),"{\"gpu\":%u,\"scale\":%u,\"rgb24\":%u,\"pgxp\":%u,"
-        "\"downsample\":%u,\"baseWidth\":%u,\"baseHeight\":%u,\"width\":%u,\"height\":%u,\"smooth\":%u}",
+        "\"downsample\":%u,\"baseWidth\":%u,\"baseHeight\":%u,\"width\":%u,\"height\":%u,\"smooth\":%u,"
+        "\"wide\":%u,\"outWidth\":%u,\"outHeight\":%u}",
         v.gpu,v.scale,v.rgb24,v.pgxp,v.downsample,v.baseWidth,v.baseHeight,v.width,v.height,
-        v.smooth);
+        v.smooth,v.wide,video::outputWidth(),video::outputHeight());
     return env->NewStringUTF(info);
+}
+extern "C" JNIEXPORT jboolean JNICALL JNI(setAspect)(JNIEnv*,jclass,jint mode) {
+    return player::setAspect(mode);
 }
 extern "C" JNIEXPORT jboolean JNICALL JNI(setScale)(JNIEnv*,jclass,jint scale) {
     return player::setScale(scale);

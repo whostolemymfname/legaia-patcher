@@ -3,6 +3,7 @@ package com.mistfall.legaia;
 import android.app.Activity;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
+import android.view.View;
 import org.json.JSONObject;
 import android.content.ClipData;
 import android.content.ClipboardManager;
@@ -40,6 +41,9 @@ public final class MainActivity extends Activity {
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
         editor = new WebView(this);
+        // WebView fills the window. Only the selected HTML control should light up.
+        editor.setDefaultFocusHighlightEnabled(false);
+        editor.setOverScrollMode(View.OVER_SCROLL_NEVER);
         editor.setBackgroundColor(0xff09131d);
         files=new PlayerFiles(this);
         screen=new PlayerScreen(this,editor,files);
@@ -108,9 +112,9 @@ public final class MainActivity extends Activity {
             });
         }
         @JavascriptInterface public void playerOptions(final boolean floating, final int boost,
-                                                      final boolean shortcut) {
+                                                      final boolean shortcut, final int aspect) {
             runOnUiThread(new Runnable() {
-                @Override public void run() { if (editor!=null) screen.options(floating,boost,shortcut); }
+                @Override public void run() { if (editor!=null) screen.options(floating,boost,shortcut,aspect); }
             });
         }
         @JavascriptInterface public void playerControl(final String action) {
@@ -270,6 +274,10 @@ public final class MainActivity extends Activity {
     }
     @Override public boolean dispatchGenericMotionEvent(MotionEvent event) {
         return (screen!=null && screen.motion(event)) || super.dispatchGenericMotionEvent(event);
+    }
+    @Override public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus && screen!=null && screen.running()) PlayerScreen.immersive(getWindow(),true);
     }
     @Override protected void onStart() {
         super.onStart();

@@ -5,7 +5,8 @@ final class Playback {
     private int percent=100, phase;
 
     static boolean validBoost(int percent) {
-        return percent==150 || percent==200 || percent==300 || percent==400;
+        return percent==150 || percent==200 || percent==300 || percent==400 ||
+                percent==600 || percent==800 || percent==1000;
     }
     boolean fast() { return percent>100; }
     boolean change(int value) {

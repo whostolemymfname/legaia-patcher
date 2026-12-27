@@ -4,6 +4,7 @@
 typedef struct MistfallVideo {
     unsigned gpu, scale, rgb24, pgxp, downsample, smooth;
     unsigned baseWidth, baseHeight, width, height;
+    unsigned wide;
 } MistfallVideo;
 
 #ifdef __cplusplus

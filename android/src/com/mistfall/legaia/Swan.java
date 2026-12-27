@@ -16,13 +16,14 @@ import java.util.concurrent.locks.LockSupport;
 /** Only the single serial executor calls JNI, including lifecycle and frame boundaries. */
 final class Swan implements Runnable {
     private static native int launch(Surface target, String game, String system, String saves,
-                                     int scale, String codes, byte[] card);
+                                     int scale, String codes, byte[] card, int aspect);
     private static native boolean display(Surface target);
     private static native int step(int buttons, short[] audio, boolean present);
     private static native ByteBuffer memory(boolean card);
     private static native double rate();
     private static native String videoInfo();
     private static native boolean setScale(int n);
+    private static native boolean setAspect(int mode);
     private static native boolean setFilter(boolean smooth);
     private static native void close();
     private static final Executor WORKER = Executors.newSingleThreadExecutor();
@@ -35,7 +36,7 @@ final class Swan implements Runnable {
 
     private final PlayerFiles files;
     private final PlayerPad pad;
-    private final int scale;
+    private final int scale, initialAspect;
     private final String codes;
     private final Listener listener;
     private final short[] pcm = new short[32768];
@@ -48,10 +49,11 @@ final class Swan implements Runnable {
     private String previous = "", lastVideo = "";
     private final Playback clock = new Playback();
 
-    Swan(PlayerFiles files, PlayerPad pad, int scale, String codes, Listener listener) {
+    Swan(PlayerFiles files, PlayerPad pad, int scale, String codes, Listener listener, int aspect) {
         this.files = files;
         this.pad = pad;
         this.scale = scale;
+        initialAspect = aspect;
         this.codes = codes;
         this.listener = listener;
         store = new CardStore(files.cardPath());
@@ -99,7 +101,7 @@ final class Swan implements Runnable {
         System.loadLibrary("mistfall");
         boolean ok = false;
         try {
-            int result = launch(surface,files.gamePath(),files.systemDir(),files.saveDir(),scale,codes,card);
+            int result = launch(surface,files.gamePath(),files.systemDir(),files.saveDir(),scale,codes,card,initialAspect);
             if (result == 1) throw new IOException("Could not open the GLES display.");
             if (result == 3) throw new IOException("This disc was not identified as SCUS-94254. Check your US Legaia CHD.");
             if (result != 0) throw new IOException("Boot failed. Try 1× compatibility mode and check the CHD and BIOS.");
@@ -197,6 +199,8 @@ final class Swan implements Runnable {
                 if (!started || ended || closing) return;
                 boolean ok;
                 switch (request) {
+                    case "aspect0": case "aspect1": case "aspect2":
+                        ok=setAspect(request.charAt(6)-'0'); break;
                     case "nearest": ok=setFilter(false); break;
                     case "smooth": ok=setFilter(true); break;
                     case "scale1": ok=setScale(1); break;

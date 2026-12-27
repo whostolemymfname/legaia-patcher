@@ -1,5 +1,13 @@
 # Mistfall releases
 
+## 0.5.0-alpha.4 · Display and live speed controls
+
+- [Install over your existing Mistfall Play](PLAY.md). Your CHD and card stay in place. Export a backup of the card first.
+- Removed the fixed 4:3 output. Choose original 4:3, experimental 16:9 widescreen or Fill before or during play. Mistfall remembers the choice.
+- Settings shows internal resolution and the final picture dimensions separately. Sharper enlargement avoids sampling stale pixels along frame edges.
+- Tap the number beside **≫** to switch immediately between 1×, 1.5×, 2×, 3×, 4×, 6×, 8× and 10×. R3 toggles your last fast speed. Higher targets depend on device performance.
+- Kept tap feedback inside controls, hid Android system bars during play and made the renderer's borders opaque. [Thor checks](TESTING.md) cover the reported wash and gray strip.
+
 ## 0.5.0-alpha.3 · Artwork and icons
 
 - [Update Mistfall Play](PLAY.md) with the green and gold launcher mark and illustrated cover. The game display stays clear and the companion keeps the quieter lake background.

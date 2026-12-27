@@ -15,5 +15,6 @@ double fps();
 MistfallVideo videoInfo();
 bool setScale(unsigned scale);
 bool setFilter(bool smooth);
+bool setAspect(unsigned mode);
 void stop();
 }

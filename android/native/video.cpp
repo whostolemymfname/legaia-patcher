@@ -18,6 +18,7 @@ struct Renderer {
     GLint major = 0, minor = 0, textureLimit = 0;
     retro_hw_render_callback hw{};
     retro_pixel_format format = RETRO_PIXEL_FORMAT_0RGB1555;
+    unsigned aspect = 0, shownW = 0, shownH = 0;
 
     // The core renders into the lower-left rectangle of this target. Its size
     // can change every frame, so keep storage for the advertised maximum.
@@ -160,6 +161,7 @@ bool attach(ANativeWindow* window) {
         eglDestroySurface(r.display, r.window);
         r.window = EGL_NO_SURFACE;
     }
+    r.shownW = r.shownH = 0;
     if (!window) return true;
     EGLint visual;
     if (!eglGetConfigAttrib(r.display, r.config, EGL_NATIVE_VISUAL_ID, &visual) ||
@@ -202,6 +204,15 @@ void reset() {
 
 void pixel(retro_pixel_format format) { r.format = format; }
 
+bool setAspect(unsigned mode) {
+    if (mode > 2) return false;
+    r.aspect = mode;
+    return true;
+}
+
+unsigned outputWidth() { return r.shownW; }
+unsigned outputHeight() { return r.shownH; }
+
 void refresh(const void* data, unsigned w, unsigned h, size_t pitch) {
     // A null refresh duplicates the previous frame. Leave the front buffer alone.
     if (!data || !w || !h || r.broken || r.window == EGL_NO_SURFACE) return;
@@ -215,10 +226,20 @@ void refresh(const void* data, unsigned w, unsigned h, size_t pitch) {
     EGLint sw, sh;
     if (!eglQuerySurface(r.display, r.window, EGL_WIDTH, &sw) ||
         !eglQuerySurface(r.display, r.window, EGL_HEIGHT, &sh) || sw < 1 || sh < 1) return;
-    const int width = (sw * 3 > sh * 4) ? sh * 4 / 3 : sw;
-    const int height = (sw * 3 > sh * 4) ? sh : sw * 3 / 4;
+    // The core's pixel grid can change mid-game. Fit the requested display ratio
+    // independently of the internal rendering scale and recalculate after resize.
+    int width = sw, height = sh;
+    if (r.aspect != 2) {
+        const int x = r.aspect == 1 ? 16 : 4, y = r.aspect == 1 ? 9 : 3;
+        if (sw * y > sh * x) width = sh * x / y;
+        else height = sw * y / x;
+        if (!height) height = 1;
+    }
     const int left = (sw - width) / 2, bottom = (sh - height) / 2;
     GLint read, draw;
+    GLboolean mask[4];
+    const GLboolean scissor = glIsEnabled(GL_SCISSOR_TEST);
+    glGetBooleanv(GL_COLOR_WRITEMASK, mask);
     glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &read);
     glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &draw);
     glBindFramebuffer(GL_READ_FRAMEBUFFER, r.fbo);
@@ -228,11 +249,22 @@ void refresh(const void* data, unsigned w, unsigned h, size_t pitch) {
     const GLfloat black[] = {0, 0, 0, 1};
     glClearBufferfv(GL_COLOR, 0, black);
     const bool flip = hw && !r.hw.bottom_left_origin;
+    // The source frame only occupies part of the texture. When enlarging,
+    // GL_LINEAR can borrow pixels from stale VRAM above or right of the frame.
+    // Keep crisp pixel boundaries on enlargement and filter when reducing.
+    const bool enlarged = unsigned(width) > w || unsigned(height) > h;
     glBlitFramebuffer(0, flip ? h : 0, w, flip ? 0 : h, left, bottom, left + width, bottom + height,
-                      GL_COLOR_BUFFER_BIT, GL_LINEAR);
+                      GL_COLOR_BUFFER_BIT, enlarged ? GL_NEAREST : GL_LINEAR);
+    glColorMask(mask[0], mask[1], mask[2], mask[3]);
+    if (scissor) glEnable(GL_SCISSOR_TEST);
     glBindFramebuffer(GL_READ_FRAMEBUFFER, read);
     glBindFramebuffer(GL_DRAW_FRAMEBUFFER, draw);
-    if (!eglSwapBuffers(r.display, r.window)) fail("Cannot present Android surface");
+    if (!eglSwapBuffers(r.display, r.window)) {
+        fail("Cannot present Android surface");
+        return;
+    }
+    r.shownW = width;
+    r.shownH = height;
 }
 
 bool failed() { return r.broken; }

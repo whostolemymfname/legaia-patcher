@@ -1,5 +1,9 @@
 :root{color-scheme:dark;--bg:#09121b;--panel:#101f2b;--line:#263a47;--text:#ecf0ec;--sub:#a2b6c0;--gold:#f2d091;--mint:#87dfcf;--inset:#0c1823;--warn:#ffbb93}
-*{box-sizing:border-box}
+/* Delegated document taps can flash the entire Android WebView.
+   Keep focus rings for keyboard and controller users. */
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+button:active:enabled,a:active,summary:active,.touchDown{outline:2px solid var(--mint);outline-offset:-3px}
+.gold.touchDown,.gold:active,#fastToggle[aria-pressed=true].touchDown{outline-color:#855424}
 html{background:var(--bg);scroll-padding-top:20px}
 body{margin:0;color:var(--text);background:radial-gradient(ellipse at 58% 7%,#16304277,transparent 70%) fixed;font:15px/1.5 'Segoe UI',system-ui,sans-serif;min-height:100vh}
 button,input,textarea,select{color:inherit;font:inherit}
@@ -544,21 +548,43 @@ body.focus[data-tab=party] .hero:before{z-index:0;background:linear-gradient(95d
 #runBar #gameStatus.fallback{color:var(--gold)}
 #gameStatus:after{content:attr(data-size);color:var(--sub);font-size:11px}
 #gameStatus[data-size=""]:after{display:none}
-#runBar #fastToggle{min-width:64px;font-variant-numeric:tabular-nums}
-#runBar #fastToggle[aria-pressed=true]{background:#26443f;color:var(--mint);border-color:var(--mint)}
+#runBar .speedPair{display:flex;align-items:stretch;flex:none}
+#runBar #fastToggle{width:42px;border-radius:9px 0 0 9px;padding:0}
+#runBar #speedMenu{border-radius:0 9px 9px 0;min-width:59px;padding:3px 7px;gap:7px;margin-left:-1px;font-variant-numeric:tabular-nums}
+#speedMenu i{height:7px;width:7px;transform:rotate(45deg) translateY(-2px);border:solid currentColor;border-width:0 1.6px 1.6px 0}
+#runBar #speedMenu.fast{background:#26443f;color:var(--mint);border-color:var(--mint)}
+#speedMenu:focus-visible,#fastToggle:focus-visible{z-index:1}
+#runBar #fastToggle[aria-pressed=true]{background:var(--mint);color:#09251f;border-color:var(--mint)}
 #runSettings .ic{display:inline-block;width:16px;height:16px}
 .sessionPanel{font-size:14px}
 .sessionPanel .quiet{font-size:13px;line-height:1.4;margin:7px 0 11px}
 .liveRow{display:grid;grid-template-columns:1fr 1.7fr;align-items:center;gap:8px;margin:8px 0}
 .liveRow button{padding-inline:4px}
-.liveReadout{color:var(--mint);font-variant-numeric:tabular-nums}
+.liveReadout{color:var(--mint);font-variant-numeric:tabular-nums;white-space:pre-line;line-height:1.45}
+.sessionPanel .speedChoices{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));margin-top:6px;gap:3px}
+.sessionPanel .speedChoices button{padding-inline:1px;min-width:0;min-height:40px}
+.sessionPanel .liveRates{grid-template-columns:repeat(8,minmax(0,1fr))}
+.speedSheet .liveRates{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.speedSheet .liveRates button{font-size:17px;min-height:48px}
+.speedSheet .quiet{margin-block:14px}
+.speedSheet>.ghost{width:100%}
+@media(max-width:478px){
+ .sessionPanel .speedChoices{grid-template-columns:repeat(4,minmax(0,1fr))}
+ .sessionPanel .speedChoices button{font-size:14px}
+}
+@media(min-width:396px) and (max-width:490px){
+ #runBar #returnGame .ic{display:none}
+ #runBar #returnGame{gap:0}
+}
 .sessionPanel .switchRow{margin:7px 0;gap:6px}
 .switchRow button{flex:auto;min-height:38px;font-size:13px;padding:6px 8px}
 @media(max-width:535px){
  #runBar #runSettings{font-size:0;min-width:36px;gap:0}
  #runBar #gameStatus{min-width:94px}
  #runBar{gap:4px}
- #runBar #fastToggle{min-width:48px}
+ #runBar #fastToggle{width:38px}
+ #runBar #speedMenu{min-width:53px;padding-inline:5px}
+ #runBar #returnGame{padding-inline:6px}
  .liveRow{grid-template-columns:1fr;gap:5px}
 }
 @media(max-width:395px){

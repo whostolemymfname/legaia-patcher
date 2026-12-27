@@ -42,6 +42,14 @@ def prepare(cache):
     if code.count(before) != 1:
         raise ValueError("Unexpected SwanStation OpenGL readback implementation")
     gl.write_text(code.replace(before, after), encoding='utf-8')
+    # A SurfaceView should not expose the window behind SwanStation's borders.
+    display = root/'src/core/host_display_opengl.c'
+    code = display.read_text(encoding='utf-8')
+    before = 'glClearColor(0.0f, 0.0f, 0.0f, 0.0f);'
+    if code.count(before) != 1:
+        raise ValueError("Unexpected SwanStation display clear")
+    display.write_text(code.replace(before, 'glClearColor(0.0f, 0.0f, 0.0f, 1.0f); /* Mistfall: opaque border */'),
+                       encoding='utf-8')
     return root
 
 

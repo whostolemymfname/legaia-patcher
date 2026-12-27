@@ -18,7 +18,11 @@ public final class CompanionActivity extends Activity {
         int id=getWindowManager().getDefaultDisplay().getDisplayId();
         if (owner==null || !owner.attach(this,host,id)) { owner=null; finish(); return; }
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        getWindow().getDecorView().setSystemUiVisibility(PlayerScreen.FULL);
+        PlayerScreen.immersive(getWindow(),true);
+    }
+    @Override public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus && owner!=null) PlayerScreen.immersive(getWindow(),true);
     }
     @Override public boolean dispatchKeyEvent(KeyEvent e) {
         return (owner!=null && owner.key(e)) || super.dispatchKeyEvent(e);

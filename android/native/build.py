@@ -19,7 +19,7 @@ def notices(source: Path) -> str:
         'SwanStation and DuckStation contributors\n'
         'GNU General Public License, version 3\n'
         f'https://github.com/libretro/swanstation/tree/{prepare_core.REV}\n'
-        'Mistfall changes, 2026-12-26: report the disc and active renderer, fix VRAM readback when switching scales, and name the '
+        'Mistfall changes, 2026-12-26: report the disc and active renderer, clear display borders to opaque black, fix VRAM readback when switching scales, and name the '
         'shared library libswancore.so. See android/native/prepare_core.py in Mistfall.',
         (source / 'LICENSE').read_text(encoding='utf-8').strip(),
         'OpenBIOS (PCSX-Redux)\n' +

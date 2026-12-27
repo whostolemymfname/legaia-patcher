@@ -31,7 +31,10 @@
 <div id="runBar" hidden>
  <button class="plain" id="gameStatus" data-action="liveSettings" aria-label="Active renderer and SwanStation settings"></button>
  <button class="gold" id="returnGame" data-action="resumeGame"><span id="playbackIcon" aria-hidden="true"></span><span id="playbackLabel">Resume</span></button>
- <button class="ghost" id="fastToggle" data-icon="forward" data-action="fastGame" aria-label="Toggle fast-forward"><span id="fastLabel"></span></button>
+ <div class="speedPair" role="group" aria-label="Fast-forward">
+  <button class="ghost" id="fastToggle" data-icon="forward" data-action="fastGame" aria-label="Toggle fast-forward"></button>
+  <button class="ghost" id="speedMenu" data-action="speedMenu" aria-label="Choose playback speed" aria-haspopup="dialog"><span id="fastLabel"></span><i aria-hidden="true"></i></button>
+ </div>
  <button class="ghost" data-action="liveSettings" data-icon="gear" id="runSettings" aria-label="SwanStation settings">Settings</button>
  <button class="plain" data-action="stopGame">Quit</button>
 </div>
@@ -136,6 +139,7 @@
  <div class="tiny" id="graphicsCaption">RetroArch · SwanStation</div>
  <div id="visualPresets"></div><p id="qualityNote"></p>
  <div id="features"></div>
+ <div id="visualAspect" class="sessionPanel" hidden></div>
  <div class="between flow"><span class="subtext" id="graphicsNext">Game options · Restart required</span><button class="gold" id="savePreset" data-action="exportVisuals" data-icon="save">Save preset</button></div>
 </section>
 <section id="arts" hidden>

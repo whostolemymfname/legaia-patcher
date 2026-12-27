@@ -13,6 +13,8 @@ RETRO_API void mistfall_video_info(MistfallVideo *out)
    /* Hardware presentation alone does not identify the PS1 rasterizer. */
    out->gpu = g_gpu.renderer != &g_gpu_sw_renderer;
    out->scale = out->gpu ? g_gpu_hw.resolution_scale : 1u;
+   out->wide = g_settings.gpu_widescreen_hack &&
+               g_settings.display_aspect_ratio == DISPLAY_ASPECT_RATIO_R16_9;
    out->rgb24 = GPU_HW_IS_DISPLAY_24BIT();
    out->pgxp = out->gpu && g_settings.gpu_pgxp_enable;
    out->downsample = out->gpu && GPU_HW_IS_DOWNSAMPLING();

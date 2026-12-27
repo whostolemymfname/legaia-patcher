@@ -10,6 +10,10 @@ The 1024 × 1024 transparent [Vahn](art/vahn.webp), [Noa](art/noa.webp) and [Gal
 
 [icons.js](icons.js) contains 35 original vector designs on a 24-unit grid. The faceted versions are for dark backgrounds. The outlines use currentColor and work on light buttons or as inactive stars. Run `node export-icons.cjs /path/to/output` to export both sets as individual SVGs. Rebuild both offline editions with `python3 build.py` after changing artwork.
 
+## Optional finishing touches
+
+The cover, three portraits, launcher icon and UI icons are complete. The highest priority for additional art is a low-contrast companion background, followed by a transparent gold wordmark and a launch-only illustration. A separate 1024 × 1024 transparent green orb and leaves without lettering would also give the app a compact emblem for small spaces. Keep the backgrounds free of letters and buttons.
+
 ## Recommended future art sizes
 
 All sizes are **width × height in pixels**. Larger source art can keep its original resolution if the proportions and safe areas work.

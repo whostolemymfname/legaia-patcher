@@ -15,6 +15,10 @@ bool hardware(retro_hw_render_callback* cb);
 void geometry(unsigned maxWidth, unsigned maxHeight);
 void reset();
 void pixel(retro_pixel_format format);
+bool setAspect(unsigned mode); // 0 = 4:3, 1 = 16:9, 2 = stretch to surface.
+// Presented rectangle, in physical output pixels, excluding our black bars.
+unsigned outputWidth();
+unsigned outputHeight();
 void refresh(const void* data, unsigned width, unsigned height, size_t pitch);
 bool failed();
 void destroy(); // Must run before unloading the core library.

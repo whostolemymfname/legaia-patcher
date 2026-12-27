@@ -14,9 +14,10 @@ def gpu(port, *words):
 # Generate a real 320x240 NTSC frame with an untextured triangle. This leaves a
 # known picture for measuring VRAM resolution after the boot screens disappear.
 gpu(0x1814, 0, 0x08000001, 0x05000000, 0x06c60260, 0x07042018, 0x03000000)
-gpu(0x1810, 0xe1000400, 0xe3000000, 0xe403bd3f, 0xe5000000,
-    0x02201008, 0, 0x00f00140,
-    0x20ffe888, 0x00200020, 0x00d00020, 0x00200120)
+gpu(0x1810, 0xe1000400, 0xe3000000, 0xe403bd3f, 0xe5000000)
+picture = (0x02201008, 0, 0x00f00140,
+           0x20ffe888, 0x00200020, 0x00d00020, 0x00200120)
+gpu(0x1810, *picture)
 
 code += [
     0x3c088002, # lui t0,0x8002
@@ -28,6 +29,9 @@ code += [
     0xad090004, # sw t1,4(t0)
     0x240a0000, # addiu t2,zero,0
     0xad000020, # sw zero,32(t0)  - GP1 display command mailbox
+]
+loop = len(code)
+code += [
     0x254a0001, # loop: addiu t2,t2,1
     0xad0a0008, # sw t2,8(t0)
     0x8d0d0020, # lw t5,32(t0)
@@ -36,9 +40,11 @@ code += [
     0x00000000, # nop
     0xad6d1814, # sw t5,0x1814(t3) - change display depth
     0xad000020, # sw zero,32(t0) - acknowledge
-    0x1000fff7, # beq zero,zero,loop
-    0x00000000, # nop
 ]
+# A live resolution change preserves old pixels. Redraw the geometry only on
+# request so the tests can tell a genuine higher-resolution render from a zoom.
+gpu(0x1810, *picture)
+code += [0x10000000 | ((loop - len(code) - 1) & 0xffff), 0]  # beq zero,zero,loop; nop
 exe=bytearray(4096)
 exe[0:8]=b'PS-X EXE'
 struct.pack_into('<4I',exe,0x10,0x80010000,0,0x80010000,2048)

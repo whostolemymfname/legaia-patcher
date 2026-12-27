@@ -17,6 +17,7 @@ struct Session {
     bool initialized = false, loaded = false, quitting = false, smooth = false, optionsChanged = false, present = true;
     std::string system, save, path;
     int scale = 3, bootScale = 3;
+    bool wide = false;
     uint16_t buttons = 0;
     double frequency = 60.0;
     int16_t* samples = nullptr;
@@ -50,6 +51,8 @@ const char* option(const char* key) {
     if (!strcmp(key,"GPU_PGXPEnable") || !strcmp(key,"GPU_PGXPTextureCorrection"))
         return s.bootScale >= 3 ? "true" : "false";
     if (!strcmp(key,"GPU_TextureFilter")) return s.smooth ? "BilinearBinAlpha" : "Nearest";
+    if (!strcmp(key,"Display_AspectRatio")) return s.wide ? "16:9" : "4:3";
+    if (!strcmp(key,"GPU_WidescreenHack")) return s.wide ? "true" : "false";
     if (!strcmp(key,"GPU_DownsampleMode")) return "Disabled";
     if (!strcmp(key,"GPU_TrueColor")) return s.bootScale > 1 ? "true" : "false";
     if (!strcmp(key,"CPU_ExecutionMode")) return "Recompiler";
@@ -193,8 +196,17 @@ MistfallVideo videoInfo() {
     if (s.loaded) mistfall_video_info(&v);
     return v;
 }
-// Only resolution and texture sampling are live options. Keep the same renderer,
-// PGXP, game, memory card and codes across the switch.
+// Keep the same renderer, PGXP, game, memory card and codes across live changes.
+bool setAspect(unsigned mode) {
+    if (!video::setAspect(mode)) return false;
+    // Only 16:9 changes the core's 3D projection. Fill scales the unmodified frame.
+    const bool wide = mode == 1;
+    if (wide != s.wide) {
+        s.wide = wide;
+        s.optionsChanged = s.loaded;
+    }
+    return true;
+}
 bool setScale(unsigned n) {
     if ((n!=1 && n!=2 && n!=3 && n!=5) || !videoInfo().gpu) return false;
     if (s.scale != static_cast<int>(n)) {

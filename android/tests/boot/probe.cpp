@@ -46,13 +46,64 @@ static void checkView(unsigned scale, bool gpu, bool pgxp, bool smooth) {
     assert(glGetError()==GL_NO_ERROR);
 }
 
+// Verify the actual Android-bound image, not just its intended size. The disc
+// fills all four edges with a uniform dark blue and draws a bright triangle
+// near the upper left. Every pixel outside the fitted view must be opaque black.
+static void checkOutput(ANativeWindow screen, int left, int bottom, int width, int height) {
+    assert(video::outputWidth()==unsigned(width) && video::outputHeight()==unsigned(height));
+    GLint prior;
+    glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING,&prior);
+    glBindFramebuffer(GL_READ_FRAMEBUFFER,0);
+    std::vector<uint32_t> pixels(screen.width*screen.height);
+    glReadPixels(0,0,screen.width,screen.height,GL_RGBA,GL_UNSIGNED_BYTE,pixels.data());
+    glBindFramebuffer(GL_READ_FRAMEBUFFER,prior);
+    const auto at=[&](int x,int y) { return pixels[y*screen.width+x]; };
+    const auto background=at(left+width/2,bottom+height/10);
+    assert(background!=0xff000000u && (background&0xff00u)<(80u<<8));
+    assert((at(left+width/4,bottom+height*3/4)&0xff00u)>(180u<<8));
+    for (int y=0;y<screen.height;++y) {
+        for (int x=0;x<screen.width;++x) {
+            const auto p=at(x,y);
+            assert((p>>24)==255);
+            if (x<left || y<bottom || x>=left+width || y>=bottom+height)
+                assert(p==0xff000000u);
+            else if (x==left || y==bottom || x==left+width-1 || y==bottom+height-1)
+                assert(p==background); // no sampling of unused texture rows or columns
+        }
+    }
+    assert(!video::failed() && glGetError()==GL_NO_ERROR);
+}
+
+// Count distinct X positions along the triangle's slanted edge on the final
+// surface. At 1920x1080 both 1x and 3x are enlarged, so the screen can show
+// every step of the 176-scanline edge at both internal resolutions.
+static unsigned edgeCount(ANativeWindow screen) {
+    GLint prior;
+    glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING,&prior);
+    glBindFramebuffer(GL_READ_FRAMEBUFFER,0);
+    std::vector<uint32_t> pixels(screen.width*screen.height);
+    glReadPixels(0,0,screen.width,screen.height,GL_RGBA,GL_UNSIGNED_BYTE,pixels.data());
+    glBindFramebuffer(GL_READ_FRAMEBUFFER,prior);
+    std::vector<bool> used(screen.width);
+    for (int y=0;y<screen.height;++y) {
+        for (int x=screen.width-1;x>=0;--x) {
+            if ((pixels[y*screen.width+x]&0xff00u)>(180u<<8)) {
+                used[x]=true;
+                break;
+            }
+        }
+    }
+    return std::count(used.begin(),used.end(),true);
+}
+
 int main(int argc, char** argv) {
     assert(argc==3);
-    ANativeWindow wide{800,450}, tall{480,720};
+    ANativeWindow wide{800,450}, tall{480,720}, thor{1920,1080}, classic{640,480}, odd{861,367};
     std::array<int16_t,32768> pcm{};
     for (int scale : {1,2,3,5}) {
         int samples=0, images=0, tick=0;
         assert(video::open(&wide));
+        assert(video::outputWidth()==0 && video::outputHeight()==0);
         assert(player::boot(argv[1],argv[2],argv[2],scale));
         assert(player::ram() && player::card());
         assert(!strcmp(player::serial(), "TEST-12345"));
@@ -78,6 +129,31 @@ int main(int argc, char** argv) {
         };
         step();
         checkView(scale,scale>1,scale>=3,false);
+        checkOutput(tall,0,180,480,360);
+        auto aspect=[&](unsigned mode) {
+            assert(player::setAspect(mode));
+            step(); step();
+            assert(player::videoInfo().scale==unsigned(scale));
+            assert(player::videoInfo().wide==(mode==1));
+        };
+        aspect(1); checkOutput(tall,0,225,480,270);
+        aspect(2); checkOutput(tall,0,0,480,720);
+        assert(!player::setAspect(3));
+        step(); checkOutput(tall,0,0,480,720);
+        assert(video::attach(&thor));
+        assert(video::outputWidth()==0 && video::outputHeight()==0);
+        aspect(0); checkOutput(thor,240,0,1440,1080);
+        aspect(1); checkOutput(thor,0,0,1920,1080);
+        assert(video::attach(&classic));
+        step(); checkOutput(classic,0,60,640,360);
+        aspect(0); checkOutput(classic,0,0,640,480);
+        assert(video::attach(&odd));
+        step(); checkOutput(odd,186,0,489,367);
+        aspect(1); checkOutput(odd,104,0,652,367);
+        aspect(2); checkOutput(odd,0,0,861,367);
+        assert(video::attach(&tall));
+        aspect(0); checkOutput(tall,0,180,480,360);
+        printf("PASS %dx output pixels across 4:3, 16:9 and stretch on 4 surfaces\n",scale);
         // The test program consumes GP1 display commands from this mailbox.
         // 24-bit scanout must return to native dimensions without losing GPU scale.
         memcpy(player::ram()+0x20020,"\x11\x00\x00\x08",4);
@@ -99,8 +175,22 @@ int main(int argc, char** argv) {
             assert(player::setScale(1));
             step(); step();
             checkView(1,true,scale>=3,false);
+            if (scale==3) {
+                assert(video::attach(&thor));
+                step();
+                assert(edgeCount(thor)==176);
+            }
             assert(player::setScale(scale) && player::setFilter(true));
             step(); step();
+            if (scale==3) {
+                // Ask the test program to render the same triangle again.
+                memcpy(player::ram()+0x20020,"\x01\x00\x00\x08",4);
+                step(); step();
+                assert(edgeCount(thor)==528);
+                printf("PASS physical output detail after redraw: 176 edge positions at 1x, 528 at 3x\n");
+                assert(video::attach(&tall));
+                step();
+            }
             checkView(scale,true,scale>=3,true);
             assert(player::setFilter(false));
             step(); step();

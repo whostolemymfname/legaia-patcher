@@ -7,6 +7,7 @@ import android.content.DialogInterface;
 import android.content.Intent;
 import android.graphics.Color;
 import android.hardware.display.DisplayManager;
+import android.os.Build;
 import android.view.Display;
 import android.view.Gravity;
 import android.view.KeyEvent;
@@ -15,6 +16,9 @@ import android.view.SurfaceHolder;
 import android.view.SurfaceView;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.Window;
+import android.view.WindowInsets;
+import android.view.WindowInsetsController;
 import android.view.WindowManager;
 import android.webkit.WebView;
 import android.widget.Button;
@@ -26,8 +30,9 @@ import java.lang.ref.WeakReference;
 /** The main display always owns the game. Only the companion changes windows. */
 final class PlayerScreen implements SurfaceHolder.Callback, Swan.Listener {
     static WeakReference<PlayerScreen> active = new WeakReference<>(null);
-    static final int FULL = View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
-            | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_LAYOUT_STABLE;
+    private static final int FULL = View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+            | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+            | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION;
     private final MainActivity main;
     private final WebView editor;
     private final FrameLayout root, game;
@@ -106,14 +111,15 @@ final class PlayerScreen implements SurfaceHolder.Callback, Swan.Listener {
         if (menuUp) editor.bringToFront();
         menu.setText(dual() ? (paused ? "Play" : "Pause") : "Menu");
         call("mistfallMode("+dual()+","+pause+","+padOn+")");
-        if (!pause) immersive();
+        if (foreground && !closing) immersive(main.getWindow(),true);
     }
     private boolean padOn, boosted, shortcut=true;
-    private int boost=200;
+    private int boost=200, aspect;
 
-    void options(boolean floating, int rate, boolean r3) {
+    void options(boolean floating, int rate, boolean r3, int nextAspect) {
         menu.setVisibility(floating ? View.VISIBLE : View.GONE);
         shortcut=r3;
+        if (nextAspect>=0 && nextAspect<=2) aspect=nextAspect;
         if (Playback.validBoost(rate)) boost=rate;
         if (boosted && running()) core.speed(boost);
     }
@@ -123,8 +129,23 @@ final class PlayerScreen implements SurfaceHolder.Callback, Swan.Listener {
         core.speed(on ? boost : 100);
         call("mistfallFast("+on+")");
     }
-    private void immersive() {
-        main.getWindow().getDecorView().setSystemUiVisibility(FULL);
+    // The two displays can gain focus independently. Lay out to the edges so
+    // hiding a bar leaves no reserved strip. An edge swipe still reveals it.
+    static void immersive(Window window, boolean playing) {
+        if (Build.VERSION.SDK_INT < 30) {
+            window.getDecorView().setSystemUiVisibility(playing ? FULL : View.SYSTEM_UI_FLAG_VISIBLE);
+            return;
+        }
+        window.setDecorFitsSystemWindows(!playing);
+        WindowInsetsController bars=window.getInsetsController();
+        if (bars==null) return; // Retried on focus after the window attaches.
+        if (playing) {
+            bars.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+            bars.hide(WindowInsets.Type.systemBars());
+        } else {
+            bars.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_DEFAULT);
+            bars.show(WindowInsets.Type.systemBars());
+        }
     }
 
     void begin(int scale,String codes,boolean two,boolean touch) {
@@ -136,7 +157,7 @@ final class PlayerScreen implements SurfaceHolder.Callback, Swan.Listener {
         }
         paused = menuUp = closing = boosted = false;
         padOn=touch;
-        core=new Swan(files,pad,scale,codes,this);
+        core=new Swan(files,pad,scale,codes,this,aspect);
         main.getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         game.setVisibility(View.VISIBLE);
         if (panel.getHolder().getSurface().isValid()) core.bind(panel.getHolder().getSurface());
@@ -186,6 +207,10 @@ final class PlayerScreen implements SurfaceHolder.Callback, Swan.Listener {
     }
     private boolean present(Display display) {
         final Presentation other=new Presentation(main,display) {
+            @Override public void onWindowFocusChanged(boolean hasFocus) {
+                super.onWindowFocusChanged(hasFocus);
+                if (hasFocus && running()) immersive(getWindow(),true);
+            }
             @Override public boolean dispatchKeyEvent(KeyEvent event) {
                 if (event.getKeyCode()==KeyEvent.KEYCODE_BACK) {
                     if (event.getAction()==KeyEvent.ACTION_UP) toggle();
@@ -199,6 +224,7 @@ final class PlayerScreen implements SurfaceHolder.Callback, Swan.Listener {
         };
         try {
             FrameLayout holder=new FrameLayout(other.getContext());
+            other.getWindow().clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
             other.setContentView(holder);
             other.setOnDismissListener(new DialogInterface.OnDismissListener() {
                 @Override public void onDismiss(DialogInterface dialog) {
@@ -209,7 +235,7 @@ final class PlayerScreen implements SurfaceHolder.Callback, Swan.Listener {
                 }
             });
             other.show();
-            other.getWindow().getDecorView().setSystemUiVisibility(FULL);
+            immersive(other.getWindow(),true);
             move(holder);
             presentation=other;
             return true;
@@ -264,10 +290,19 @@ final class PlayerScreen implements SurfaceHolder.Callback, Swan.Listener {
             if (menuUp || paused) toggle();
             return;
         }
+        if (what!=null && what.matches("speed[1-9][0-9]{2,3}")) {
+            int value=Integer.parseInt(what.substring(5));
+            if (value!=100 && !Playback.validBoost(value)) return;
+            if (value!=100) boost=value;
+            fastForward(value!=100);
+            if (menuUp || paused) toggle();
+            return;
+        }
         if ("touch".equals(what)) padOn=!padOn;
         else if ("single".equals(what)) { fold(); paused=false; menuUp=false; }
         else if ("toggle".equals(what)) { toggle(); return; }
-        else if (what!=null && what.matches("scale[1235]|smooth|nearest")) {
+        else if (what!=null && what.matches("aspect[0-2]|scale[1235]|smooth|nearest")) {
+            if (what.startsWith("aspect")) aspect=what.charAt(6)-'0';
             core.graphics(what);
             if (menuUp || paused) toggle();
             return;
@@ -318,7 +353,7 @@ final class PlayerScreen implements SurfaceHolder.Callback, Swan.Listener {
                 pad.clear();
                 fold();
                 main.getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-                main.getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_VISIBLE);
+                immersive(main.getWindow(),false);
                 editor.setVisibility(View.VISIBLE);
                 game.setVisibility(View.GONE);
                 main.transferDone(error);
