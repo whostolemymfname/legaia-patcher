@@ -1,4 +1,4 @@
-# Mistfall Play 0.5.0-alpha.4
+# Mistfall Play 0.5.0-alpha.5
 
 ## Check the update on the Thor
 
@@ -22,18 +22,20 @@ Use your own US SCUS-94254 CHD and keep the original card. Start with a fresh ga
 
 ## Artwork checks
 
-- Verify Android shows the green and gold logo and the launcher has the new illustrated banner. Start a game. The upper display should remain clear of artwork.
-- Check that only Vahn appears on Party and Arts at the start. Check the three badges in Settings → Sample party. Tap the Arts star twice and confirm that the empty outline and gold favorite are easy to tell apart.
+- Cold-start the app. Tap to skip the orb and gold lettering. Check the battle scene behind Play, the four shortcuts, and the wide cover in Patches. Switch back to Play and confirm the splash stays dismissed. Launch the game. The upper display should remain clear of artwork.
+- Confirm the Genesis Tree appears behind Party and faintly behind Arts. All three heroes are part of the painting. Only Vahn should have a card and Arts selector at the start. Check the three badges in Settings → Sample party. Tap the Arts star twice and confirm that the empty outline and gold favorite are easy to tell apart.
 - Recheck the pause and fast-forward icons on the lower display. During a battle, check both enemy gauges remain readable. On a single screen swipe to open the companion and check that Back to game resumes play.
 
 ## Verified outside the Thor
 
-- Chromium with a simulated Android bridge passed 196 UI checks across 14 states and 14 viewport sizes, including the speed picker, live settings and one-person party. Ten simulated touch holds across two sizes showed feedback inside each pressed control with no visible change beyond its edges.
+- Chromium with a simulated Android bridge passed 252 UI checks across 14 states and 18 viewport sizes, including the speed picker, live settings and one-person party. Ten simulated touch holds across two sizes showed feedback inside each pressed control with no visible change beyond its edges.
+- Additional browser checks covered skipping the opening without starting a game, navigation without replaying it, reduced motion, both offline editions and the sample party. The shortest portrait views require vertical scrolling. All nine supplied WebPs occur once per offline HTML file.
+- The alpha 5 APK contains byte-for-byte matches for alpha 4’s DEX, both ARM64 libraries and third-party notices. The Java and native results below carry forward from that build.
 - JavaScript suites covered 20,480 built-in combinations, 7,680 blocked combinations, 60 Arts, card parsing, profiles, original and patched launches, single-screen gestures, controls and export logic.
 - Java tests covered fast-forward pacing and presentation through 10×, a seeded opening, new party members, guest seats, invalid pointers, gamepad and touch state, card backups and change detection, and CHD, card and BIOS header checks. See [test sources](android/tests).
-- The Linux test below used the pinned SwanStation core with OpenBIOS, the production C++ host, Mesa offscreen GLES surfaces and an original test CHD. All four modes reached the program marker at frame 556, emitted audio samples, handled a surface change and passed a conditional patch and reset. A 320 × 224 test scene gave 640 × 448, 960 × 672 and 1600 × 1120 at 2×, 3× and 5×. The 24-bit view remained at 320 × 224. The probe also checked a live switch to 1× and back, bright and dark pixels, filter changes and running without presenting every frame. For all four presets the probe checked rendered pixels along the edges of four surfaces in 4:3, 16:9 and Fill, including a simulated 1920 × 1080 screen. On that surface, an original triangle redrawn at 3× had 528 distinct edge positions compared with 176 at 1×. The Android JNI disc check intentionally rejects this synthetic serial. This test runs beneath the JNI layer.
+- The alpha 4 Linux test below used the pinned SwanStation core with OpenBIOS, the production C++ host, Mesa offscreen GLES surfaces and an original test CHD. All four modes reached the program marker at frame 556, emitted audio samples, handled a surface change and passed a conditional patch and reset. A 320 × 224 test scene gave 640 × 448, 960 × 672 and 1600 × 1120 at 2×, 3× and 5×. The 24-bit view remained at 320 × 224. The probe also checked a live switch to 1× and back, bright and dark pixels, filter changes and running without presenting every frame. For all four presets the probe checked rendered pixels along the edges of four surfaces in 4:3, 16:9 and Fill, including a simulated 1920 × 1080 screen. On that surface, an original triangle redrawn at 3× had 528 distinct edge positions compared with 176 at 1×. The Android JNI disc check intentionally rejects this synthetic serial. This test runs beneath the JNI layer.
 - Both Android ARM64 libraries were built with the NDK. The signed APK passed v2 and v3 signature checks, DEX checksum, alignment, release certificate, metadata and asset verification. The app has no manifest permissions.
-- Alpha 3 reported 3× GPU in Rim Elm on the Thor. Alpha 4 still needs a physical device check for the gray strip, touch feedback, widescreen compatibility, real-game scaling, fast-forward speeds, controls and saves.
+- Alpha 3 reported 3× GPU in Rim Elm on the Thor. Alpha 5 still needs a physical device check for the new layouts, gray strip, touch feedback, widescreen compatibility, real-game scaling, fast-forward speeds, controls and saves.
 
 ## Repeat the desktop boot probe
 

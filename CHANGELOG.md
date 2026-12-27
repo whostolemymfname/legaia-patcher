@@ -1,5 +1,12 @@
 # Mistfall releases
 
+## 0.5.0-alpha.5 · Genesis Tree
+
+- Added the green orb and gold lettering to a brief skippable opening and to Play. The battle painting fills the launcher with a separate layout for portrait screens.
+- Placed the Genesis Tree behind Party and dimmed it for Arts. Live cards and Arts selectors still follow the active roster. Compact layouts leave space for enemy gauges.
+- Moved the four launch shortcuts below Play. Open **Settings → Sample party** to see the artwork without starting a game.
+- Preserved the Android icon, panoramic editor cover and portraits. The native player, Android bytecode and save format are unchanged from alpha 4. [Update instructions](PLAY.md) and [test checklist](TESTING.md).
+
 ## 0.5.0-alpha.4 · Display and live speed controls
 
 - [Install over your existing Mistfall Play](PLAY.md). Your CHD and card stay in place. Export a backup of the card first.

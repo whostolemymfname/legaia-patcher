@@ -392,6 +392,7 @@ function member(m){
 }
 function drawParty(){
  const data=activeParty(),has=!!data;
+ document.body.dataset.companion=String(live||has);
  $('cardIntro').textContent='Open a 128 KiB DuckStation memory card to see your saved party. Live play requires the Mistfall Play APK.';
  $('noCard').hidden=has||live||linkedCard;
  $('firstCard').textContent=cardBridge?'Link card':'Open card';
@@ -510,6 +511,8 @@ const rates=[150,200,300,400,600,800,1000],aspects=['4:3','16:9','Fill'];
 let boost=200,boosted=false,shortcut=true,floating=false,aspect=0;
 if(integrated){
  document.body.dataset.player='true';
+ // One short opening per WebView. A tap skips it without launching a game.
+ $('opening').onclick=()=>{$('opening').hidden=true};
  try{
    const options=JSON.parse(localStorage.getItem('mistfall-play')||'{}');
    two=options.two!==false;touch=!!options.touch;
@@ -585,17 +588,15 @@ function drawLaunch(){
  }
  $('emptyLive').hidden=true;
  if(example)return;
- $('saveLabel').innerHTML='<span class="hardwareName">SwanStation · </span>SCUS-94254 · USA';
- $('scene').textContent='Legend of Legaia';
  const {entries,errors}=Mist.plan(s,mods);
- $('discTitle').textContent=gameInfo.ready?gameInfo.name:'Add your US game disc';
- $('discHint').textContent=gameInfo.ready?(gameInfo.bios?'Personal BIOS':'OpenBIOS')+'  ·  '+(gameInfo.card?'Card ready':'New memory card'):'Choose your .chd once. Mistfall keeps a private copy.';
+ $('discTitle').textContent=gameInfo.ready?gameInfo.name:'Add a US disc · SCUS-94254';
+ $('discHint').textContent=gameInfo.ready?(gameInfo.bios?'Personal BIOS':'OpenBIOS')+'  ·  '+(gameInfo.card?'Card ready':'New memory card'):'Mistfall keeps a private copy.';
  $('launchButton').innerHTML=icon(gameInfo.ready?'play':'folder',true)+(gameInfo.ready?'Play':'Choose CHD');
  $('launchButton').disabled=!!importing||launchPending;
  $('playPatch').textContent=errors.length?'Resolve conflicts':entries.length?entries.length+' selected':'Original';
  $('playScale').textContent=selectedScale+'× '+targets[quality][0];
  $('playDisplay').textContent=(two?'Dual':'Single')+' · '+aspects[aspect];
- $('playMessage').textContent=gameInfo.ready?(gameInfo.card?'Save at a save point. Export your card before uninstalling.':'Have a DuckStation save? Import your card before saving here.'):'Launch Mistfall on the Thor’s top screen.';
+ $('playMessage').textContent=gameInfo.ready?(gameInfo.card?'Save at a save point. Export your card before uninstalling.':'Bringing a save from DuckStation?'):'Open Mistfall on the Thor’s top screen.';
  $('importQuick').hidden=!!gameInfo.card;
  $('importQuick').disabled=!!importing;
  $('playProgress').hidden=!importing&&!launchPending;
@@ -784,7 +785,7 @@ Object.assign(actions,{
  gameSettings,playNow,bootMods:()=>boot(true),bootOriginal:()=>boot(false),patchEdit:()=>{$('modal').close();openEditor()},
  gameFile:()=>playerTransfer(1),biosFile:()=>playerTransfer(2),importSave:()=>playerTransfer(3),exportSave:()=>playerTransfer(4),
  dualOn:()=>preferences(true,touch),dualOff:()=>preferences(false,touch),toggleTouch:()=>preferences(two,!touch),
- tryParty:()=>{$('modal').close();sampleParty()},
+ tryParty:()=>{$('modal').close();switchTab('party');sampleParty()},
  liveSettings,speedMenu,fastGame:()=>control('forward'),
  toggleMenu:()=>{floating=!floating;updatePrefs()},toggleR3:()=>{shortcut=!shortcut;updatePrefs()},
  resumeGame:()=>control('toggle'),padGame:()=>playSetting('touch'),singleGame:()=>playSetting('single'),

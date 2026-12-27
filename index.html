@@ -10,8 +10,9 @@
 /* STYLE */</style>
 </head>
 <body data-edition="@EDITION@">
+<div id="opening" aria-hidden="true"><div class="crest"></div></div>
 <header class="wrap top">
-<div class="brand"><svg width="37" height="40" viewBox="0 0 40 45" fill="none" aria-hidden="true"><path fill="#f5d18b" d="M20 0q-9 10 0 19Q29 10 20 0ZM4 10q0 13 14 14Q15 13 4 10ZM36 10q0 13-14 14Q25 13 36 10ZM19 19h2l1 11 10 2-11 3-1 9-1-9-11-3 10-2z"/><path d="M13 7 20 2l7 5M3 18 1 21l9 9m27-12 2 3-9 9M14 36l6 6 6-6" stroke="#f5d18b" stroke-width="1.4"/></svg>Mistfall</div>
+<div class="brand" role="img" aria-label="Mistfall"></div>
 <div class="inline actions"><span class="offline"><i></i>Local</span>
 <button class="ghost" data-action="updates" data-icon="download">Updates</button>
 <button class="ghost" data-action="guide" data-icon="book">Setup</button>
@@ -95,20 +96,22 @@
 </section>
 <section id="party" hidden>
  <div id="launcher" hidden>
-   <div class="discRow panel">
-    <span class="gameMark" aria-hidden="true"></span>
-    <div><strong id="discTitle"></strong><small id="discHint"></small></div>
+   <div class="discRow">
+    <div class="crest" role="img" aria-label="Mistfall"></div>
+    <h1>Legend of Legaia</h1>
     <button class="gold" id="launchButton" data-action="playNow"></button>
+    <div class="discDetails"><strong id="discTitle"></strong><small id="discHint"></small></div>
    </div>
    <div id="playProgress" hidden><span id="progressLabel" role="status"></span><progress max="100" id="loadProgress"></progress></div>
    <div class="playTiles">
      <button data-action="showVisuals"><span data-icon="spark">Visuals</span><b id="playScale"></b></button>
      <button data-action="editor"><span data-icon="tune">Patches</span><b id="playPatch"></b></button>
      <button data-action="gameSettings"><span data-icon="screen">Display</span><b id="playDisplay"></b></button>
+     <button data-action="showArts"><span data-icon="swords">Arts</span><b>Move list</b></button>
    </div>
    <div class="between playFoot"><span id="playMessage"></span>
-    <button class="plain" data-action="importSave" id="importQuick">Import card</button>
-    <button class="plain" data-action="gameSettings">Settings</button>
+    <button class="plain" data-action="importSave" id="importQuick" data-icon="upload">Import card</button>
+    <button class="plain" data-action="gameSettings" data-icon="gear">Settings</button>
    </div>
  </div>
  <div id="emptyLive" class="panel pad" hidden><strong>Waiting for your party</strong><p>Start or load your game. Stats appear in the field and during battles.</p></div>

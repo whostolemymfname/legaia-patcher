@@ -107,7 +107,7 @@ for(const name of MistIcons.names){
  assert(icon.includes('viewBox="0 0 24 24"') && !/undefined|NaN|href=|<script/.test(icon));
  assert(MistIcons.svg(name,true).includes('currentColor'));
 }
-const art=['art/vahn.webp','art/noa.webp','art/gala.webp','art/banner.webp','android/res/drawable-nodpi/mistfall_play.webp'];
+const art=['art/vahn.webp','art/noa.webp','art/gala.webp','art/banner.webp','art/battle.webp','art/genesis.webp','art/orb.webp','art/wordmark.webp','android/res/drawable-nodpi/mistfall_play.webp'];
 for (const edition of ['Thor','Solo']) {
 const html=readFileSync('dist/Mistfall-'+edition+'.html','utf8');
 const ver=require('./version.json');

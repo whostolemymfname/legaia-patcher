@@ -2,9 +2,9 @@
 
 [Download Mistfall.apk](https://github.com/whostolemymfname/legaia-patcher/raw/refs/heads/thor-native/dist/Mistfall.apk) · [Changes](CHANGELOG.md) · [Device checks](TESTING.md)
 
-This is **0.5.0-alpha.4** for ARM64 Android. It installs beside Mistfall and Mistfall Preview. Keep your working setup and a separate copy of your save while testing. Mistfall Play includes SwanStation, the PS1 emulator, and OpenBIOS. Supply your own US Legend of Legaia disc image. No separate emulator, network commands, folder link or cheat import is needed.
+This is **0.5.0-alpha.5** for ARM64 Android. It installs beside Mistfall and Mistfall Preview. Keep your working setup and a separate copy of your save while testing. Mistfall Play includes SwanStation, the PS1 emulator, and OpenBIOS. Supply your own US Legend of Legaia disc image. No separate emulator, network commands, folder link or cheat import is needed.
 
-**Updating from alpha 1, 2 or 3** — Export your card, then install this APK over Mistfall Play. Keep the existing installation and its storage. You should be able to go straight to Play.
+**Updating from an earlier Play alpha** — Export your card, then install this APK over Mistfall Play. Keep the existing installation and its storage. You should be able to go straight to Play.
 
 ## First launch
 
@@ -16,7 +16,9 @@ This is **0.5.0-alpha.4** for ARM64 Android. It installs beside Mistfall and Mis
 
 ## Controls and screens
 
-Look for the gold Mistfall lettering over the green orb. The launcher and editor use the illustrated cover. During play the lake returns, and portraits on Party and Arts follow the active roster. The flame marks Vahn, the wind marks Noa and the lightning bolt marks Gala.
+The orb and gold lettering appear briefly when the app opens. Tap to skip. Play uses the battle illustration, with shortcuts for Visuals, Patches, Display and Arts. On a narrow phone, scroll down for Settings. The patch editor keeps the wide cover.
+
+Choose **Settings → Sample party** to preview the Genesis Tree and three sample cards. Tap **Play** in the toolbar to return home. During gameplay, all three heroes are in the background painting. The cards and Arts tabs show the active roster. The flame marks Vahn, the wind marks Noa and the lightning bolt marks Gala.
 
 - Use the D-pad or left stick, Start, Select and the shoulder buttons. Android A, B, X and Y map to Cross, Circle, Square and Triangle. Button labels can differ with the Thor's controller layout. Turn on the touch pad in Settings if needed.
 - On a usable second display, **Party** and **Arts** appear below the game. Tap a hero's Arts to see AP costs. Swipe between the two views. **Pause** stops the game. **Single** brings the companion back to the game display.

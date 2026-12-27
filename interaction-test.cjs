@@ -210,6 +210,11 @@ if(native){
  Object.assign(bridge,{playerInfo:()=>JSON.stringify(info),fileForGame:n=>calls.push(n),
    launchGame:(...a)=>boots.push(a),playerControl:a=>controls.push(a),playerOptions:(...p)=>preferences.push(p)});
  boot();assert(!get('launcher').hidden);assert.deepEqual(preferences.at(-1),[false,200,true,0]);
+ get('opening').onclick();assert(get('opening').hidden);assert.equal(boots.length,0);
+ assert.equal(body.dataset.companion,'false');
+ action('showArts');action('gameSettings');action('tryParty');
+ assert.equal(body.dataset.tab,'party');assert.equal(body.dataset.companion,'true');assert(get('launcher').hidden);
+ action('showParty');assert.equal(body.dataset.companion,'false');assert(!get('launcher').hidden);
  action('gameSettings');assert.match(get('modalbody').innerHTML,/data-aspect="0" aria-pressed="true"/);
  click({aspect:'1'});click({rate:'300'});action('toggleMenu');action('toggleR3');
  assert.deepEqual(preferences.at(-1),[true,300,false,1]);action('close');
@@ -219,6 +224,7 @@ if(native){
  click({preset:'Original'});action('playNow');action('playNow');assert.deepEqual(boots,[[3,'',true,false]]);
  platform.window.mistfallMode(true,false,false);
  assert.equal(get('playbackIcon').dataset.glyph,'pause');assert.equal(body.dataset.launch,'false');
+ assert.equal(body.dataset.companion,'true');assert(get('launcher').hidden);
  platform.window.mistfallMode(true,true,false);
  assert.equal(get('playbackIcon').dataset.glyph,'play');
  platform.window.mistfallMode(true,false,false);
@@ -278,6 +284,7 @@ if(native){
  platform.window.mistfallStats('loading',100,false);assert.equal(get('partyGrid').innerHTML,'');
  action('stopGame');assert.equal(controls.length,4);action('endGame');assert.equal(controls.at(-1),'stop');
  platform.window.mistfallHome('');assert(!get('launcher').hidden);
+ assert.equal(body.dataset.companion,'false');assert(get('opening').hidden);
  action('showVisuals');click({aspect:'0'});assert.equal(preferences.at(-1)[3],0);
  click({quality:'3'});action('dualOff');click({preset:'Restored'});action('playNow');
  assert.equal(boots.length,1);action('bootMods');assert.equal(boots.length,2);
