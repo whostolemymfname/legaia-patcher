@@ -15,7 +15,7 @@ const ctx={beginPath:dummy,scale:dummy,ellipse:dummy,fillRect:dummy,stroke:dummy
  createRadialGradient:()=>({addColorStop:dummy}),createLinearGradient:()=>({addColorStop:dummy})};
 function el(name){
  const classes=new Set();
- const out={name,tagName:'BUTTON',dataset:{},attrs:{},classList:{
+ const out={name,tagName:'BUTTON',children:[],dataset:{},attrs:{},classList:{
   toggle:(n,on)=>on?classes.add(n):classes.delete(n),contains:n=>classes.has(n)},
   textContent:'',innerHTML:'',value:'',getContext:()=>ctx,hidden:false,disabled:false,open:false,
   setAttribute(k,v){this.attrs[k]=v},insertAdjacentHTML(where,raw){this.innerHTML+=raw},
@@ -25,7 +25,7 @@ function el(name){
 }
 for(const match of html.split('<script>')[0].matchAll(/\bid="([^"]+)"/g))all[match[1]]=el(match[1]);
 for(const id of ['out','scope','modalmsg','exportLabel','gameName','activeVideo','videoNote','matchStatus','scanStatus','scanDetails','scanToggle','scanExport','updateMessage','updateMeter','getUpdate','captureNow','sceneNotice','hdReportButton','hdReportNote','pageTag','pickPage','galleryReturn','rimSelect','rimSlider','rimBefore','rimAfter','rimStatus','rimFrame','rimZoom',
- 'autoNote','autoSpace','autoSaved','autoMeter','autoDetail','autoBuilt','autoUsed','autoReused','autoFound','panelOriginal','panelHD'])all[id]=el(id);
+ 'unitStats','autoNote','autoSpace','autoSaved','autoMeter','autoDetail','autoBuilt','autoUsed','autoReused','autoFound','panelOriginal','panelHD'])all[id]=el(id);
 const get=id=>{assert.ok(all[id],'Missing element '+id);return all[id]};
 const tabs=['patches','mods','profiles','arts','party','visuals'].map(tab=>Object.assign(el(tab),{dataset:{tab}}));
 const body=el('body');
@@ -231,6 +231,24 @@ if(native){
  assert.deepEqual(requests,['check','download','install']);action('close');
  assert.equal(body.dataset.companion,'false');
  action('showArts');action('gameSettings');action('tryParty');
+ assert(!get('trialBar').hidden);assert.equal(get('demoMode').textContent,'Field');
+ assert.equal(body.dataset.board,'battle');assert.match(get('scene').textContent,/Vahn · Command/);
+ assert.match(get('partyGrid').innerHTML,/Venom/);
+ action('demoHit');assert.match(get('opponents').innerHTML,/−170/);
+ click({inspect:'0'});assert.match(get('unitStats').innerHTML,/Ash Ram · Foe 1/);
+ assert.match(get('unitStats').innerHTML,/452 \/ 1,350/);action('close');
+ action('demoHeal');assert.match(get('partyGrid').innerHTML,/\+260/);
+ assert.doesNotMatch(get('partyGrid').innerHTML,/Venom/);
+ action('demoMode');assert.equal(body.dataset.board,'field');assert(get('opponents').hidden);
+ assert.match(get('partyGrid').innerHTML,/540 to next level/);
+ click({inspect:'Noa'});assert.match(get('unitStats').innerHTML,/Total EXP/);action('close');
+ action('demoReset');assert.match(get('opponents').innerHTML,/46%/);
+ action('boardSettings');click({board:'text',choice:'1'});click({board:'layout',choice:'1'});
+ click({board:'combat',choice:'1'});click({board:'layout',choice:'-1'});
+ assert.equal(body.dataset.typeSize,'large');assert.equal(body.dataset.board,'party');
+ assert.equal(JSON.parse(data.get('mistfall-companion')).layout,1);
+ click({board:'combat',choice:'0'});action('close');
+ assert(!boots.length&&!controls.length);
  assert.equal(body.dataset.tab,'party');assert.equal(body.dataset.companion,'true');assert(get('launcher').hidden);
  action('showParty');assert.equal(body.dataset.companion,'false');assert(!get('launcher').hidden);
  action('gameSettings');assert.match(get('modalbody').innerHTML,/data-aspect="0" aria-pressed="true"/);
@@ -305,6 +323,27 @@ if(native){
  assert.equal(get('scene').textContent,'Battle status');assert.match(get('partyGrid').innerHTML,/40 AP/);assert.match(get('partyGrid').innerHTML,/class="face"/);
  assert.match(get('gameStatus').textContent,/99% speed/);
  assert.equal(get('gameStatus').dataset.size,'960×672');
+ assert.equal(body.dataset.density,'compact');assert.equal(body.dataset.typeSize,'large');
+ assert.equal(body.dataset.board,'battle');assert(get('trialBar').hidden);
+ assert.equal(get('textureStrip').dataset.compact,'true');assert.match(get('opponents').innerHTML,/Foe 1/);
+ const fight=JSON.parse(snap(['Gala']));fight.battle=true;
+ fight.enemies=[{actorId:1,hp:50,maxHp:300,name:'<test>',turn:'action',status:0x38|0x800}];
+ const sendFight=()=>platform.window.mistfallStats(JSON.stringify(fight),99,video);
+ sendFight();assert.match(get('scene').textContent,/· Acting/);
+ assert.match(get('opponents').innerHTML,/&lt;test&gt;/);assert.match(get('opponents').innerHTML,/Rot · Sleep/);
+ click({inspect:'0'});
+ platform.window.mistfallStats(JSON.stringify(fight),99,{...video,scale:2});
+ assert.equal(get('modaltitle').textContent,'Combatant details');
+ fight.enemies[0].hp=0;fight.enemies[0].turn='';sendFight();
+ assert.match(get('unitStats').innerHTML,/KO/);assert.match(get('opponents').innerHTML,/−50/);
+ assert.match(get('saveLabel').textContent,/0 foes/);assert.equal(get('scene').textContent,'Battle status');
+ fight.enemies[0].actorId=2;sendFight();assert(!get('modal').open);
+ assert.doesNotMatch(get('opponents').innerHTML,/−50/);
+ action('showArts');platform.window.mistfallStats(snap(['Gala']),99,video);sendFight();
+ assert.equal(body.dataset.tab,'arts');action('showParty');
+ platform.window.mistfallStats(snap(['Gala']),99,video);
+ assert.equal(get('textureStrip').dataset.compact,'false');assert(get('opponents').hidden);
+ assert.equal(body.dataset.board,'field');
  action('liveSettings');assert.match(get('modalbody').innerHTML,/320×224 → 960×672/);
  assert.match(get('modalbody').innerHTML,/Screen 1920×1080 · 3D wide/);
  click({scale:'1'});assert.equal(videoPrefs.at(-1)[3],true);assert(get('modal').open);
@@ -495,6 +534,10 @@ if(native){
  click({autoMode:'0'});assert.deepEqual(videoPrefs.at(-1).slice(8),[true,false,false]);
  click({autoMode:'1'});action('close');
  const enhanced=videoPrefs.at(-1);
+ action('foldStats');assert.equal(get('textureStrip').dataset.compact,'true');
+ action('boardSettings');click({board:'textures',choice:'3'});assert(get('textureStrip').hidden);
+ click({board:'textures',choice:'0'});action('close');assert(!get('textureStrip').hidden);
+ assert.equal(get('textureStrip').dataset.compact,'false');
  click({hd:'0'});assert.equal(controls.at(-1),'textures');assert.equal(get('activeNow').textContent,'0');
  assert.deepEqual(videoPrefs.at(-1),[...enhanced.slice(0,8),false,false,true]);
  assert.equal(get('normalTextures').attrs['aria-pressed'],'true');

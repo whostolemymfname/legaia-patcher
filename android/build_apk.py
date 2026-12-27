@@ -125,6 +125,7 @@ def main():
     run('node', 'test.cjs')
     run('node', 'card-test.cjs')
     run('node', 'starters.cjs')
+    run('node', 'companion-test.cjs')
     run('node', 'interaction-test.cjs')
     out = HERE/'build/local.apk' if args.local else APP
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -142,6 +143,7 @@ def main():
             '-bootclasspath', jar, '-d', classes, *sorted((HERE/'src').rglob('*.java')))
         run('javac', '-parameters', '-source', '8', '-target', '8', '-encoding', 'UTF-8', '-bootclasspath', jar,
             '-classpath', classes, '-d', tests, *sorted((HERE/'tests').glob('*.java')))
+        run('node', HERE/'tests/companion-integration.cjs', os.pathsep.join(map(str,(tests,classes,jar,HERE))))
         for probe in ('LiveLinkProbe', 'ManagedProfileTest', 'PlayerPadTest', 'StorageTest', 'PlaybackTest', 'TexturePackTest',
                       'AutoEnhanceTest', 'AutoLibraryTest', 'AutoSessionTest',
                       'TextureGalleryTest', 'RimElmTest', 'TextureReportTest', 'PlayUpdateTest', 'BatteryStatusTest',

@@ -77,6 +77,83 @@ final class LiveParty {
         return mask;
     }
 
+    // The live record supplies both cumulative EXP and the next threshold. The
+    // retail level curve is used only to locate the start of the progress bar.
+    // See COMPANION.md for the US record layout and threshold formula.
+    private long threshold(int id,int level) throws BadData {
+        if (level==0) return 0;
+        long sum=0;
+        for (int i=1;i<=level;i++) sum+=i*i/4+1;
+        long base=level<17?sum*9999999L/0x140feL:sum*121L;
+        if (id==0) return base;
+        int divisor=(short)u16(read(0x70a2c+40*level,2),0);
+        if (divisor<=0) return -1;
+        long adjust=base*20/divisor;
+        return id==1?base-adjust:base+adjust;
+    }
+
+    private void progress(StringBuilder json,int id,int level) throws BadData {
+        byte[] xp=read(RECORD+STRIDE*id,8);
+        long total=u32(xp,0),next=u32(xp,4);
+        if (total>9999999L || (level<99 && (next<=total || next>9999999L))) return;
+        json.append(",\"exp\":").append(total);
+        if (level==99) return;
+        json.append(",\"nextExp\":").append(next);
+        if (threshold(id,level)!=next) return; // Custom or partially written curve.
+        long start=threshold(id,level-1);
+        if (start>=0 && start<=total) json.append(",\"levelExp\":").append(start);
+    }
+
+    // Optional monster record metadata. A bad name never invalidates HP or
+    // another slot. Only accept a short, terminated US label inside the block.
+    private String monsterName(int slot) {
+        try {
+            int base=heap(read(0x1c9348+slot*4,4),0);
+            long address=u32(read(base,4),0)-0x80000000L;
+            if (address<base+0x4c || address>=Math.min(base+0x2823c,0x1c5d2c)) return null;
+            return label((int)address,24);
+        } catch (BadData bad) { return null; }
+    }
+
+    private String label(int address,int limit) throws BadData {
+        byte[] bytes=read(address,limit+1);
+        boolean letter=false;
+        for (int i=0;i<=limit;i++) {
+            int c=bytes[i]&255;
+            if (c==0 || (i==limit && limit==9))
+                return letter?new String(bytes,0,i,StandardCharsets.US_ASCII).trim():null;
+            if ((c>='A' && c<='Z') || (c>='a' && c<='z')) letter=true;
+            else if ((c<'0' || c>'9') && " .'-!?:()/".indexOf(c)<0) return null;
+        }
+        return null;
+    }
+
+    // ctx +0x13 also holds stale slots during setup, group prompts and cleanup.
+    // Accept it only in the documented member menus and action phases.
+    private static String phase(byte[] ctx,int seat) {
+        if (seat!=(ctx[0x13]&255)) return null;
+        int flow=ctx[6]&255,state=ctx[7]&255;
+        if (seat<3 && (flow==0x28 || flow==0x3c || flow==0x46 || flow==0x50 ||
+            (flow>=0x5a && flow<=0x5e) || (flow>=0x64 && flow<=0x67) || flow==0x78))
+            return "command";
+        if (flow==0xff && ((state>=0x14 && state<=0x19) || (state>=0x1e && state<=0x20) ||
+            (state>=0x28 && state<=0x2e) || (state>=0x32 && state<=0x38) ||
+            (state>=0x3c && state<=0x40) || (state>=0x46 && state<=0x48) ||
+            (state>=0x64 && state<=0x6b) || (state>=0x6e && state<=0x71))) return "action";
+        return null;
+    }
+
+    private static void details(StringBuilder json,String name,byte[] stats,byte[] ctx,int seat) {
+        if (name!=null) json.append(",\"name\":\"").append(name).append('"');
+        if (ctx==null) return;
+        // Only named, unambiguous status flags. Rot combines three limb flags.
+        int mask=u16(stats,0x16e-0x14c)&0x1c3f;
+        if (mask!=0) json.append(",\"status\":").append(mask);
+        String turn=phase(ctx,seat);
+        if (turn!=null && u16(stats,0)>0 && (mask&4)==0)
+            json.append(",\"turn\":\"").append(turn).append('"');
+    }
+
     private String snapshot(boolean paused) throws BadData {
         int mode = u16(read(MODE,2),0);
         boolean battle = mode == BATTLE;
@@ -84,13 +161,13 @@ final class LiveParty {
         byte[] field = read(0x84570,48);
         int present = rosterMask(field);
         int count = field[0x24], used = 0;
-        byte[] seats = null, pointers = null;
+        byte[] seats = null, pointers = null, groups = null;
         int monsters = 0, context = 0;
         if (battle) {
             seats = read(0x7bd10, 0x62);
             if ((seats[0x61]&255) != 0xff) return "loading";
             context = heap(seats,0x14);
-            byte[] groups = read(context,2);
+            groups = read(context,0x14);
             count = groups[0];
             monsters = groups[1];
             if (count < 1 || count > 3 || monsters < 1 || monsters > 5) return "loading";
@@ -129,14 +206,22 @@ final class LiveParty {
                     .append(level).append(',').append(health(hp,max))
                     .append(",\"mp\":").append(mp).append(",\"maxMp\":").append(mpMax);
             if (ap <= 100) json.append(",\"ap\":").append(ap);
+            String name=label(RECORD+STRIDE*id+0x2a7,9);
+            details(json,HERO[id].equals(name)?null:name,stats,groups,seat);
+            if (!battle) progress(json,id,level);
             json.append("}");
         }
         if (added == 0) return "loading";
         json.append("],\"enemies\":[");
         for (int i = 0; i < monsters; ++i) {
-            byte[] stats = read(heap(pointers, (i+3)*4)+0x14c,4);
+            int actor = heap(pointers, (i+3)*4);
+            byte[] stats = read(actor+0x14c,36);
             if (i > 0) json.append(',');
-            json.append('{').append(health(u16(stats,0),u16(stats,2))).append('}');
+            // Word index within emulated RAM distinguishes identical foes across adjacent readings.
+            json.append('{').append(health(u16(stats,0),u16(stats,2)))
+                    .append(",\"actorId\":").append(actor/4);
+            details(json,monsterName(i),stats,groups,i+3);
+            json.append('}');
         }
         return json.append("]}").toString();
     }

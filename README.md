@@ -11,9 +11,21 @@
 3. To continue an existing save, use **Import card** before starting a new game. See [memory card setup](PLAY.md#first-launch).
 4. Tap **Play** for the original rules at 3× Balanced. To change the rules, choose **Patches → Back to Play → Play**, then review the selection. Mistfall applies enabled patches at launch. Your original CHD stays intact.
 
-**Updating from Alpha 10?** Back up your card and quit the game. From home, choose **Update → Download update → Install update**. From Alpha 9 or earlier, use the APK link above once because the repository moved. Install over the existing player to keep your saves and gallery.
+**Updating from Alpha 10 or 11?** Back up your card and quit the game. From home, choose **Update → Download update → Install update**. From Alpha 9 or earlier, use the APK link above once because the repository moved. Install over the existing player to keep your saves and gallery.
 
-## Try Automatic HD in Alpha 11
+## Alpha 12 battle dashboard
+
+**Settings → Preview battle** lets you try the dashboard without starting a game. Tap **Damage**, **Heal** or **Field**. Tap a portrait or an enemy for details. Choose **Play** to go home.
+
+![Mistfall battle dashboard with two simulated foes, three heroes and the compact texture strip](docs/companion-alpha12.jpg)
+
+*Preview of the live layout using simulated readings at 960 × 720.*
+
+On the Thor, leave **Party** open below the game. When a fight starts, up to five enemy HP bars appear above your heroes. Gold marks the combatant choosing a command or acting when Mistfall can identify them. Red and green numbers show recent HP changes. In the field, check how much EXP each hero needs. If you're reading **Arts**, your move list stays open when combat starts.
+
+Choose **Settings → Companion layout** to put heroes first, change card or text size, hide HP changes or adjust the texture strip. See the [dashboard guide](COMPANION.md) for what the numbers mean and which readings still need a hardware check.
+
+## Automatic HD
 
 1. Open **Visuals → Game textures → HD** with a GPU preset and press **Play**. Walk around Rim Elm or explore a new area. Mistfall builds eligible 4× textures on your device as you play. You can leave the scanner off.
 2. On **Party**, tap **Original** and **HD** while looking at the same roof, path or wall. Walk a few steps to refresh the view. The switch keeps your resolution, filters and PGXP settings. On a single screen, swipe across the game to open Party.
@@ -36,7 +48,7 @@ Open **Visuals** or the companion’s **Settings**. Pick **5× Clarity**, **Shar
 ## Controls and companion
 
 - Click **L3** to toggle fast-forward. Tap the number beside **≫** for speeds up to 10×. **Settings → Controller mapping** lets you reassign the buttons.
-- [Party and Arts](COMPANION.md) display live party stats, enemy health during supported battles, the device battery and 60 Arts inputs. Open **Settings → Sample party** to preview the layout without a disc.
+- [Party and Arts](COMPANION.md) display live party stats, enemy health during supported battles, the device battery and 60 Arts inputs. Open **Settings → Preview battle** to preview the layout without a disc.
 - Play offline or sign in for optional [RetroAchievements Softcore](PLAY.md#retroachievements) on an unpatched session. Hardcore is unavailable.
 - See the [Thor test checklist](TESTING.md) and [artwork guide](ARTWORK.md).
 

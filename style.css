@@ -361,32 +361,7 @@ body[data-tab=party] #dock,body[data-tab=visuals] #dock,body[data-tab=party] asi
 #noCard strong{font:22px Georgia,serif}
 #noCard p{max-width:60ch}
 #noCard .inline,#cardTools{flex-wrap:wrap}
-#partyGrid{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:10px}
-.member{--accent:#ffb080;overflow:hidden;border:1px solid #344753;border-radius:13px;padding:13px 15px 9px;background:linear-gradient(125deg,#30272b,#10222f 60%)}
-.member.wind{--accent:#8bdecb;background:linear-gradient(125deg,#17393b,#10222f 60%)}
-.member.storm{--accent:#ceb8ff;background:linear-gradient(125deg,#2d2946,#10222f 60%)}
-.portrait,.gauge>div,.member button,#cardTools,#opponents>div{display:flex;align-items:center;gap:7px}
-.portrait{color:var(--accent);margin-bottom:9px}
-.portrait strong{font:22px Georgia,serif;color:#fff6e2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.portrait span{margin-left:auto;font-size:13px;white-space:nowrap}
-.gauge{color:var(--mint);font-size:13px;line-height:1.2;font-variant-numeric:tabular-nums}
-.gauge>div{justify-content:space-between}
-.gauge strong{color:#fff;font-weight:600}
-.gauge span{color:#b7c6cc;font-weight:400}
-.gauge i,.gauge u{display:block;height:6px;border-radius:6px}
-.gauge i{background:#07131e;margin-top:5px}
-.gauge u{background:currentColor}
-.gauge.mp{margin-top:11px;color:#83bfff}
-.gauge.critical{color:#ff987c}
-.member button{width:100%;margin-top:13px;min-height:40px;color:var(--accent);background:#07131e6b;border-color:#314650;gap:6px;padding:4px 8px}
-.member button b{margin-left:auto;font-size:13px;color:#efdeb7}
-#opponents{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(190px,100%),1fr));gap:12px;padding:11px 14px;border:1px solid #46373b;border-radius:11px;margin-top:10px;background:#261f28}
-#opponents>div{gap:12px}
-#opponents>div>span{font-size:13px;font-weight:600;color:#ffc4a9}
-#opponents .gauge{flex:1;color:#ec957f;font-size:12px}
-#opponents .gauge i{height:4px}
-#opponents .gauge u{height:4px}
-#cardTools{margin-top:12px;gap:8px}
+#cardTools{display:flex;align-items:center;margin-top:12px;gap:8px}
 #cardTools select{width:auto;flex:1;max-width:100%}
 #cardFoot{font-size:13px;color:var(--sub);gap:4px}
 #cardHelp{flex:none;color:var(--mint);font-size:13px}
@@ -406,16 +381,11 @@ body[data-tab=party] #dock,body[data-tab=visuals] #dock,body[data-tab=party] asi
  nav{gap:4px;justify-content:space-between}
  nav button{padding-inline:7px;gap:6px}
  nav .optional,.companionBar small{display:none}
- .member{padding:11px 10px 9px}
- .portrait{gap:5px}
- .portrait strong{font-size:20px}
 }
 @media(max-width:680px){
  nav button .ic{display:none}
  nav button{margin:0!important}
  .companionBar button{padding-inline:8px}
- #partyGrid{gap:7px}
- .member button{font-size:13px}
 }
 @media(max-width:590px){
  .companionBar strong{display:none}
@@ -425,15 +395,6 @@ body[data-tab=party] #dock,body[data-tab=visuals] #dock,body[data-tab=party] asi
  #modcount{display:none}
 }
 @media(max-width:460px),(max-width:590px) and (min-height:561px){
- #partyGrid{grid-auto-flow:row;grid-template-columns:100%}
- .member{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:6px 12px;padding:8px 12px 12px}
- .portrait{margin-bottom:0}
- .member button{margin:0;grid-column:2;grid-row:1}
- .gauge.mp{margin-top:0}
- #opponents{grid-template-columns:1fr 1fr;gap:10px;padding:10px}
- #opponents>div{display:block}
- #opponents .gauge b{display:none}
- #opponents .gauge>div{justify-content:end;margin-top:-15px}
  #resources{font-size:12px}
  body.focus[data-tab=party] #mist{width:max(100%,530px);left:auto;right:-42px}
  #features{font-size:13px;padding:12px;column-gap:12px}
@@ -446,17 +407,12 @@ body[data-tab=party] #dock,body[data-tab=visuals] #dock,body[data-tab=party] asi
  #journal small{font-size:9px}
  #visualPresets button{font-size:12px}
  #features{font-size:12px}
- .member{column-gap:8px;padding-inline:8px}
- .portrait span,.gauge{font-size:12px}
 }
 @media(max-height:452px) and (min-width:461px){
  body.focus .companionBar{padding:3px 0}
  body.focus[data-tab=party] .hero{height:63px;margin-bottom:7px}
  #journal h1{font-size:24px;margin:0}
- .member{padding-block:8px}
- .member button,.gauge.mp{margin-top:7px}
- #opponents,#cardTools{margin-top:7px}
- #opponents{padding-block:7px}
+ #cardTools{margin-top:7px}
 }
 #journal small{color:#a6efdf;text-shadow:0 1px 4px #06131a}
 #resources{padding:5px 8px;border-radius:7px;background:#051625ad}
@@ -580,52 +536,23 @@ body:not(.focus) .caption h1{color:#fff1d1;text-shadow:0 2px 7px #050913}
 #playbackIcon,#partyMark{display:inline-flex}
 #fastToggle,#returnGame{gap:5px;white-space:nowrap}
 #runBar #fastToggle .ic,#playbackIcon .ic{width:17px;height:17px}
-.member.flame,[data-hero=Vahn]{--face:var(--art-vahn);--scale:150%;--align:58%;--accent:#ffb080}
-.member.wind,[data-hero=Noa]{--face:var(--art-noa);--scale:134%;--align:51%;--accent:#8bdecb}
-.member.storm,[data-hero=Gala]{--face:var(--art-gala);--scale:173%;--align:54%;--accent:#ceb8ff}
+[data-hero=Vahn]{--face:var(--art-vahn);--scale:142%;--align:45%;--eye:29%;--accent:#ffb080}
+[data-hero=Noa]{--face:var(--art-noa);--scale:146%;--align:37%;--eye:24%;--accent:#8bdecb}
+[data-hero=Gala]{--face:var(--art-gala);--scale:144%;--align:51%;--eye:20%;--accent:#ceb8ff}
 .face{display:block;position:relative;flex:none;width:var(--portrait-size);height:var(--portrait-size);
- border-radius:50%;background:var(--face) var(--align) 0 / var(--scale) auto no-repeat,radial-gradient(ellipse at 50% 120%,var(--accent),#102334 88%);box-shadow:0 0 0 1px var(--accent),0 3px 10px #0309157a}
-.portrait{--portrait-size:clamp(58px,7vw,84px);display:grid;grid-template-columns:auto minmax(0,1fr);
- grid-template-rows:1fr 1fr;gap:0 13px;align-items:center;margin-bottom:12px}
-.portrait .face{grid-row:1/-1}
-.portrait .face .ic{position:absolute;right:-5px;bottom:-1px;border-radius:50%;background:#0b1926;
- width:43%;height:43%;padding:2px;box-shadow:0 0 0 1px #c4dcd64d}
-.portrait strong{align-self:end;line-height:1.16}
-.portrait span{align-self:start;margin:2px 0 0;color:var(--accent);font-weight:600}
+ border-radius:50%;background:var(--face) var(--align) var(--eye) / var(--scale) auto no-repeat,radial-gradient(ellipse at 50% 120%,var(--accent),#102334 88%);box-shadow:0 0 0 1px var(--accent),0 3px 10px #0309157a}
 #heroChoice .face{--portrait-size:30px}
 #heroChoice button{min-height:42px;gap:9px;padding-block:5px}
 #heroChoice [aria-pressed=true]{color:var(--accent)}
-#partyGrid .member:only-child{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);column-gap:16px;align-items:center}
-#partyGrid .member:only-child .portrait{grid-row:1/3;margin:0}
-#partyGrid .member:only-child button{grid-column:1/-1;margin-top:12px}
-@media(min-width:591px){
- #partyGrid .member:only-child .portrait{--portrait-size:clamp(70px,11vw,102px);column-gap:20px}
- #partyGrid .member:only-child .portrait strong{font-size:26px}
-}
-@media(min-width:461px) and (max-height:560px){
- .portrait{--portrait-size:42px;margin-bottom:8px}
- .portrait strong{font-size:18px}
- .portrait span{font-size:12px;margin-top:0}
- #partyGrid .member{padding-block:7px}
- .member .gauge.mp{margin-top:7px}
- .member button{margin-top:9px}
-}
 @media(max-width:460px),(max-width:590px) and (min-height:561px){
- .portrait{--portrait-size:48px;margin:0;column-gap:11px}
- .portrait strong{font-size:18px}
  body:not(.focus) .hero{
   background-image:linear-gradient(90deg,#061221f0,#081523bb 49%,transparent 76%),var(--art-banner)}
  body:not(.focus) .caption h1{font-size:clamp(25px,6.4vw,33px)}
  #runBar #fastToggle .ic,#playbackIcon .ic{width:15px;height:15px}
- #partyGrid .member:only-child{grid-template-columns:1fr 1fr;column-gap:10px}
- #partyGrid .member:only-child .portrait{grid-row:auto}
- #partyGrid .member:only-child button{grid-column:2;margin:0}
 }
 @media(max-width:400px){
- .portrait{--portrait-size:41px}
  #heroChoice .face{--portrait-size:25px}
  #heroChoice button{gap:6px}
- #partyGrid .member{padding-inline:8px}
 }
 
 /* The crest is composed at display size from the two transparent originals. */
@@ -727,10 +654,6 @@ body.focus[data-companion=true] #journal>div:first-child:before{content:"";posit
 body.focus[data-companion=true] #scene{color:#ffefcf;text-shadow:inherit}
 body.focus[data-companion=true] #saveLabel{color:#bdffef;text-shadow:inherit}
 body.focus[data-companion=true] #resources{background:#06151dd9;border:1px solid #93bcbe42}
-body.focus[data-companion=true] .member{border-color:#78939375;
- background:linear-gradient(140deg,#152734ee,#071723ed)}
-body.focus[data-companion=true] .member button{background:#07131ec9}
-body.focus[data-companion=true] #opponents{background:#261d26ed;border-color:#74505a}
 body.focus[data-companion=true] #cardFoot,body.focus[data-companion=true] .plain,
 body.focus[data-companion=true] .companionBar button:not([aria-pressed=true]){color:#d4e6ec;text-shadow:0 1px 4px #000}
 @media(min-width:461px) and (max-height:455px){
@@ -752,17 +675,8 @@ body.focus[data-companion=true] .companionBar button:not([aria-pressed=true]){co
 @media(min-width:461px) and (max-height:560px){
  /* Keep the raised hands between the toolbar and the full party's gauges. */
  body.focus[data-companion=true][data-tab=party]{--tree-position:max(calc(89px - 31vw),calc(100vh - 273px - 52vw))}
- #opponents{margin-top:7px;padding-block:7px}
 }
 @media(min-width:461px) and (max-width:590px) and (max-height:560px){
- #partyGrid .member{padding:7px}
- .portrait{column-gap:8px;--portrait-size:39px}
- .portrait strong{font-size:17px}
- .member button{font-size:12px;padding-inline:5px;gap:4px}
- .member button b{font-size:12px}
- .member .gauge{font-size:12px}
- #opponents{padding-inline:9px;gap:10px}
- #opponents>div{gap:7px}
  #resources .ic{display:none}
 }
 @media(min-width:461px) and (orientation:landscape) and (max-width:680px){
@@ -1007,22 +921,7 @@ dialog:has(.rimCompare){width:min(94vw,calc(91dvh + 120px),806px)}
  #journal #scene{font-size:20px;margin:0}
  #journal #saveLabel{font-size:10px}
  #journal #resources .ic{width:13px;margin-right:3px}
- #opponents{padding:5px 9px;margin-top:5px;gap:8px;grid-template-columns:repeat(auto-fit,minmax(min(151px,100%),1fr))}
- #partyGrid .member{padding-block:5px}
- .member .portrait{--portrait-size:36px;margin-bottom:4px}
- .member button{margin-top:6px;min-height:36px}
- .member .gauge.mp{margin-top:5px}
- .member .gauge i{margin-top:3px}
  #textureStrip{padding:1px 4px;margin-bottom:5px}
  #textureStrip .choice button{min-height:33px}
  #autoReadout{min-height:37px}
-}
-@media(min-width:461px) and (max-height:375px){
- .member .portrait{--portrait-size:32px;min-height:32px;margin-bottom:2px}
- .member .portrait strong{font-size:16px}
- .member .portrait span{line-height:1.1}
- .member .gauge i,.member .gauge u{height:4px}
- .member .gauge.mp{margin-top:4px}
- #opponents .gauge i{margin-top:2px}
- #opponents{padding-block:3px}
 }

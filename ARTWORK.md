@@ -8,18 +8,18 @@ The supplied WebP files are bundled at their original sizes. The artwork fits ea
 | --- | --- | --- |
 | [Orb](art/orb.webp) | 1024 × 1024 | Composed behind the gold lettering for the opening and Play |
 | [Wordmark](art/wordmark.webp) | 2048 × 512 | Transparent gold lettering, also used in the patch editor header |
-| [Battle](art/battle.webp) | 1344 × 756 | Right of Play on wide screens, above Play in portrait |
-| [Genesis Tree](art/genesis.webp) | 1065 × 928 | Party background and a dimmer version behind Arts in Focus mode |
+| [Battle](art/battle.webp) | 1344 × 756 | Behind Play and the automatic battle dashboard |
+| [Genesis Tree](art/genesis.webp) | 1065 × 928 | Field and Party first background, dimmed behind Arts |
 | [Panoramic cover](art/banner.webp) | 2048 × 422 | Patch editor |
 | [Android icon](android/res/drawable-nodpi/mistfall_play.webp) | 1024 × 1024 | Adaptive Android foreground with the supplied gold [lettering](android/res/drawable-nodpi/mistfall_wordmark.webp) layered over the globe |
 
 The [lake](landscape.js) is still used for the offline Party view before a card or sample is opened. The opening plays once when the app loads, can be skipped and respects the browser’s reduced motion setting. All artwork lives outside the game display.
 
-The 1024 × 1024 transparent [Vahn](art/vahn.webp), [Noa](art/noa.webp) and [Gala](art/gala.webp) portraits use individual CSS positioning and a circular crop. The offline bundle holds each WebP once. No file access or network requests are needed to display the art.
+Alpha 12 uses the new transparent [Vahn](art/vahn.webp) and [Gala](art/gala.webp) portraits at 512 × 512, [Noa](art/noa.webp) at 1024 × 1024 and the updated Genesis Tree. Each hero has separate CSS framing for [Party](dashboard.css) and the circular [Arts](style.css) icons. The offline bundle holds each WebP once. No file access or network requests are needed to display the art.
 
 ## UI symbols
 
-[icons.js](icons.js) contains 35 original vector designs on a 24-unit grid. The faceted versions are for dark backgrounds. The outlines use currentColor and work on light buttons or as inactive stars. Run `node export-icons.cjs /path/to/output` to export both sets as individual SVGs. Rebuild the internal UI with `python3 build.py` after changing artwork.
+[icons.js](icons.js) contains 36 original vector designs on a 24-unit grid. The faceted versions are for dark backgrounds. The outlines use currentColor and work on light buttons or as inactive stars. Run `node export-icons.cjs /path/to/output` to export both sets as individual SVGs. Rebuild the internal UI with `python3 build.py` after changing artwork.
 
 ## Recommended future art sizes
 

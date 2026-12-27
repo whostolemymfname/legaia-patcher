@@ -392,31 +392,113 @@ const cardBridge=!integrated&&android&&typeof android.partyCard==='function';
 let linkedCard=cardBridge&&android.hasCard(),busyCard='',records=[],picked=0,example=false;
 let live=false,frame=null,cardTimer;
 let cardMessage='',temporary=false,waitingRecords=null;
-let shownTeam='',shownEnemies='',shownTime='',shownGold;
+let shownTime='',shownGold;
+const tracker=Companion.create(),dashboard=MistDashboard.create($('partyGrid'),$('opponents'),icon,esc);
+let demoFrame=null,deltaTimer,inspected=null;
+function inspectUnit(key){
+ const data=activeParty();
+ if(!data)return;
+ const enemy=/^[0-4]$/.test(key);
+ const unit=enemy?data.enemies[+key]:data.party.find(m=>m.hero===key);
+ if(!unit)return;
+ inspected={key,enemy,battle:data.battle,actorId:unit.actorId};
+ modal('Combatant details',`<div id="unitStats"></div><button class="gold wide" data-action="close">Done</button>`);
+ updateUnit(data);
+}
+function updateUnit(data){
+ if(!inspected||!$('modal').open||$('modaltitle').textContent!=='Combatant details')return;
+ const {key,enemy,battle,actorId}=inspected;
+ const unit=enemy?data?.enemies[+key]:data?.party.find(m=>m.hero===key);
+ if(!unit||unit.actorId!==actorId||data.battle!==battle){inspected=null;$('modal').close();return}
+ const tags=MistDashboard.conditions(unit);
+ const name=unit.name||unit.hero||'Foe '+(+key+1);
+ const title=unit.name&&enemy?name+' · Foe '+(+key+1):name;
+ const state=unit.hp===0?'KO':unit.turn==='command'?'Choosing a command':unit.turn==='action'?'Acting':'';
+ const row=(k,v)=>`<div class="between"><span>${k}</span><b>${esc(v)}</b></div>`;
+ const markup=`<h3>${esc(title)}${unit.hero?' · Lv '+unit.level:''}</h3>
+ ${row('HP',fmt(unit.hp)+' / '+fmt(unit.maxHp)+(unit.pct==null?'':' · '+unit.pct+'%'))}
+ ${!enemy?row('MP',fmt(unit.mp)+' / '+fmt(unit.maxMp)):''}
+ ${unit.ap!=null?row('AP',unit.ap):''}
+ ${unit.exp!=null?row('Total EXP',fmt(unit.exp)):''}
+ ${unit.nextExp>unit.exp?row('EXP to next level',fmt(unit.nextExp-unit.exp)):''}
+ ${state?row('Now',state):''}
+ ${tags.length?row('Status',tags.join(' · ')):''}`;
+ const target=$('unitStats');
+ if(target.innerHTML!==markup)target.innerHTML=markup;
+}
+const boardChoices={
+ combat:['Battle view','Auto','Party first'],
+ layout:['Party cards','Detailed','Compact'],
+ text:['Text size','Normal','Large'],
+ changes:['HP changes','Show','Hide'],
+ textures:['Texture stats','Auto','Full','Compact','Hide']
+};
+const board={combat:0,layout:0,text:0,changes:0,textures:0};
+try{
+ const pref=JSON.parse(localStorage.getItem('mistfall-companion')||'{}');
+ for(const k of Object.keys(board))if(Number.isInteger(pref[k])&&pref[k]>=0&&pref[k]<boardChoices[k].length-1)board[k]=pref[k];
+}catch{}
+function storeBoard(){
+ try{localStorage.setItem('mistfall-companion',JSON.stringify(board))}catch{toast('Companion choices will last for this session.')}
+}
+function boardLink(){return `<button data-action="boardSettings" class="outline wide boardLink">${icon('party')} Companion layout</button>`}
+function boardSettings(){
+ const rows=Object.entries(boardChoices).map(([key,[label,...list]])=>
+  `<div class="liveRow"><strong>${label}</strong><div class="choice" role="group" aria-label="${label}">${list.map((name,i)=>`<button data-board="${key}" data-choice="${i}" aria-pressed="${board[key]===i}">${name}</button>`).join('')}</div></div>`).join('');
+ modal('Companion layout',`<div class="sessionPanel boardOptions">${rows}
+ <p class="quiet">Auto puts enemies first during battle. Party first keeps your heroes above the enemies. Arts stays open until you leave it.</p>
+ <p class="quiet">Automatic texture stats show the full row in the field and a short row during battle. Tap the arrow on the row to change it.</p>
+ <div class="between flow">${live||example?'':'<button class="outline" data-action="tryParty">Preview battle</button>'}
+ <button class="gold" data-action="close">Done</button></div></div>`);
+}
+function updateBoard(key,n){
+ if(!Object.prototype.hasOwnProperty.call(board,key)||!Number.isInteger(n)||n<0||n>=boardChoices[key].length-1)return;
+ board[key]=n;storeBoard();
+ if(page==='party')drawParty();
+}
+function boardState(data){
+ const battle=!!data?.battle,focus=battle&&!board.combat;
+ const state=document.body.dataset;
+ state.board=focus?'battle':battle?'party':data?'field':'waiting';
+ state.density=board.layout?'compact':'detailed';
+ state.typeSize=board.text?'large':'normal';
+ state.live=String(live);
+ state.demo=String(example);
+ const compact=board.textures===2||!board.textures&&battle;
+ $('textureStrip').dataset.compact=String(compact);
+ $('foldStats').setAttribute('aria-expanded',String(!compact));
+ $('foldStats').setAttribute('aria-label',(compact?'Expand':'Collapse')+' texture stats');
+ $('trialBar').hidden=!example;
+ if(example){
+   $('demoMode').textContent=battle?'Field':'Battle';
+   $('demoHit').disabled=!data.party.some(m=>m.hp>0)&&!data.enemies.some(m=>m.hp>0);
+   $('demoHeal').disabled=!data.party.some(m=>m.hp<m.maxHp);
+ }
+}
+function expireChanges(){
+ clearTimeout(deltaTimer);
+ const current=activeParty();
+ if(!current||![...current.party,...(current.enemies||[])].some(m=>m.delta))return;
+ deltaTimer=setTimeout(()=>{
+   if(current!==activeParty())return;
+   const clear=m=>({...m,delta:0});
+   const clean={...current,party:current.party.map(clear),enemies:current.enemies.map(clear)};
+   if(example)demoFrame=clean;else if(live)frame=clean;
+   if(page==='party')drawParty();
+ },1600);
+}
 const partyDemo={
  location:'Rim Elm',frames:2602800,gold:16470,party:[
- {hero:'Vahn',level:24,hp:1180,maxHp:1325,mp:58,maxMp:84,ap:64},
- {hero:'Noa',level:23,hp:436,maxHp:1092,mp:92,maxMp:115,ap:38},
+ {hero:'Vahn',level:24,hp:1180,maxHp:1325,mp:58,maxMp:84,ap:64,turn:"command"},
+ {hero:'Noa',level:23,hp:436,maxHp:1092,mp:92,maxMp:115,ap:38,status:1},
  {hero:'Gala',level:22,hp:1250,maxHp:1460,mp:68,maxMp:90,ap:80}],
- enemies:[{hp:622,maxHp:1350},{hp:148,maxHp:940}],battle:true};
+ enemies:[{name:"Ash Ram",hp:622,maxHp:1350},{name:"Mist Wisp",hp:148,maxHp:940}],battle:true};
 const clock=frames=>[Math.floor(frames/216000),Math.floor(frames/3600)%60,Math.floor(frames/60)%60].map(n=>String(n).padStart(2,'0')).join(':');
 const fmt=n=>n.toLocaleString('en-US');
 const showSave=()=>records.find(s=>s.block===picked)||records[0];
-const activeParty=()=>live?frame:example?partyDemo:showSave();
+const activeParty=()=>live?frame:example?demoFrame:showSave();
 const visible=()=>!document.hidden&&['party','arts'].includes(page);
 function openEditor(){focusMode(false);switchTab('patches');window.scrollTo(0,0)}
-function meter(label,value,max){
- const width=max?Math.min(100,100*value/max):0;
- return `<div class="gauge ${label.toLowerCase()} ${label==='HP'&&width<=25?'critical':''}">
- <div><b>${label}</b><strong>${value} <span>/ ${max}</span></strong></div><i><u style="width:${width.toFixed(1)}%"></u></i></div>`;
-}
-function member(m){
- const element=({Vahn:'flame',Noa:'wind',Gala:'storm'})[m.hero];
- return `<article class="member ${element}">
-  <div class="portrait"><i class="face" aria-hidden="true">${icon(element)}</i><strong>${esc(m.name||m.hero)}</strong><span>Lv ${m.level}</span></div>
-  ${meter('HP',m.hp,m.maxHp)}${meter('MP',m.mp,m.maxMp)}
-  <button data-arts-for="${m.hero}" aria-label="${m.hero} Arts">${icon('swords')} Arts ${m.ap==null?'':`<b>${m.ap} AP</b>`}</button></article>`;
-}
 function drawParty(){
  const data=activeParty(),has=!!data;
  document.body.dataset.companion=String(live||has);
@@ -424,19 +506,16 @@ function drawParty(){
  $('noCard').hidden=has||live||linkedCard;
  $('firstCard').textContent=cardBridge?'Link card':'Open card';
  const waiting=video?.scale?(video.rgb24?'Live · 24-bit video':'Waiting for party'):'SwanStation · Starting';
- $('saveLabel').textContent=live?(has?(data.paused?'Paused':data.battle?'Live · Battle':'Live · Field'):waiting):example?'Sample battle · Simulated':has?'Memory card · Saved party':'Mistfall · SCUS-94254';
- $('scene').textContent=live?(has?data.battle?'Battle status':'Field party':'Live companion'):has?data.location:'Party companion';
+ boardState(data);
+ const foes=data?.battle?data.enemies.filter(e=>e.hp>0&&!(e.status&4)).length:0;
+ const acting=data?.battle?[...data.party,...data.enemies].find(m=>m.turn):null;
+ const actor=acting&&(acting.name||acting.hero||'Foe '+(data.enemies.indexOf(acting)+1));
+ const prefix=example?'Simulated':data?.paused?'Paused':'Live';
+ $('saveLabel').textContent=live||example?(has?prefix+(data.battle?` · ${foes} ${foes===1?'foe':'foes'} standing`:' · Field'):waiting):has?'Memory card · Saved party':'Mistfall · SCUS-94254';
+ $('scene').textContent=live||example?(has?data.battle?'Battle status':data.location||'Field party':'Live companion'):has?data.location:'Party companion';
+ if(acting)$('scene').textContent=actor+(acting.turn==='command'?' · Command':' · Acting');
  $('resources').hidden=!has;
- // Video counters change more often than the party or clock. Keep existing DOM
- // nodes between changes, including the focused control on a party card.
- const team=has?JSON.stringify(data.party):'';
- if(shownTeam!==team){$('partyGrid').innerHTML=has?data.party.map(member).join(''):'';shownTeam=team}
- const foes=has&&data.battle?JSON.stringify(data.enemies):'';
- if(shownEnemies!==foes){
-   $('opponents').innerHTML=foes?data.enemies.map((e,i)=>`<div><span>Foe ${i+1}</span>${meter('HP',e.hp,e.maxHp)}</div>`).join(''):'';
-   shownEnemies=foes;
- }
- $('opponents').hidden=!foes;
+ dashboard(data,!board.changes);updateUnit(data);
  if(has){
    const time=clock(data.frames);
    if(shownTime!==time){$('playTime').innerHTML=icon('clock')+time;shownTime=time}
@@ -488,7 +567,27 @@ function forgetCard(){
  if(linkedCard)return cardAction('clear');
  records=[];picked=0;example=false;cardMessage='';drawParty();
 }
-function sampleParty(){if(live||busyCard||linkedCard)return;example=true;cardMessage='';drawParty()}
+function sampleParty(){
+ if(live||busyCard||linkedCard)return;
+ example=true;cardMessage='';demoFrame=Companion.create().update(partyDemo,0);
+ clearTimeout(deltaTimer);drawParty();
+}
+function sampleChange(action){
+ if(live||!example||!demoFrame)return;
+ const d=demoFrame,t=Companion.create();
+ t.update(d,0);
+ const toggle=action==='mode',heal=action==='heal';
+ const battle=toggle?!d.battle:d.battle;
+ const party=d.party.map((m,i)=>{
+   const change=toggle?0:heal?(i===1?260:70):i===1?-150:-36;
+   return {...m,hp:Math.max(0,Math.min(m.hp+change,m.maxHp)),
+      status:battle&&i===1&&!heal?1:0,turn:battle&&i===(toggle?0:heal?2:1)&&m.hp+change>0?'command':'',
+      exp:3060+i*100,nextExp:3600+i*25,levelExp:2800+i*12};
+ });
+ const enemies=battle?(toggle?partyDemo.enemies:d.enemies.map((m,i)=>({...m,hp:Math.max(0,m.hp-(heal?0:i?84:170))}))):[];
+ demoFrame=t.update({...d,battle,party,enemies},250);
+ expireChanges();drawParty();
+}
 $('saveSlot').onchange=()=>{picked=Number($('saveSlot').value);drawParty()};
 $('cardFile').onchange=async()=>{
  const file=$('cardFile').files[0];if(!file)return;
@@ -635,11 +734,12 @@ function drawLaunch(){
  document.body.dataset.launch=String(show);
  $('noCard').hidden=true;
  $('launcher').hidden=!show;
- $('cardFoot').hidden=!example;
- $('cardTools').hidden=!example;
+ // The interactive preview has its own controls. Hide legacy card actions.
+ $('cardFoot').hidden=true;
+ $('cardTools').hidden=true;
  $('changeCard').hidden=true;
  $('runBar').hidden=!live;
- $('textureStrip').hidden=!live||!canAuto;
+ $('textureStrip').hidden=!live||!canAuto||board.textures===3;
  if(live&&canAuto)refreshAutomatic();
  $('goEditor').hidden=live;
  $('focus').hidden=live;
@@ -1370,6 +1470,7 @@ function liveSettings(){
  modal('SwanStation settings',`<div class="sessionPanel">
  <strong class="liveReadout" id="activeVideo">${esc(videoSummary())}</strong>
  <p id="videoNote" class="quiet">${esc(videoNote())}</p>
+ ${boardLink()}
  ${gpu?`${comparison()}<div class="liveRow"><strong>3D resolution</strong><div class="choice scales">
  ${scales.map(n=>`<button data-scale="${n}" aria-pressed="${selectedScale===n}">${n}×</button>`).join('')}</div></div>`:`<button class="outline wide" data-action="hdPanel">${icon('spark')} HD textures &amp; scan</button>`}
  ${padLink()}
@@ -1413,11 +1514,11 @@ window.mistfallFast=enabled=>{
 
 function gameSettings(){
  if(importing||launchPending||live)return;
- modal('Game & controls',`<h3>Display</h3>
+ modal('Game & controls',`<div class="between flow"><h3>Display</h3><button class="outline" data-action="tryParty">${icon('swords')} Preview battle</button></div>
  <div class="inline flow playPrefs"><button class="ghost" aria-pressed="${two}" data-action="dualOn">Thor · Dual</button>
  <button class="ghost" aria-pressed="${!two}" data-action="dualOff">Single screen</button>
  <button class="ghost" aria-pressed="${touch}" data-action="toggleTouch">Touch pad ${touch?'on':'off'}</button></div>
- <div class="sessionPanel">${dimControls()}${padLink()}${aspectControls()}
+ <div class="sessionPanel">${boardLink()}${dimControls()}${padLink()}${aspectControls()}
  <div class="liveRow"><strong>Fast Boot</strong><div class="choice">
  <button data-boot="fast" aria-pressed="${fastBoot}">Skip BIOS</button>
  <button data-boot="full" aria-pressed="${!fastBoot}">Show BIOS</button></div></div>
@@ -1434,7 +1535,7 @@ function gameSettings(){
  <p>Built with SwanStation (GPLv3) and OpenBIOS (MIT). <a href="${stable}PLAY.md" target="_blank" rel="noreferrer">Source, setup and licenses</a></p>
  <div class="inline flow"><button class="gold" data-action="close">Done</button>
  <button class="ghost" data-action="updates">Updates</button>
- <button class="plain" data-action="tryParty">Sample party</button></div>`);
+ </div>`);
 }
 function preferences(layout,newTouch){
  two=layout;touch=newTouch;keepOptions();drawLaunch();gameSettings();
@@ -1449,6 +1550,7 @@ window.mistfallProgress=percent=>{
 };
 window.mistfallHome=(message,newPack=false)=>{
  const packImport=importing===5||importing===6;
+ tracker.reset();clearTimeout(deltaTimer);demoFrame=inspected=null;
  baseView=false;scanPending=null;scenePending=capturing=false;
  live=example=launchPending=stopped=split=boosted=false;frame=video=null;liveHeroes=[];gameSpeed=importing=0;
  $('deviceBattery').hidden=true;
@@ -1460,6 +1562,7 @@ window.mistfallHome=(message,newPack=false)=>{
  else if(message)toast(message);
 };
 window.mistfallMode=(dual,paused,pad)=>{
+ if(!live||paused!==stopped)tracker.reset();
  if(launchPending){capturing=armScene;armScene=false}
  armScan=false;launchPending=false;live=true;example=false;split=dual;stopped=paused;touch=pad;
  $('deviceBattery').hidden=!batteryAvailable;
@@ -1472,12 +1575,15 @@ window.mistfallStats=(raw,speed,info)=>{
  gameSpeed=speed;video=info;
  if(scanPending===!!video?.scan)scanPending=null;
  // The panel can open before the first GPU frame or while a setting is pending.
- if(graphicsChanged&&$('modal').open&&$('modaltitle').textContent!=='HD textures'&&$('activeVideo')){
+ if(graphicsChanged&&$('modal').open&&$('modaltitle').textContent==='SwanStation settings'&&$('activeVideo')){
    const scroll=$('modal').scrollTop;
    liveSettings();
    $('modal').scrollTop=scroll;
  }
- try{frame=raw.startsWith('{')?JSON.parse(raw):null}catch{frame=null}
+ let parsed=null;
+ try{if(raw.startsWith('{'))parsed=JSON.parse(raw)}catch{}
+ frame=tracker.update(parsed,globalThis.performance?.now()??Date.now());
+ expireChanges();
  const roster=frame?.party?.map(m=>m.hero).filter(n=>Object.prototype.hasOwnProperty.call(Arts,n))||[];
  const changed=roster.length>0&&roster.join()!==liveHeroes.join();
  if(changed)liveHeroes=roster;
@@ -1489,6 +1595,8 @@ Object.assign(actions,{
  gameSettings,playNow,bootMods:()=>boot(true),bootOriginal:()=>boot(false),patchEdit:()=>{$('modal').close();openEditor()},
  gameFile:()=>playerTransfer(1),biosFile:()=>playerTransfer(2),importSave:()=>playerTransfer(3),exportSave:()=>playerTransfer(4),
  dualOn:()=>preferences(true,touch),dualOff:()=>preferences(false,touch),toggleTouch:()=>preferences(two,!touch),
+ boardSettings,foldStats:()=>updateBoard('textures',$('textureStrip').dataset.compact==='true'?1:2),
+ demoReset:sampleParty,demoHit:()=>sampleChange('damage'),demoHeal:()=>sampleChange('heal'),demoMode:()=>sampleChange('mode'),
  tryParty:()=>{$('modal').close();switchTab('party');sampleParty()},
  liveSettings,speedMenu,fastGame:()=>control('forward'),
  toggleMenu:()=>{floating=!floating;updatePrefs()},toggleShortcut:()=>{
@@ -1711,6 +1819,11 @@ document.addEventListener('click',e=>{
  const d=b.dataset;
  try{
    if(d.action){actions[d.action]();return}
+   if(d.inspect!==undefined){inspectUnit(d.inspect);return}
+   if(d.board){
+     const scroll=$('modal').scrollTop;
+     updateBoard(d.board,Number(d.choice));boardSettings();$('modal').scrollTop=scroll;return;
+   }
    if(d.tab){if(d.tab==='arts'&&edition==='Solo'&&page!=='arts')quickArts();else {switchTab(d.tab);if(edition==='Solo')window.scrollTo(0,0)}return}
    if(d.preset){preset(d.preset);if(!e.detail)document.querySelector('[data-preset="'+d.preset+'"]').focus();return}
    if(d.opt){s[d.opt]=d.val;renderControls();renderSummary();if(!e.detail)document.querySelector('[data-opt="'+d.opt+'"][data-val="'+d.val+'"]').focus();return}

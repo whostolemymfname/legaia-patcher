@@ -107,6 +107,13 @@ globalThis.MistIcons=(()=>{
  mark('expand','Full screen',corners,line(edge,2.1,corners)+diamond(12,12,4.2));
  mark('remove','Delete','M4 6H20M9 6V3H15V6M6 9 7 21H17L18 9M10 10V17M14 10V17',
    gem(ice,'M5 8H19L17.5 21H6.5Z','M5 8H9L6 16Z','M19 8 17.5 21H10Z','',edge)+line(ink,1.5,'M10 11V18M14 11V18')+line(edge,2.2,'M4 5H20M9 5V2.5H15V5'));
+ // Horns, cheek plates and a dark central face stay legible on the smallest enemy row.
+ const beast='M2 3 8 7 12 4 16 7 22 3 20 12 17 17 12 22 7 17 4 12Z';
+ const ruby=['#dd6258','#ffb782','#892e46','#ffc19b'];
+ mark('beast','Enemy',beast+'M7 11 10 13M17 11 14 13M10 17H14',
+    gem(ruby,beast,'M2 3 8 7 4 12ZM22 3 16 7 20 12Z','M4 12 12 20 20 12 17 17 12 22 7 17Z')+
+    fill('#331b32','M5 9 10 10 12 8 14 10 19 9 17 14 14 15 12 19 10 15 7 14Z')+
+    line('#ffedb8',1.6,'M7.5 11.5 10 13M16.5 11.5 14 13')+diamond(12,7,2.6,gold));
  function svg(name,mono=false,size=24){
    const item=records[name];
    if(!item)throw Error('Unknown Mistfall icon '+name);

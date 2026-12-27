@@ -1,5 +1,14 @@
 # Mistfall releases
 
+## 0.5.0-alpha.12 · Battle dashboard
+
+- Update from Alpha 10 or 11 on Play using **Update → Download update → Install update**, or [install Mistfall.apk](https://github.com/whostolemymfname/mistfall-legaia-patcher/raw/refs/heads/thor-native/dist/Mistfall.apk) over the existing app.
+- The updated Genesis Tree frames the field view. New Vahn, Noa and Gala portraits appear on party cards and Arts buttons.
+- **Party** follows field and battle automatically. See enemy health, recent damage or healing, low HP and knockouts. Tap a portrait or enemy for details. Open **Arts** to keep a move list on screen.
+- Field cards show EXP remaining when available. Enemy names, status effects and a gold highlight for the current command or action are experimental on SCUS-94254. See the [Thor checks](TESTING.md#alpha-12-quick-check).
+- Try **Settings → Preview battle** with no disc. Use **Companion layout** to choose card order, size, text, HP changes and texture counters. Automatic texture stats shrink in a fight and expand in the field.
+- The [companion model](COMPANION.md#portable-companion) can run outside Android. This build ships for ARM64 Android only.
+
 ## 0.5.0-alpha.11 · Automatic HD
 
 - Use **Update → Download update → Install update** in Alpha 10 or [install Mistfall.apk](https://github.com/whostolemymfname/mistfall-legaia-patcher/raw/refs/heads/thor-native/dist/Mistfall.apk) over your existing player.

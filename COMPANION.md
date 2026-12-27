@@ -1,21 +1,63 @@
 # Party and Arts
 
+**Try it now.** On Play, open **Settings → Preview battle**. Tap **Damage** twice and **Heal** once. Switch to **Field** to check level progress. The reset arrow restores the sample and the sliders open **Companion layout**. Tap **Play** to return. The preview uses fictional enemies and test numbers. It runs offline without opening your game or card.
+
+![Battle dashboard in the lower-screen layout using simulated readings](docs/companion-alpha12.jpg)
+
+*The live layout at 960 × 720 with simulated combat, battery and texture readings.*
+
+## During a fight
+
+Leave **Party** open on the Thor's lower screen. **Auto** shows enemy HP above your heroes during battle. After the fight, the Genesis Tree and EXP progress return. **Party first** keeps the tree and puts your heroes above the enemy row. Neither setting interrupts **Arts**.
+
+| What you see | What it means |
+| --- | --- |
+| Gold border and corner | The game is taking that hero's command or that combatant is acting. The indicator clears when the phase is unclear. It does not predict who goes next. |
+| Enemy name and percentage | Up to five enemy slots. **Foe 1** and similar labels appear if a name is unreadable. A living enemy with very little HP still shows at least 1%. |
+| Red or green number | Net HP lost or gained over about 1.6 seconds of real time. Fast-forward can combine several hits or heals. |
+| Amber HP bar or KO | At or below 25% HP, or zero HP. The standing count excludes enemies at zero HP and enemies turned to Stone. |
+| Status warning | Mistfall recognizes Venom, Toxic, Stone, Rot, Numb, Sleep and Curse. Tap the portrait or enemy to read all detected effects and exact stats. |
+| Arts and AP | Tap the hero's Arts button to jump to their move list. Custom display names keep the original portrait and Arts. |
+
+Choose **Settings → Companion layout** at home or in play. Adjust card size and text independently, hide HP changes, or pick Auto, Full, Compact or Hide for texture statistics. The chevron on the texture row saves a fixed size. Choose Auto to restore automatic folding in battle. On small screens, scroll vertically for additional cards or tap a combatant to see omitted values.
+
+## Reading your game
+
+![The Genesis Tree and three new portraits in the field preview](docs/field-alpha12.jpg)
+
+*Use the Field button in the sample to see the new artwork and EXP bars.*
+
 [Install Mistfall](PLAY.md). The embedded player reads small sections of PS1 memory between frames, about four times a second, after SwanStation identifies the US disc. No external connection is needed. The companion only reads. Selected gameplay patches run separately.
 
 - On a fresh game, the [initial party table](https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/formats/new-game-table.md) already contains three records. Mistfall checks the [opening scenes](https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/cutscene/opening.md) and story flags to show Vahn alone while that table is still prefilled. Party and Arts then use the active roster. Between readings, Arts keeps the last known names without guessing AP.
 - The US [initialization routine](https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/formats/new-game-table.md) seeds 500 G. The reported menu balance is 0 G during the opening. While Vahn is alone in the recognized opening field scenes, the companion shows that initial 500 as 0. This display rule ends with the house event in town. It leaves battles, other balances, later visits, saves and game memory alone.
-- Field readings show level, HP, MP, AP when valid, gold and play time. Battle readings switch to active actor records and include up to five enemy health bars.
-- Invalid modes, incomplete actor tables or an unfamiliar layout bring back the waiting screen. AI guests do not have Arts lists. Enemy labels use battle slots.
+- Field readings show level, HP, MP, AP when valid, gold and play time. When valid EXP counters are available, each field card shows EXP remaining. The progress bar requires a recognizable level threshold. Tap the portrait for total EXP. Level 99 shows **Max level**.
+- Invalid modes, incomplete actor tables or an unfamiliar layout bring back the waiting screen. AI guests do not have Arts lists. A missing name or EXP value leaves the other readings available.
 - Tap **Arts** on a party member to filter moves by direction and compare costs with current AP. Stars save favorites locally. AP alone cannot determine unlocks, equipment effects or input space.
 - **Settings → Dim lower screen → After 1 min** darkens the lower panel after a minute of play without companion touch input. Touch to wake and use a control. The setting is optional.
 - The top screen runs the game. Mistfall tries a second Android presentation or a private second activity. If neither is available, swipe across the game to pause and open Party. A right swipe on Party resumes the game.
 - The device battery appears beside Party and Arts during play. Android supplies the percentage and charging state while the app is visible. These values stay in memory and are excluded from HD reports.
 - On Party, tap **Original / HD** to compare textures at your current resolution. Tap the [texture counters](PLAY.md#automatic-hd) for automatic builds, reuse, active pack pages and saved library size.
 - **Settings** shows the current SwanStation renderer, frame size, texture filter and speed controls. See the [controls and graphics guide](PLAY.md#controls-and-screens).
-- To see the layout before importing a disc, choose **Settings → Sample party**. This is simulated data. Tap **Play** in the top navigation to return.
 
 ## Implementation
 
 [LiveParty](android/src/com/mistfall/legaia/LiveParty.java) validates a two MiB buffer, field mode, seat IDs, actor pointers and HP. [LiveLinkProbe](android/tests/LiveLinkProbe.java) tests synthetic field and battle data. Actual US game readings still need [verification](TESTING.md).
 
 - Community documentation for [US memory layout](https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/reference/memory-map.md), [mode and seat globals](https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/reference/memory-map/gp-globals.md), [battle actors](https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/battle.md), [Arts gauge](https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/arts-command-gauge.md) and [card format](https://github.com/AndrewAltimit/legend-of-legaia-re/tree/main/crates/save/src/card).
+
+### US data and limits
+
+The [character record](https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/formats/save-record.md) supplies total and next EXP at offsets `+0` and `+4`. For the bar, Mistfall reproduces the [US threshold calculation](https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/level-up.md) and checks it against the next value before using the previous level's threshold. The remaining amount always comes from the two game counters. Invalid readings are omitted.
+
+The [monster record and actor table](https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/battle.md) provide names and battle stats. Only short printable labels with a letter and a valid pointer are accepted for enemies. The [round loop](https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/battle-round-loop.md) describes the status bits. The active slot only counts during selected [command states](https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/battle-command-flow.md) and [action states](https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/battle-action/state-table.md). Very short actions can fall between samples. Names, effects, active slots and EXP still need comparison with the retail game on the Thor.
+
+## Portable companion
+
+[companion.js](companion.js) has no Android, browser or emulator dependency. A host creates a tracker with `Companion.create()` and calls `update(snapshot, monotonicMilliseconds)`. Pass `null` while loading and call `reset()` when the game closes or a session changes. The output adds `pct` and a signed `delta` to each combatant. The tracker drops history across pauses, transitions, time jumps, changed slots and invalid samples.
+
+- A snapshot supplies `battle`, `paused`, `frames`, `gold`, `party` and `enemies`. Hero rows carry the canonical `hero` key, `level`, `hp`, `maxHp`, `mp` and `maxMp`, plus optional `ap`, `exp`, `nextExp` and `levelExp`.
+- Enemy rows carry `hp` and `maxHp`. A host should give each enemy a stable `actorId` for that encounter. This distinguishes enemies sharing the same name and HP. Both rows can supply `name`, `status` and `turn` (command or action).
+- [dashboard.js](dashboard.js) renders the result in a browser view. [The integration test](android/tests/companion-integration.cjs) exercises the Java reader and the shared model together without a disc. Run `node companion-test.cjs` and `node android/tests/companion-integration.cjs` with Node and a JDK.
+
+A Windows or macOS companion window and a swipeable iOS view could use the same tracker and fixtures. Those hosts would still need emulator, display, input, file and lifecycle integration. Alpha 12 ships on ARM64 Android.

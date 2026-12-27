@@ -49,12 +49,30 @@ public final class LiveLinkProbe {
         ram.putInt(0x8459c,1223);
         String field = LiveParty.read(ram, false);
         check(field.contains("\"gold\":1223") && field.contains("\"hp\":250"));
+        // The cumulative amount, threshold and level start are independent.
+        ram.putInt(0x84708,68).putInt(0x8470c,121);
+        check(LiveParty.read(ram,false).contains("\"exp\":68,\"nextExp\":121,\"levelExp\":0"));
+        ram.putInt(0x84708,244).putInt(0x8470c,365).put(0x84838,(byte)2);
+        check(LiveParty.read(ram,false).contains("\"exp\":244,\"nextExp\":365,\"levelExp\":121"));
+        ram.putInt(0x8470c,400);
+        check(!LiveParty.read(ram,false).contains("\"levelExp\""));
+        ram.putInt(0x8470c,244);
+        check(!LiveParty.read(ram,false).contains("\"nextExp\""));
+        ram.putInt(0x8470c,0).put(0x84838,(byte)99);
+        check(LiveParty.read(ram,false).contains("\"exp\":244}"));
+        ram.put(0x84838,(byte)1).putInt(0x84708,0);
         scene(ram,"map01");
         party(ram,"Vahn");
         ram.put(0x84594,(byte)2);
         party(ram,"VahnNoa");
         ram.put(0x84594,(byte)3);
         party(ram,"VahnNoaGala");
+        ram.putShort(0x70a2c+40,(short)125).putShort(0x70a2c+80,(short)251);
+        ram.putInt(0x84b1c,242).putInt(0x84b20,336).put(0x84c4c,(byte)2);
+        ram.putInt(0x84f30,282).putInt(0x84f34,394).put(0x85060,(byte)2);
+        String curve=LiveParty.read(ram,false);
+        check(curve.contains("\"exp\":242,\"nextExp\":336,\"levelExp\":102"));
+        check(curve.contains("\"exp\":282,\"nextExp\":394,\"levelExp\":140"));
         ram.putInt(0x84598,0x03010002);
         party(ram,"GalaVahnNoa");
         ram.put(0x84599,(byte)2);
@@ -73,6 +91,32 @@ public final class LiveLinkProbe {
         String battle = LiveParty.read(ram, true);
         check(battle.contains("\"paused\":true") && battle.contains("\"ap\":80") &&
               battle.contains("\"enemies\":[{\"hp\":113") && !battle.contains("\"hp\":250"));
+        int ctx=0xeb654;
+        ram.putInt(0x1c9348,0x80110000).putInt(0x110000,0x80110103);
+        ByteBuffer copy=ram.duplicate();
+        copy.position(0x110103);
+        copy.put("Ash Ram\0".getBytes(StandardCharsets.US_ASCII));
+        ram.put(ctx+6,(byte)0x50).put(ctx+19,(byte)0).putShort(0xec9e8+0x16e,(short)0x402);
+        ram.putShort(0xed264+0x16e,(short)0x8800);
+        String selecting=LiveParty.read(ram,false);
+        check(selecting.contains("\"status\":1026,\"turn\":\"command\""));
+        check(selecting.contains("\"name\":\"Ash Ram\",\"status\":2048"));
+        ram.put(ctx+19,(byte)3);
+        check(!LiveParty.read(ram,false).contains("\"turn\"")); // Enemy never receives commands
+        ram.put(ctx+6,(byte)0xff).put(ctx+7,(byte)0x1e);
+        check(LiveParty.read(ram,false).contains("\"status\":2048,\"turn\":\"action\""));
+        ram.put(ctx+7,(byte)0x50);
+        check(!LiveParty.read(ram,false).contains("\"turn\""));
+        ram.put(ctx+7,(byte)0x28).putShort(0xed264+0x16e,(short)4);
+        check(!LiveParty.read(ram,false).contains("\"turn\""));
+        ram.put(ctx+6,(byte)0x1e).putShort(0xed264+0x16e,(short)0);
+        check(!LiveParty.read(ram,false).contains("\"turn\""));
+        ram.put(0x110104,(byte)'"');
+        check(!LiveParty.read(ram,false).contains("\"name\""));
+        ram.putInt(0x110000,0x801ffffd);
+        check(!LiveParty.read(ram,false).contains("\"name\""));
+        ram.putInt(0x1c9348,1);
+        party(ram,"Vahn");
         ram.put(0x84598,(byte)1).put(0xeb654,(byte)2).putInt(0x7bd10,0x00000402);
         party(ram,"Noa"); // Terra is an AI guest, not a second hero.
         ram.put(0x84594,(byte)2).putInt(0x84598,0x00000200).putInt(0x7bd10,0x00000103);

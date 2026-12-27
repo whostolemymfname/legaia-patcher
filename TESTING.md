@@ -1,8 +1,24 @@
-# Mistfall 0.5.0-alpha.11
+# Mistfall 0.5.0-alpha.12
+
+## Alpha 12 quick check
+
+1. Back up your card, quit and update over the existing player. Check **v0.5.0-alpha.12**, your saved game, controller mapping, HD library and graphics settings.
+2. From Play, open **Settings → Preview battle**. Check the three new portraits, tap **Damage**, then **Heal**. Look for red and green numbers. Tap an enemy and a portrait. Check **Field** for the new Genesis Tree and EXP bars. Reset the sample and use **Play** to exit.
+3. Start a real US save. On **Party**, compare hero names, HP, MP, gold and EXP remaining with the game. A new game should have only Vahn in the roster. Ignore the other heroes in the background painting.
+4. At normal speed, enter a fight. Check the enemy count and names against the target picker, who is outlined in gold during commands and actions, and any status effects. If a name fails, the HP gauge should remain. Watch an enemy take damage, heal a hero and check for KO. Tap an enemy during the fight and watch the values change. The details should close when the actor goes away.
+5. Open a hero's **Arts** list and finish the battle. Confirm Arts stays open. Go back to **Party**. The enemy bars should be gone, EXP should reflect the reward and the full texture row should return in Auto. Check Original and HD.
+6. Try **Settings → Companion layout → Party first**, **Compact** cards and **Large** text. Quit and relaunch to check persistence. Test a single display by swiping into the paused battle and back to the game. Tiny screens may scroll vertically.
+7. If anything looks wrong, note the enemy or hero name, what the game displayed and what Party displayed. No screenshot or game files needed.
+
+### Alpha 12 desktop results
+
+- The Java reader and platform-independent companion model passed 89 synthetic readings, including field transitions, one to five foes, damage, healing, KO, actor changes, invalid reads, pause and recovery. Separate reader tests exercise EXP, status flags, phase selection, optional names and invalid pointers.
+- Chromium with a simulated Android bridge exercised the bundled interface at 17 sizes between 320 × 600 and 1280 × 720. The default layout fit three heroes and five foes at 640 × 480, 720 × 540, 960 × 720 and 1080 × 810. Touch checks covered the preview, details, Arts, settings persistence, texture folding and a single display.
+- The APK build checks the embedded UI and signature. All retail game readings, Android installation, actual dual screens and performance still need a Thor check.
 
 ## Alpha 11 quick check
 
-1. Back up the card and quit. From Alpha 10, use **Update → Download update → Install update** or install [Mistfall.apk](https://github.com/whostolemymfname/mistfall-legaia-patcher/raw/refs/heads/thor-native/dist/Mistfall.apk) over the existing app. Check **v0.5.0-alpha.11** and your saved game, installed pack and gallery.
+1. Back up the card and quit. From Alpha 10, use **Update → Download update → Install update** or install [Mistfall.apk](https://github.com/whostolemymfname/mistfall-legaia-patcher/raw/refs/heads/thor-native/dist/Mistfall.apk) over the existing app. Check **v0.5.0-alpha.12** and your saved game, installed pack and gallery.
 2. Select **5× Clarity**, **Fixed**, **Sharp**, **Smart** and **Game textures → Original** in Visuals. Leave scanning and capture off. Start a game, load a save and walk outside. Check that Active stays at zero.
 3. Tap **HD** in Party while standing near a wall or path. Walk around for 10–20 seconds, then enter a house. Tap the [counters](PLAY.md#automatic-hd). Check for automatic builds or reuse. If your pack already matches, look for active pack pages and try another area. Watch speed, sound, text, colors and seams in a battle, the menu and a new town.
 4. Switch **Original → HD** in the same spot and move a few steps each time. Check that Active drops to zero in Original, Storage stays put and the measured resolution and filter are unchanged. Repeat on a single screen by swiping in. Check **Original 1×** separately and return to **Enhanced**.
@@ -27,7 +43,7 @@ Desktop verification used a 39-page capture with 24 matches, including 3 ground,
 
 ## Alpha 9 quick check
 
-1. Back up your card and install over the built-in player. Confirm **v0.5.0-alpha.11** on Play and check your previous filter, patches, card and HD pack.
+1. Back up your card and install over the built-in player. Confirm **v0.5.0-alpha.12** on Play and check your previous filter, patches, card and HD pack.
 2. In **Visuals**, use **5× Clarity**, **Sharp**, **16:9** and **Fixed 5×**. Walk past a fence in Rim Elm. In the companion’s **Settings → Screen filter**, switch between **Crisp** and **Smart** and repeat the walk. Compare motion, fine lines and text. Try **Sharpen → Mild** and look for **Smart+** beside the frame size.
 3. Try **Original 1×**, then **Enhanced**. Quit and relaunch to check the filter persists. Try the same controls on a single screen. Check movies, menus, battle HUDs and transitions for stale pixels or new borders.
 4. Turn on **Adaptive** and play a demanding area at normal speed. The scale should hold on brief dips and change in single steps after sustained slowdowns. Fast-forward must not trigger a change. Return to Fixed before comparing filters.
@@ -50,7 +66,7 @@ Desktop verification used a 39-page capture with 24 matches, including 3 ground,
 
 ## Earlier feature checks
 
-1. Export a card backup, then update over the existing app. Confirm the globe icon opens Mistfall and the home screen says **v0.5.0-alpha.11**. Focus Settings with the controller. There should be space above its border on both displays.
+1. Export a card backup, then update over the existing app. Confirm the globe icon opens Mistfall and the home screen says **v0.5.0-alpha.12**. Focus Settings with the controller. There should be space above its border on both displays.
 2. Tap **Update**. When this is the current release, expect a current-version message. Check offline behavior and retry. Once a newer signed version exists, verify the download, Android confirmation and cancellation. Back out of the installer to test that your game and card stay available.
 3. Try the [Rim Elm pilot](PLAY.md#rim-elm-pilot). Capture one exterior, compare a page in both modes, assign a category and select it. Save normally and quit. Confirm that your selection remains and build the pack. Return to the same position at 3× or 5×. Look for an increasing **indexed draws matched** counter and compare the roofline or wall with the pack enabled and disabled.
 4. Repeat on one screen. Check that opening the gallery leaves the game paused, that the capture option resets next session and that an empty capture preserves the previous gallery. Check text, transparency, speed and color. Export an HD report while still in the game. Keep disc, saves and BIOS private.
@@ -82,7 +98,7 @@ Use your own US SCUS-94254 CHD and keep the original card. Start with a fresh ga
 
 1. **Boot.** With both screens active, open Mistfall on the upper display. Choose CHD. Cancel once and retry. Confirm the title and the default 3× Balanced, Original and Dual screen settings. Tap Play. Check for the title screen, music, working D-pad and Cross. For a black screen try 1× Compatibility and your own US BIOS.
 2. **Two displays.** The game should stay on top. Touch Party and Arts below and verify the controller still reaches the game. Pause, resume, cover the lower panel and return. If the lower panel never appears, swipe across the game and report the Thor firmware and display mode.
-3. **Live data.** Load a regular save or reach the field. Compare party level, HP, MP and gold. In battle check AP, foe damage and party order. Tap a hero for Arts. Compare AP after Spirit. Check that the party returns after the fight. Menus or unmapped modes can show a waiting screen.
+3. **Live data.** Load a regular save or reach the field. Compare party level, HP, MP and gold. In battle check AP, foe damage and party order. Tap a hero's Arts button. Compare AP after Spirit. Check that the party returns after the fight. Menus or unmapped modes can show a waiting screen.
 4. **Save round trip.** Make a normal save into a spare slot. Wait for the save to finish. Quit, export the card under a new filename and close the app. Relaunch and verify you can load it. Compare the original DuckStation card against your backup. Avoid overwriting your original files.
 5. **Patch toggle.** On a copy of one save, compare the same battle with Original, Restored via Play patched, and Restored via Play original. Restored should raise EXP roughly a third and double battle gold. Check that the original run returns to baseline. Do not save over the baseline.
 6. **Single display.** Choose Single from the companion or launch with Single screen. Swipe on the game to pause. Swipe right on Party to resume. Check the touch controls and Quit confirmation. Repeat after a sleep and wake cycle.
@@ -91,7 +107,7 @@ Use your own US SCUS-94254 CHD and keep the original card. Start with a fresh ga
 ## Artwork checks
 
 - Cold-start the app. Tap to skip the orb and gold lettering. Check the battle scene behind Play, the four shortcuts, and the wide cover in Patches. Switch back to Play and confirm the splash stays dismissed. Launch the game. The upper display should remain clear of artwork.
-- Confirm the Genesis Tree appears behind Party and faintly behind Arts. All three heroes are part of the painting. Only Vahn should have a card and Arts selector at the start. Check the three badges in Settings → Sample party. Tap the Arts star twice and confirm that the empty outline and gold favorite are easy to tell apart.
+- Confirm the Genesis Tree appears behind Party and faintly behind Arts. All three heroes are part of the painting. Only Vahn should have a card and Arts selector at the start. Check the three badges in Settings → Preview battle. Tap the Arts star twice and confirm that the empty outline and gold favorite are easy to tell apart.
 - Recheck the pause and fast-forward icons on the lower display. During a battle, check both enemy gauges remain readable. On a single screen swipe to open the companion and check that Back to game resumes play.
 
 ## Verified outside the Thor

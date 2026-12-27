@@ -2,11 +2,11 @@
 
 [Download Mistfall.apk](https://github.com/whostolemymfname/mistfall-legaia-patcher/raw/refs/heads/thor-native/dist/Mistfall.apk) · [Changes](CHANGELOG.md) · [Device checks](TESTING.md)
 
-This is **0.5.0-alpha.11** for ARM64 Android. The integrated player updates in place. Mistfall includes SwanStation, the PS1 emulator, and OpenBIOS. Supply your own US Legend of Legaia disc image. No separate emulator, network commands, folder link or cheat import is needed.
+This is **0.5.0-alpha.12** for ARM64 Android. The integrated player updates in place. Mistfall includes SwanStation, the PS1 emulator, and OpenBIOS. Supply your own US Legend of Legaia disc image. No separate emulator, network commands, folder link or cheat import is needed.
 
-**Updating from Alpha 10** — Back up your memory card, quit the game and tap **Update → Download update → Install update** on Play. Android handles the final install.
+**Updating from Alpha 10 or 11** — Back up your memory card, quit the game and tap **Update → Download update → Install update** on Play. Android handles the final install.
 
-**Updating from Alpha 9 or earlier** — Back up your card and quit the game. Your updater uses the previous repository name. Install the APK linked above over the built-in player so Android keeps your saves and gallery. Confirm **v0.5.0-alpha.11** on Play. Future checks use **Update → Download update → Install update** at the new repository.
+**Updating from Alpha 9 or earlier** — Back up your card and quit the game. Your updater uses the previous repository name. Install the APK linked above over the built-in player so Android keeps your saves and gallery. Confirm **v0.5.0-alpha.12** on Play. Future checks use **Update → Download update → Install update** at the new repository.
 
 ## First launch
 
@@ -20,7 +20,7 @@ This is **0.5.0-alpha.11** for ARM64 Android. The integrated player updates in p
 
 The orb and gold lettering appear briefly when the app opens. Tap to skip. Play uses the battle illustration, with shortcuts for Visuals, Patches, Display and Arts. On a narrow phone, scroll down for Settings. The patch editor keeps the wide cover.
 
-Choose **Settings → Sample party** to preview the Genesis Tree and three sample cards. Tap **Play** in the toolbar to return home. During gameplay, all three heroes are in the background painting. The cards and Arts tabs show the active roster. The flame marks Vahn, the wind marks Noa and the lightning bolt marks Gala.
+Choose **Settings → Preview battle** to try a simulated fight. Tap **Field** for the Genesis Tree and EXP progress. Tap **Play** in the toolbar to return home. During gameplay, all three heroes are in the background painting. The cards and Arts tabs show the active roster. The flame marks Vahn, the wind marks Noa and the lightning bolt marks Gala.
 
 - Use the D-pad or left stick, Start, Select and the shoulder buttons. Android A, B, X and Y map to Cross, Circle, Square and Triangle. Button labels can differ with the Thor's controller layout. Turn on the touch pad in Settings if needed.
 - On a usable second display, **Party** and **Arts** appear below the game. Tap a hero's Arts to see AP costs. Swipe between the two views. **Pause** stops the game. **Single** brings the companion back to the game display.
@@ -33,6 +33,15 @@ Choose **Settings → Sample party** to preview the Genesis Tree and three sampl
 - Changes apply immediately and persist across launches. **Reset defaults** restores all bindings and turns L3 fast-forward back on. R3 starts unassigned.
 - If the lower panel is unavailable, use the single-screen controls. Open Mistfall from the top screen with the lower screen turned on before starting a dual session. Other connected displays may affect which display Android exposes.
 - **Waiting for your party** is expected during boot, menus, transitions and unsupported scenes. Compare the first field and battle readings against the game. The numbers need verification on retail hardware. See [companion details](COMPANION.md).
+
+## Battle dashboard
+
+On **Party**, the lower screen follows the fight. The top screen stays clear. On a single display, swipe into the companion to see the paused battle. Check the [illustrated guide](COMPANION.md) for the readings available on the US disc.
+
+- Tap an enemy or a hero's portrait to see their full readings. In dual mode the details follow changes while the game runs. Tap **Done** to go back. Tap **Arts** on a hero for their moves.
+- Red and green numbers show the net HP lost or gained in about 1.6 seconds. Several attacks can add up, especially during fast-forward. The gold outline shows command selection or action when recognized.
+- **Settings → Companion layout** offers **Auto** or **Party first**, **Detailed** or **Compact** cards, larger type, optional HP changes and texture display preferences. The same settings work inside the preview. Mistfall remembers them locally.
+- With **Texture stats → Auto**, the counters collapse during a battle. **Original / HD** stays accessible. Use the chevron to keep a full or compact row, or select **Auto** again in Companion layout.
 
 ## Picture shape
 

@@ -12,6 +12,10 @@ python3 android/build_apk.py --local --keystore /private/test.p12 --password-fil
 
 The local package goes to `android/build/local.apk`. Use a separate test device if your signing certificate differs. Uninstalling an existing package erases its private files. Export your card first. The release build omits `--local`, verifies the pinned signing identity and outputs `dist/Mistfall.apk`. Check an existing release with `python3 android/build_apk.py --verify`. The verifier needs Python and the SDK build tools.
 
+## Companion tests
+
+From the repository root, run `node companion-test.cjs` to exercise the platform-independent model and `node android/tests/companion-integration.cjs` to pass synthetic US field and battle data from the Java reader through that same model. The latter also needs `java` and `javac` on PATH. Neither requires an Android SDK or a game. The signed build runs both tests plus `LiveLinkProbe` and UI interaction checks. See the [snapshot contract](../COMPANION.md#portable-companion).
+
 ## Publishing updates
 
 Match `version` and `versionCode` in the manifest and `version.json`. Increment the code for every release. The signed build computes `sha256` from the final APK. Publish the manifest, source, `version.json` and APK in the same commit on `thor-native`. The verifier checks the digest and rebuilds the internal UI to compare with the APK. Keep `com.mistfall.legaia.play` and the release signer stable for in-place updates. Legacy standalone bundles are frozen in [the archive](../archive/README.md). Local test builds leave release metadata alone.

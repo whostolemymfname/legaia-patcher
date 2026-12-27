@@ -7,7 +7,8 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'">
 <title>Mistfall · Legend of Legaia</title>
 <style>/* ARTWORK */
-/* STYLE */</style>
+/* STYLE */
+/* DASHSTYLE */</style>
 </head>
 <body data-edition="@EDITION@">
 <div id="opening" aria-hidden="true"><div class="crest"></div></div>
@@ -19,6 +20,7 @@
 <button id="playerBack" class="gold" data-action="showParty" data-icon="play" hidden>Play</button></div>
 </header>
 <main class="wrap">
+<div class="companionHead">
 <div class="companionBar">
   <strong data-icon="spark"><span id="playerTitle">Mistfall</span></strong>
   <div class="inline">
@@ -47,6 +49,7 @@
  </div>
  <button class="ghost" data-action="liveSettings" data-icon="gear" id="runSettings" aria-label="SwanStation settings">Settings</button>
  <button class="plain" data-action="stopGame">Quit</button>
+</div>
 </div>
 <section class="hero">
 <canvas id="mist" aria-hidden="true"></canvas>
@@ -127,15 +130,27 @@
     <button class="plain" data-action="gameSettings" data-icon="gear">Settings</button>
    </div>
  </div>
+ <div id="trialBar" hidden>
+   <button class="ghost" data-action="demoMode" id="demoMode">Field</button>
+   <button class="ghost" data-action="demoHit" id="demoHit">Damage</button>
+   <button class="ghost" data-action="demoHeal" id="demoHeal">Heal</button>
+   <button class="ghost" data-action="demoReset" data-icon="reset" aria-label="Reset sample"></button>
+   <button class="ghost" data-action="boardSettings" data-icon="tune" aria-label="Companion layout"></button>
+ </div>
+ <div id="encounter">
+  <div id="opponents" hidden></div>
+  <div id="partyGrid"></div>
+ </div>
  <div id="textureStrip" hidden>
   <button class="plain" data-action="hdPanel" id="autoReadout" aria-label="Texture statistics and library">
    <span class="autoTitle" data-icon="spark" id="autoMark"><b id="stripTitle">Textures</b></span>
    <span class="autoMetric"><b id="seenNow">0</b>Found</span>
    <span class="autoMetric"><b id="madeNow">0</b>Built</span>
-   <span class="autoMetric"><b id="activeNow">0</b>Active</span>
+   <span class="autoMetric activeMetric"><b id="activeNow">0</b>Active</span>
    <span class="autoMetric"><b id="sizeNow">0 MiB</b>Storage</span>
   </button>
   <div class="choice" role="group" aria-label="Game textures"><button id="normalTextures" data-hd="0">Original</button><button id="hdTextures" data-hd="1">HD</button></div>
+  <button id="foldStats" class="plain" data-action="foldStats" aria-label="Collapse texture stats" aria-expanded="true"><i></i></button>
  </div>
  <div id="emptyLive" class="panel pad" hidden><strong>Waiting for your party</strong><p>Start or load your game. Stats appear in the field and during battles.</p></div>
  <div id="noCard" class="panel">
@@ -147,8 +162,6 @@
    </div>
    <p class="swipeHint">Swipe between Party, Arts and Visuals.</p>
  </div>
- <div id="partyGrid"></div>
- <div id="opponents" hidden></div>
  <div id="cardTools" hidden>
   <select aria-label="Choose a save by play time" id="saveSlot"></select>
   <button class="outline" data-action="refreshCard" id="refreshCard" data-icon="reset">Refresh</button>
@@ -210,5 +223,7 @@
 <script>/* LANDSCAPE */</script>
 <script>/* CARD */</script>
 <script>/* ICONS */</script>
+<script>/* COMPANION */</script>
+<script>/* DASHBOARD */</script>
 <script>/* APP */</script>
 </body></html>
