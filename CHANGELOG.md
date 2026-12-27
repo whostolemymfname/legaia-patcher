@@ -1,5 +1,13 @@
 # Mistfall releases
 
+## 0.5.0-alpha.8 · Rim Elm pilot and in-app updates
+
+- Capture a scene and inspect 4-bit and 8-bit texture pages with their game palettes. Label pages, compare previews, and turn selected pages into a local 2× Scale2x pilot pack. [Rim Elm walkthrough](PLAY.md#rim-elm-pilot).
+- Render matching full-color PNGs at draw time. The game keeps control of transparency and blending. The CSV scanner and direct-color upload replacements remain available separately.
+- Added the installed version and **Update** to Play. The app can download a newer signed release, verify it and open the Android installer for confirmation. The installer requires Android’s install-from-this-source permission.
+- Separated the Settings focus outline from the tiles above it. Both round and regular Android launcher icons use the Mistfall globe.
+- Export your card and install this signed APK over the previous Mistfall Play. [Thor checklist](TESTING.md).
+
 ## 0.5.0-alpha.7.1 · Texture scanner and controller mapping
 
 - **L3** toggles fast-forward by default. An existing preference to disable the shortcut is preserved. In **Settings → Controller mapping**, swap buttons, move fast-forward or leave a button unassigned. Changes work during play and persist on restart.

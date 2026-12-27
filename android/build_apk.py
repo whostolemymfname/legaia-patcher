@@ -1,5 +1,6 @@
 """Build or verify Mistfall Play with Android SDK and NDK tools, fetching a pinned SwanStation source archive."""
 import argparse
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -34,7 +35,11 @@ NATIVE = ('lib/arm64-v8a/libswancore.so', 'lib/arm64-v8a/libmistfall.so')
 
 def verify(path, tool, official=True):
     meta = ET.parse(MANIFEST).getroot().attrib
-    version = json.loads((ROOT/'version.json').read_text())['version']
+    release = json.loads((ROOT/'version.json').read_text())
+    version = release['version']
+    check(release['versionCode'] == int(meta[ANDROID+'versionCode']), 'Unexpected version code')
+    if path == APP:
+        check(hashlib.sha256(path.read_bytes()).hexdigest() == release.get('sha256'), 'Stale update digest')
     check(meta[ANDROID+'versionName'] == version, 'Manifest and editor versions differ')
     info = run(*tool('aapt'), 'dump', 'badging', path, capture=True)
     for key in ["name='com.mistfall.legaia.play'", "versionName='"+version+"'",
@@ -43,12 +48,14 @@ def verify(path, tool, official=True):
                 "native-code: 'arm64-v8a'", "sdkVersion:'26'", "targetSdkVersion:'34'"]:
         check(key in info, 'Missing package metadata '+key)
     permissions = [line.split("'")[1] for line in info.splitlines() if line.startswith('uses-permission')]
-    check(permissions == ['android.permission.INTERNET'], 'Unexpected permissions')
+    check(permissions == ['android.permission.INTERNET','android.permission.REQUEST_INSTALL_PACKAGES'], 'Unexpected permissions')
     with ZipFile(path) as package:
         # aapt may append the implicit API qualifier to drawable-nodpi.
         icon_paths = [f'res/drawable-nodpi{suffix}/{LAUNCHER.name}' for suffix in ('', '-v4')]
         icon = next((name for name in icon_paths if name in package.namelist()), None)
-        check(icon and f"icon='{icon}'" in info, 'Unexpected Android launcher icon')
+        adaptive = 'res/mipmap-anydpi-v26/mistfall.xml'
+        check(icon and adaptive in package.namelist() and f"icon='{adaptive}'" in info, 'Unexpected Android launcher icon')
+        check(LAUNCHER.read_bytes() == (ROOT/'art/orb.webp').read_bytes(), 'Expected Mistfall globe')
         check(package.read(icon) == LAUNCHER.read_bytes(), 'Launcher artwork mismatch')
         for lib in NATIVE:
             header = package.read(lib)[:20]
@@ -64,7 +71,7 @@ def verify(path, tool, official=True):
         check(package.getinfo('resources.arsc').compress_type == ZIP_STORED, 'Compressed resources')
         check(len(package.namelist()) == len(set(package.namelist())), 'Duplicate files')
         check(all(n in NATIVE or n in ('assets/ThirdParty.txt', 'AndroidManifest.xml', 'classes.dex', 'resources.arsc',
-                        'assets/Mistfall-Thor.html', icon)
+                        'assets/Mistfall-Thor.html', icon, adaptive)
                   or n.startswith('META-INF/') for n in package.namelist()), 'Unexpected file in APK')
     run(*tool('zipalign'), '-c', '4', path)
     report = run(*tool('apksigner'), 'verify', '--verbose', '--print-certs', path, capture=True)
@@ -124,7 +131,8 @@ def main():
             '-bootclasspath', jar, '-d', classes, *sorted((HERE/'src').rglob('*.java')))
         run('javac', '-parameters', '-source', '8', '-target', '8', '-encoding', 'UTF-8', '-bootclasspath', jar,
             '-classpath', classes, '-d', tests, *sorted((HERE/'tests').glob('*.java')))
-        for probe in ('LiveLinkProbe', 'ManagedProfileTest', 'PlayerPadTest', 'StorageTest', 'PlaybackTest', 'TexturePackTest'):
+        for probe in ('LiveLinkProbe', 'ManagedProfileTest', 'PlayerPadTest', 'StorageTest', 'PlaybackTest', 'TexturePackTest',
+                      'TextureGalleryTest', 'PlayUpdateTest'):
             run('java', '-cp', os.pathsep.join(map(str, (tests, classes, jar))), 'com.mistfall.legaia.'+probe)
         run(*tool('d8'), '--min-api', '26', '--lib', jar, '--output', stage,
             *sorted(classes.rglob('*.class')))
@@ -140,6 +148,11 @@ def main():
             '--ks-pass', 'file:'+str(password), '--out', signed, aligned)
         verify(signed, tool, official=not args.local)
         signed.replace(out)
+        if not args.local:
+            release_file = ROOT/'version.json'
+            release = json.loads(release_file.read_text())
+            release['sha256'] = hashlib.sha256(out.read_bytes()).hexdigest()
+            release_file.write_text(json.dumps(release, indent=2)+'\n', encoding='utf-8')
     print('Built', out)
 
 

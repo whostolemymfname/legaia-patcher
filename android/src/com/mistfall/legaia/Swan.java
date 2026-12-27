@@ -26,6 +26,8 @@ final class Swan implements Runnable {
     private static native String videoInfo();
     private static native boolean applyVisuals(int scale,int texture,boolean crisp,int pgxp,
                                                 boolean movies,boolean edge,boolean hd,boolean preview);
+    private static native void watchPages(boolean capture,boolean installed);
+    private static native byte[] scenePages();
     private static native void scan(boolean enabled);
     private static native String scanCsv();
     private static native boolean setAspect(int mode);
@@ -36,13 +38,14 @@ final class Swan implements Runnable {
         void status(String values, int speed, String video);
         void finished(String error);
         void problem(String message);
+        void sceneSaved(String error);
     }
 
     private final PlayerFiles files;
     private final PlayerPad pad;
     private final int scale, initialAspect;
     private final VisualOptions initial;
-    private final boolean scanAtBoot;
+    private final boolean scanAtBoot, capture;
     private boolean recording;
     private String scanResult="";
     private final String codes;
@@ -58,7 +61,8 @@ final class Swan implements Runnable {
     private final Playback clock = new Playback();
 
     Swan(PlayerFiles files, PlayerPad pad, int scale, String codes, Listener listener, int aspect,
-         VisualOptions options,boolean scanAtBoot) {
+         VisualOptions options,boolean scanAtBoot,boolean capture) {
+        this.capture=capture;
         this.scanAtBoot=scanAtBoot;
         this.files = files;
         this.pad = pad;
@@ -121,6 +125,7 @@ final class Swan implements Runnable {
             store.sample(memory(true),SystemClock.elapsedRealtime(),false);
             ok = true;
             started = true;
+            watchPages(capture,files.textureCount()>0);
             if (scanAtBoot) startScan();
             Retro.play(files.gamePath(),!codes.isEmpty());
         } finally {
@@ -216,6 +221,19 @@ final class Swan implements Runnable {
                 switch (request) {
                     case "aspect0": case "aspect1": case "aspect2":
                         ok=setAspect(request.charAt(6)-'0'); break;
+                    case "capture":
+                        try {
+                            byte[] data=capture?scenePages():null;
+                            if (data==null) {
+                                listener.sceneSaved("No recent palette pages. Walk outside in Rim Elm and try again.");
+                            } else {
+                                files.gallery.save(data);
+                                listener.sceneSaved("");
+                            }
+                        } catch (IOException | RuntimeException | OutOfMemoryError problem) {
+                            listener.sceneSaved("Could not save this scene. Check free space and try again.");
+                        }
+                        return;
                     case "scanOn": startScan(); stats(!playing); return;
                     case "scanOff":
                         // Let single-screen players export without leaving their paused menu.

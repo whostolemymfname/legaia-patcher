@@ -4,17 +4,19 @@
 
 Open one app on the Thor's top screen. Choose your own US **SCUS-94254** CHD once, optionally import a copy of a DuckStation memory card, then tap **Play**. SwanStation runs inside Mistfall. The companion follows the game on the lower screen, with a swipe menu on one screen.
 
-**0.5.0-alpha.7.1** installs as **Mistfall Play**. The Android build targets ARM64. Its default is 3× Balanced with original game rules. Back up your card before testing. Use **Settings → Aspect ratio** for original 4:3, experimental 16:9 or Fill. The same panel lets you change 3D resolution and filtering during a game. Tap the number beside **≫** for live speeds through 10×. Click the left stick (**L3**) to toggle the last fast speed. Use **Settings → Controller mapping** to change the shortcut and game buttons before or during play. The floating Menu/Pause button starts hidden. [Tests and Thor checklist](TESTING.md).
+**0.5.0-alpha.8** installs as **Mistfall Play**. The Android build targets ARM64. Its default is 3× Balanced with original game rules. Back up your card before testing. Use **Settings → Aspect ratio** for original 4:3, experimental 16:9 or Fill. The same panel lets you change 3D resolution and filtering during a game. Tap the number beside **≫** for live speeds through 10×. Click the left stick (**L3**) to toggle the last fast speed. Use **Settings → Controller mapping** to change the shortcut and game buttons before or during play. The floating Menu/Pause button starts hidden. [Tests and Thor checklist](TESTING.md).
 
 Fast Boot skips the BIOS intro by default. For a sharper image, try **Visuals → 5× Clarity**, **Sharp** textures and **Crisp** output. The companion reports the active resolution. Settings now persist between launches. The optional [RetroAchievements integration](PLAY.md#retroachievements) uses Android Internet permission. Local play works offline.
 
-**Alpha 7** adds live **Original 1× / Enhanced** comparison, optional Edge AA, JINC2, adjustable PGXP geometry and movie color smoothing. The APK also supports [HD texture packs and local scanning](PLAY.md#hd-textures). No Legaia texture pack is bundled. For a first test, enable **Visuals → HD textures → Scan on next Play**. Start the game and load a save in Rim Elm. Open **Settings → HD textures → Stop scan**. Choose **Export CSV**, or **Export activity** if the game drew graphics without uploading new texture IDs.
+**Alpha 8** adds a [Rim Elm texture pilot](PLAY.md#rim-elm-pilot). Choose **Visuals → HD textures → Capture on next Play**, stand outside a house, then choose **Settings → HD textures → Save scene**. Inspect the palette pages and try building a local 2× pack. The Android launcher uses the Mistfall globe. Tap **Update** beside the version on the home screen to check for a newer signed build.
+
+Graphics options include live **Original 1× / Enhanced** comparison, optional Edge AA, JINC2, adjustable PGXP geometry and movie color smoothing. The APK also supports [HD texture packs and local scanning](PLAY.md#hd-textures). No Legaia texture pack is bundled. For a first test, enable **Visuals → HD textures → Scan on next Play**. Start the game and load a save in Rim Elm. Open **Settings → HD textures → Stop scan**. Choose **Export CSV**, or **Export activity** if the game drew graphics without uploading new texture IDs.
 
 The [new artwork](ARTWORK.md) includes a skippable Mistfall crest, a battle scene for Play and the Genesis Tree on the companion. Open **Settings → Sample party** for a preview without loading a disc. Tap **Play** in the sample toolbar to leave the preview.
 
 ## Editions
 
-- [Mistfall Play](PLAY.md) runs the game locally. Use Settings → Updates to get a newer APK from this branch.
+- [Mistfall Play](PLAY.md) runs the game locally. Use **Update** on the home screen to get a newer APK from this branch.
 - [Stable DuckStation patcher](https://github.com/whostolemymfname/legaia-patcher/tree/main) and [previous companion preview](https://github.com/whostolemymfname/legaia-patcher/tree/companion-preview) remain available separately.
 - The [Thor](dist/Mistfall-Thor.html) and [Solo](dist/Mistfall-Solo.html) HTML downloads are offline editors. They export codes and show a saved party from a card you open. Only the APK embeds SwanStation.
 
@@ -46,7 +48,7 @@ The example battle uses 1,200 base EXP, three eligible characters and 400 gold b
 
 ## Development
 
-See [Android build and signing](android/README.md) for the APK. Version and update branch live in `version.json`. For a release, update the version and changelog, then commit the regenerated files under `dist` together with the source. To regenerate the two standalone HTML files, run the tests and rebuild both starter files from the project root, use Python 3.9+ and Node 18+.
+See [Android build and signing](android/README.md) for the APK. Version and update branch live in `version.json`. For a release, update the version and code in both the Android manifest and `version.json`, update the changelog, then build the signed APK. Commit the resulting `version.json` and `dist` files with the source in one change so the download matches the published checksum. To regenerate the two standalone HTML files, run the tests and rebuild both starter files from the project root, use Python 3.9+ and Node 18+.
 
 ```sh
 python3 build.py

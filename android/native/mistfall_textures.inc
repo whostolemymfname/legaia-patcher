@@ -1,4 +1,4 @@
-/* Compiled into the PS1 GPU command processor. No pixel data is retained. */
+/* Compiled into the PS1 GPU command processor. CSV scans keep metadata only. */
 #include <inttypes.h>
 #include <limits.h>
 #include <stdio.h>
@@ -23,6 +23,7 @@ static struct {
 
 RETRO_API void mistfall_textures_reset(void)
 {
+   mistfall_indexed_watch(0,0);
    memset(&mistfall_scan, 0, sizeof(mistfall_scan));
 }
 RETRO_API void mistfall_textures_scan(int enabled) { mistfall_scan.stats.recording = enabled != 0; }
@@ -34,6 +35,8 @@ static inline void mistfall_increment(unsigned *value)
 {
    if (*value != UINT_MAX) ++*value;
 }
+
+#include "mistfall_indexed.inc"
 
 static mistfall_write_t *mistfall_find(const uint64_t hash[2], unsigned width, unsigned height, bool create)
 {
@@ -90,6 +93,9 @@ static void mistfall_submit(uint32_t position, uint32_t size, const void *data, 
          }
       }
    }
+   if (mf)
+      mf_write(GPU_XY_W(position),GPU_XY_H(position),GPU_XY_W(size),GPU_XY_H(size),
+            check_mask || (g_gpu.stat & GPUSTAT_DISPLAY_24BIT) ? NULL : (const uint16_t *)data, set_mask);
    g_gpu.renderer->update_vram(position, size, data, set_mask, check_mask);
 }
 
@@ -108,6 +114,7 @@ RETRO_API void mistfall_textures_match(const uint64_t hash[2], unsigned width, u
 static inline void mistfall_draw(uint32_t command)
 {
    const unsigned mode = g_gpu.draw_mode.mode;
+   if (mf) mf_draw(command);
    if (mistfall_scan.stats.recording && GPU_RC_IS_TEXTURED(command) && !(mode & GPU_DRAW_MODE_TEXTURE_DISABLE))
    {
       const unsigned type = GPU_DRAW_MODE_TEXTURE_MODE(mode);

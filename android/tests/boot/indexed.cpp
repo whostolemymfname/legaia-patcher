@@ -1,0 +1,97 @@
+// A real PS1 indexed quad and GLES backend. Install using the reported page
+// name, then check actual sub-texel color transitions and transparent fallback.
+#include "shim.h"
+#include "player.h"
+#include "mistfall_textures.h"
+#include <array>
+#include <cstring>
+#include <string>
+
+static void sample(bool enhanced) {
+    GLint prior;
+    glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING,&prior);
+    glBindFramebuffer(GL_READ_FRAMEBUFFER,0);
+    uint32_t pixels[100][180];
+    glReadPixels(750,460,180,100,GL_RGBA,GL_UNSIGNED_BYTE,pixels);
+    glBindFramebuffer(GL_READ_FRAMEBUFFER,prior);
+    assert(glGetError()==GL_NO_ERROR);
+    int red=0, blue=0, transitions=0;
+    for (const auto& row : pixels) {
+        int changes=0;
+        bool previous=false;
+        for (auto pixel : row) {
+            red += (pixel&255)>224 && (pixel&0xff00)<0x1000;
+            blue += (pixel&0xff0000)>0xe00000 && (pixel&0xff00)<0x1000 && (pixel&255)<32;
+            bool green=(pixel&0xff00)>0x8000 && (pixel&255)<32;
+            changes+=green!=previous;
+            previous=green;
+        }
+        transitions=std::max(changes,transitions);
+    }
+    printf("Indexed %s: %d original red, %d other palette blue, %d green transitions\n",
+            enhanced?"HD":"original",red,blue,transitions);
+    assert(blue>1500); // The second quad must never inherit the first quad's replacement.
+    if (enhanced) assert(red>=740 && red<=860 && transitions>=38);
+    else assert(red>1500 && !transitions);
+}
+
+int main(int argc, char** argv) {
+    assert(argc==5);
+    ANativeWindow screen{1600,1120};
+    std::array<int16_t,32768> pcm{};
+    auto step=[&]() { assert(player::run(0,pcm.data(),pcm.size())>=0); };
+    auto redraw=[&]() {
+        uint32_t mode=0x08000001;
+        memcpy(player::ram()+0x20020,&mode,4);
+        step(); step();
+    };
+    std::string page;
+    for (bool installed : {false,true}) {
+        mistfall_textures_reset();
+        assert(video::open(&screen) && player::setAspect(2));
+        assert(player::setEffects(0,true,installed,false));
+        assert(player::boot(argv[1],argv[2],argv[2],5));
+        mistfall_indexed_watch(1,1);
+        for (int i=0;i<240;++i) step();
+        assert(!memcmp(player::ram()+0x20000,"MISTFALL",8));
+        redraw();
+        sample(installed);
+        if (!installed) {
+            const size_t length=mistfall_indexed_scene(nullptr,0);
+            constexpr size_t record=48+256*256*2;
+            assert(length>=2*record && length%record==0 && length<=48*record);
+            std::vector<uint8_t> bytes(length);
+            assert(!mistfall_indexed_scene(bytes.data(),length-1));
+            assert(mistfall_indexed_scene(bytes.data(),length)==length);
+            std::string id,other;
+            for (size_t i=0;i<length;i+=record) {
+                uint32_t meta[4];
+                memcpy(meta,bytes.data()+i+32,sizeof(meta));
+                if (meta[0]!=512 || meta[1]!=0 || !meta[3]) continue;
+                std::string key(reinterpret_cast<char*>(bytes.data()+i),32);
+                const uint8_t* pixel=bytes.data()+i+48;
+                if (pixel[0]==31 && pixel[1]==0) id=key;
+                if (pixel[0]==0 && pixel[1]==124) other=key;
+            }
+            assert(!id.empty() && !other.empty() && id!=other);
+            assert(id.find_first_not_of("0123456789abcdef")==std::string::npos);
+            page=std::string(argv[3])+"/vram-write-"+id+".png";
+            printf("Matching %s\n",id.c_str());
+        } else {
+            assert(mistfall_indexed_hits()>0);
+            for (int filter : {1,2,3,0}) {
+                assert(player::setTexture(filter));
+                step(); step(); redraw();
+                sample(true);
+            }
+            for (bool enabled : {false,true}) {
+                assert(player::setEffects(0,true,enabled,false));
+                step(); step(); redraw();
+                sample(enabled);
+            }
+        }
+        player::stop();
+        video::close();
+        if (!installed) assert(!std::rename(argv[4],page.c_str()));
+    }
+}

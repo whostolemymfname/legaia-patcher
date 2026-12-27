@@ -109,7 +109,11 @@
      <button data-action="gameSettings"><span data-icon="screen">Display</span><b id="playDisplay"></b></button>
      <button data-action="showArts"><span data-icon="swords">Arts</span><b>Move list</b></button>
    </div>
-   <div class="between playFoot"><span id="playMessage"></span>
+   <div class="between playFoot">
+    <div class="release"><span>v@VERSION@</span>
+     <button class="outline" id="homeUpdate" data-action="updates" data-icon="download">Update</button>
+    </div>
+    <span id="playMessage"></span>
     <button class="plain" data-action="importSave" id="importQuick" data-icon="upload">Import card</button>
     <button class="plain" data-action="gameSettings" data-icon="gear">Settings</button>
    </div>

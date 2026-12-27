@@ -74,11 +74,11 @@ extern "C" JNIEXPORT jstring JNICALL JNI(videoInfo)(JNIEnv* env,jclass) {
         "\"downsample\":%u,\"baseWidth\":%u,\"baseHeight\":%u,\"width\":%u,\"height\":%u,\"smooth\":%u,"
         "\"wide\":%u,\"outWidth\":%u,\"outHeight\":%u,\"chroma\":%u,\"precise\":%u,\"edge\":%u,"
         "\"hd\":%u,\"scan\":%u,\"found\":%u,\"hits\":%u,\"uploads\":%u,\"masked\":%u,"
-        "\"pages\":%u,\"draws\":%u,\"copies\":%u,\"movieWrites\":%u}",
+        "\"pages\":%u,\"draws\":%u,\"copies\":%u,\"movieWrites\":%u,\"indexedHits\":%u}",
         v.gpu,v.scale,v.rgb24,v.pgxp,v.downsample,v.baseWidth,v.baseHeight,v.width,v.height,
         v.smooth,v.wide,video::outputWidth(),video::outputHeight(),v.chroma,v.precise,
         unsigned(video::edgeAA()),v.hd,stats.recording,mistfall_textures_count(),mistfall_textures_hits(),
-        stats.uploads,stats.masked,stats.pages,stats.draws,stats.copies,stats.movie);
+        stats.uploads,stats.masked,stats.pages,stats.draws,stats.copies,stats.movie,mistfall_indexed_hits());
     return env->NewStringUTF(info);
 }
 extern "C" JNIEXPORT jboolean JNICALL JNI(setAspect)(JNIEnv*,jclass,jint mode) {
@@ -92,6 +92,20 @@ extern "C" JNIEXPORT jboolean JNICALL JNI(applyVisuals)(JNIEnv*,jclass,jint scal
     video::setCrisp(preview || crisp);
     video::setEdgeAA(!preview && edge);
     return true;
+}
+extern "C" JNIEXPORT void JNICALL JNI(watchPages)(JNIEnv*,jclass,jboolean capture,jboolean installed) {
+    mistfall_indexed_watch(capture,installed);
+}
+extern "C" JNIEXPORT jbyteArray JNICALL JNI(scenePages)(JNIEnv* env,jclass) {
+    const size_t n=mistfall_indexed_scene(nullptr,0);
+    if (!n || n>48*131120) return nullptr;
+    jbyteArray result=env->NewByteArray(static_cast<jsize>(n));
+    if (!result) return nullptr;
+    jbyte *bytes=env->GetByteArrayElements(result,nullptr);
+    if (!bytes) return nullptr;
+    bool ok=mistfall_indexed_scene(reinterpret_cast<uint8_t*>(bytes),n)==n;
+    env->ReleaseByteArrayElements(result,bytes,ok?0:JNI_ABORT);
+    return ok?result:nullptr;
 }
 extern "C" JNIEXPORT void JNICALL JNI(scan)(JNIEnv*,jclass,jboolean enabled) {
     mistfall_textures_scan(enabled);
@@ -108,5 +122,6 @@ extern "C" JNIEXPORT jstring JNICALL JNI(scanCsv)(JNIEnv* env,jclass) {
 }
 extern "C" JNIEXPORT void JNICALL JNI(close)(JNIEnv*,jclass) {
     player::stop();
+    mistfall_indexed_watch(0,0);
     video::close();
 }

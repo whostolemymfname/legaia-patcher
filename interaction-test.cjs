@@ -23,7 +23,7 @@ function el(name){
  };return out;
 }
 for(const match of html.split('<script>')[0].matchAll(/\bid="([^"]+)"/g))all[match[1]]=el(match[1]);
-for(const id of ['out','scope','modalmsg','exportLabel','gameName','activeVideo','videoNote','matchStatus','scanStatus','scanDetails','scanToggle','scanExport'])all[id]=el(id);
+for(const id of ['out','scope','modalmsg','exportLabel','gameName','activeVideo','videoNote','matchStatus','scanStatus','scanDetails','scanToggle','scanExport','updateMessage','updateMeter','getUpdate','captureNow','sceneNotice','pageTag','pickPage','galleryReturn'])all[id]=el(id);
 const get=id=>{assert.ok(all[id],'Missing element '+id);return all[id]};
 const tabs=['patches','mods','profiles','arts','party','visuals'].map(tab=>Object.assign(el(tab),{dataset:{tab}}));
 const body=el('body');
@@ -208,11 +208,24 @@ if(native){
  action('forgetCard');assert.equal(calls.at(-1),'clear');platform.window.mistfallCard('cleared');
  const info={ready:false,bios:false,card:false,name:'Legaia.chd'},boots=[],controls=[],preferences=[];
  const videoPrefs=[],maps=[],ra={status:'off'},accounts=[];
+ const requests=[],screens=[],previewed=[],installs=[];
+ const update={state:'idle',message:'Ready'};
+ Object.assign(bridge,{updateInfo:()=>JSON.stringify(update),updateAction:value=>requests.push(value),
+   galleryInfo:()=>JSON.stringify(screens),previewPage:(...a)=>previewed.push(a),buildPilot:id=>installs.push(id)});
  Object.assign(bridge,{controllerMap:csv=>maps.push(csv),activityReady:()=>!!info.activityReady,exportActivity:()=>calls.push('activity'),scanReady:()=>!!info.scanReady,exportScan:()=>calls.push("csv"),videoOptions:(...a)=>videoPrefs.push(a),achievementInfo:()=>JSON.stringify(ra),
    achievementAccount:action=>accounts.push(action),playerInfo:()=>JSON.stringify(info),fileForGame:n=>calls.push(n),
    launchGame:(...a)=>boots.push(a),playerControl:a=>controls.push(a),playerOptions:(...p)=>preferences.push(p)});
  boot();assert(!get('launcher').hidden);assert.deepEqual(preferences.at(-1),[false,200,true,0]);
  get('opening').onclick();assert(get('opening').hidden);assert.equal(boots.length,0);
+ assert.equal(requests.length,0);action('updates');assert.deepEqual(requests,['check']);
+ for(const state of ['available','downloading','ready']){
+   Object.assign(update,{state,percent:66,message:'Updated status'});platform.window.mistfallUpdate();
+   assert.equal(get('updateMessage').textContent,'Updated status');
+   if(state==='downloading'){
+     assert.equal(get('updateMeter').value,66);assert(get('getUpdate').disabled);
+   }else action('updateStep');
+ }
+ assert.deepEqual(requests,['check','download','install']);action('close');
  assert.equal(body.dataset.companion,'false');
  action('showArts');action('gameSettings');action('tryParty');
  assert.equal(body.dataset.tab,'party');assert.equal(body.dataset.companion,'true');assert(get('launcher').hidden);
@@ -241,7 +254,7 @@ if(native){
  action('playNow');assert.equal(calls.at(-1),1);
  info.ready=true;platform.window.mistfallHome('');
  action('hdPanel');action('armScan');action('close');
- click({preset:'Original'});action('playNow');action('playNow');assert.deepEqual(boots,[[3,'',true,false,true]]);
+ click({preset:'Original'});action('playNow');action('playNow');assert.deepEqual(boots,[[3,'',true,false,true,false]]);
  platform.window.mistfallMode(true,false,false);
  assert.equal(get('playbackIcon').dataset.glyph,'pause');assert.equal(body.dataset.launch,'false');
  assert.equal(body.dataset.companion,'true');assert(get('launcher').hidden);
@@ -359,9 +372,25 @@ if(native){
  action('close');
  click({quality:'3'});action('dualOff');click({preset:'Restored'});action('playNow');
  assert.equal(boots.length,1);assert.match(get('modalbody').innerHTML,/Choose Play original/);action('bootMods');assert.equal(boots.length,2);
- assert.deepEqual(boots[1],[1,platform.Mist.plan(platform.Mist.presets.Restored).entries.flatMap(e=>e.lines).join('+'),false,true,false]);
+ assert.deepEqual(boots[1],[1,platform.Mist.plan(platform.Mist.presets.Restored).entries.flatMap(e=>e.lines).join('+'),false,true,false,false]);
  assert.equal(polls,0);
  assert(!data.get('mistfall-1').includes('enemies'));
+ platform.window.mistfallHome('');click({preset:'Original'});
+ action('hdPanel');action('armScene');action('close');action('playNow');
+ assert.deepEqual(boots.at(-1).slice(-2),[false,true]);
+ platform.window.mistfallMode(false,true,false);
+ action('hdPanel');action('saveScene');action('saveScene');
+ assert.equal(controls.filter(c=>c==='capture').length,1);
+ platform.window.mistfallScene('No pages');assert.equal(get('sceneNotice').textContent,'No pages');
+ action('saveScene');const id='10'.repeat(16);
+ screens.push({id,x:768,y:0,bpp:4,draws:130});
+ platform.window.mistfallScene('');assert.equal(get('modaltitle').textContent,'Texture gallery');
+ click({galleryPage:'0'});action('copyPage');assert.equal(platform.copied,'vram-write-'+id+'.png');action('pageEnhanced');assert.deepEqual(previewed.at(-1).slice(0,2),[id,true]);
+ action('togglePage');action('backGrid');action('buildPilot');assert(!installs.length);
+ platform.window.mistfallHome('');action('hdPanel');action('gallery');action('buildPilot');
+ assert.deepEqual(installs,[id]);platform.window.mistfallHome('Installed',true);
+ assert.equal(videoPrefs.at(-1)[8],true);action('close');action('playNow');
+ assert.deepEqual(boots.at(-1).slice(-2),[false,false]);
 }
 console.log('PASS',variant,'bundled UI logic with DOM doubles, downloads, focus filter, profiles, escaping and conflicts.');
 

@@ -11,7 +11,7 @@ The nine supplied WebP files are bundled at their original sizes. The artwork fi
 | [Battle](art/battle.webp) | 1344 × 756 | Right of Play on wide screens, above Play in portrait |
 | [Genesis Tree](art/genesis.webp) | 1065 × 928 | Party background and a dimmer version behind Arts in Focus mode |
 | [Panoramic cover](art/banner.webp) | 2048 × 422 | Patch editor |
-| [Android icon](android/res/drawable-nodpi/mistfall_play.webp) | 1024 × 1024 | Android launcher and Updates |
+| [Android icon](android/res/drawable-nodpi/mistfall_play.webp) | 1024 × 1024 | Original globe on the adaptive Android launcher |
 
 The [lake](landscape.js) is still used for the offline Party view before a card or sample is opened. The opening plays once when the app loads, can be skipped and respects the browser’s reduced motion setting. All artwork lives outside the game display.
 

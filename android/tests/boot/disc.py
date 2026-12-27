@@ -17,6 +17,21 @@ gpu(0x1814, 0, 0x08000001, 0x05000000, 0x06c60260, 0x07042018, 0x03000000)
 gpu(0x1810, 0xe1000400, 0xe3000000, 0xe403bd3f, 0xe5000000)
 picture = (0x02201008, 0, 0x00f00140,
            0x20ffe888, 0x00200020, 0x00d00020, 0x00200120)
+if '--indexed' in sys.argv[2:]:
+    # Page at (512,0), two palettes at (640,0) and (640,1). Two adjacent
+    # quads use identical index data. Only their palettes differ.
+    depth=int(sys.argv[sys.argv.index('--indexed')+1])
+    assert depth in (4,8)
+    mode=0x08 if depth==4 else 0x88
+    palette=(0x001f0000, *([0x7c007c00]*((1<<(depth-1))-1)),
+             0x7c000000, *([0x001f001f]*((1<<(depth-1))-1)))
+    texels=0x11111111 if depth==4 else 0x01010101
+    def indexed_quad(x,clut):
+        return (0x2d808080, 0x00780000+x, clut<<16, 0x00780008+x, (mode<<16)|8,
+                0x00800000+x, 0x00000800, 0x00800008+x, 0x00000808)
+    picture+=(0xa0000000, 0x00000280, 0x00020000|(1<<depth), *palette,
+              0xa0000000, 0x00000200, 0x00080008, *([texels]*32), 0xe1000400|mode,
+              *indexed_quad(160,0x28), *indexed_quad(172,0x68))
 if '--textures' in sys.argv[2:]:
     # Each redraw uploads an 8x8 red direct-color texture and uses it on a
     # quad centered near (160,120). The desktop test replaces just this upload.
@@ -64,10 +79,10 @@ gpu(0x1810, *picture)
 if '--textures' in sys.argv[2:]:
     gpu(0x1810, 0xe6000000)
 code += [0x10000000 | ((loop - len(code) - 1) & 0xffff), 0]  # beq zero,zero,loop; nop
-assert len(code) <= 512
-exe=bytearray(4096)
+payload=((len(code)+511)//512)*2048
+exe=bytearray(2048+payload)
 exe[0:8]=b'PS-X EXE'
-struct.pack_into('<4I',exe,0x10,0x80010000,0,0x80010000,2048)
+struct.pack_into('<4I',exe,0x10,0x80010000,0,0x80010000,payload)
 struct.pack_into('<I',exe,0x30,0x801ffff0)
 notice=b'Mistfall boot fixture - no gameplay - North America'
 exe[0x4c:0x4c+len(notice)]=notice

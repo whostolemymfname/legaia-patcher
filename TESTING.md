@@ -1,6 +1,13 @@
-# Mistfall Play 0.5.0-alpha.7.1
+# Mistfall Play 0.5.0-alpha.8
 
-## Alpha 7.1 quick check
+## Alpha 8 quick check
+
+1. Export a card backup, then update over the existing app. Confirm the globe icon opens Mistfall Play and the home screen says **v0.5.0-alpha.8**. Focus Settings with the controller. There should be space above its border on both displays.
+2. Tap **Update**. When this is the current release, expect a current-version message. Check offline behavior and retry. Once a newer signed version exists, verify the download, Android confirmation and cancellation. Back out of the installer to test that your game and card stay available.
+3. Try the [Rim Elm pilot](PLAY.md#rim-elm-pilot). Capture one exterior, compare a page in both modes, assign a category and select it. Save normally and quit. Confirm that your selection remains and build the pack. Return to the same position at 3× or 5×. Look for an increasing **indexed draws matched** counter and compare the roofline or wall with the pack enabled and disabled.
+4. Repeat on one screen. Check that opening the gallery leaves the game paused, that the capture option resets next session and that an empty capture preserves the previous gallery. Check text, transparency, speed and color. Report your view, preset, page count, match counter and any visible difference. A screenshot helps. Keep disc, saves and BIOS private.
+
+## Graphics and control regression checks
 
 1. Export your card and install the signed update over Mistfall Play. Select **5× Clarity**, **Sharp**, **Crisp** and **PGXP Auto**. Compare a roofline in Rim Elm using **Settings → Original 1×** and **Enhanced**. Move slightly with each switch. The first line should return to 5×. Quit during Original preview and verify that Play still shows Clarity.
 2. Try **Edge AA** on a diagonal and check that the readout shows it. Compare JINC2, Sharp, PGXP Precise and Off in town and battle. Check text, shadows, audio, frame pacing and the reported speed. Try Smooth movie colors during a 24-bit movie. It stays at native resolution.
@@ -41,7 +48,10 @@ Use your own US SCUS-94254 CHD and keep the original card. Start with a fresh ga
 
 ## Verified outside the Thor
 
-- The signed APK was built for ARM64 and checked for v2/v3 signatures, matching upgrade certificate, DEX checksum, alignment, release metadata, bundled assets and the sole Internet permission.
+- Mesa GLES rendered two test quads using the same packed data and different palettes. Matching the first page produced 40 stripe transitions at 5×, kept 800 original pixels under transparent PNG samples and preserved all 1,600 pixels on the other palette. Both 4-bit and 8-bit runs passed all four filters and live pack switching.
+- An offline JNI test captured synthetic 4-bit and 8-bit scenes, built the 2× pack with the Java gallery and measured indexed matches on the next boot. The Android bitmap encoder was substituted. JVM tests also checked preview colors, malformed gallery records, pilot size limits, update version checks, package name, signing identity, download integrity and progress. Installer and HTTPS simulations used test data.
+- Chromium with a simulated Android bridge exercised capture, labeling, preview, selection, pack install and update states. At eight widths from 320 to 1280 CSS pixels, the launcher kept at least 13 pixels between Settings and the tiles above.
+- The signed APK was built for ARM64 and checked for v2/v3 signatures, matching upgrade certificate, DEX checksum, alignment, release metadata, bundled assets and exactly the Internet and request-package-installs permissions.
 - JavaScript tests covered 20,480 combinations, 7,680 incompatible sets, 60 Arts, card parsing, launch choices, controls and persistence. Chromium with a simulated Android bridge checked the live resolution panel from 320 to 1280 CSS pixels wide.
 - Java probes covered the 500 G opening seed, unchanged game RAM, subsequent balances, party and enemy data, card storage, player input and playback timing.
 - Linux Mesa and the bundled OpenBIOS booted an original synthetic CHD. The test program started at frame 183 with Fast Boot versus 556 with the intro. The 318 × 220 triangle test measured 176 distinct edge positions at 1×, 528 at 3× and 803 at 5×. The probe also covered 4×, 6×, xBR, output sampling and software fallback.
@@ -49,7 +59,7 @@ Use your own US SCUS-94254 CHD and keep the original card. Start with a fresh ga
 - The synthetic upload test recorded three masked transfers that the earlier scanner missed. The JNI probe also counted three copies without inventing a texture ID. The resolution change added no full-frame ID. Controller tests covered duplicate trigger reports, simultaneous input, L3, remapping while held and reset. Simulated Android controls and both scan exports were checked in Chromium.
 - JVM tests checked PNG and ZIP validation, failed imports, pack replacement, recovery and scan persistence. The JVM tests substitute the final Android bitmap encoder. Chromium with a simulated bridge exercised the scan and export menus at eight widths from 320 to 1280 CSS pixels.
 - The offline JNI probe used the real rcheevos client, a synthetic CHD and canned HTTP responses for login, token errors, session setup, a Softcore unlock, unknown games, immediate exit after the last award, logout and stale replies. A separate mocked worker check verified signed-out and patched games skipped identification. No user credentials or live unlocks were used.
-- Still to verify on hardware are Thor rendering and speed with the retail game, Android PNG decoding, actual Legaia replacement matches, the opening balance against your menu, Android Keystore, online service acceptance and real unlocks.
+- Still to verify on hardware are the Android install prompt on a future release, launcher masking, retail palette matches, Thor rendering and speed with the retail game, Android PNG decoding, actual Legaia replacement matches, the opening balance against your menu, Android Keystore, online service acceptance and real unlocks.
 
 ## Repeat the desktop boot probe
 
@@ -62,6 +72,7 @@ cmake --build android/build/linux --target swanstation_libretro --parallel 4
 bash android/tests/boot/run.sh "$source_dir" "$PWD/android/build/linux"
 # Also requires ImageMagick for the generated stripe pattern
 bash android/tests/boot/textures.sh "$source_dir" "$PWD/android/build/linux"
+bash android/tests/boot/indexed.sh "$source_dir" "$PWD/android/build/linux"
 ```
 
 The core may log that there is no disk control interface. This host supports one disc. The probe verifies the disc identifier, code execution, nonblank frames, audio, scaled GPU targets, GL errors and patch writes.

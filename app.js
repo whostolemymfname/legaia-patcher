@@ -17,20 +17,48 @@ const android=window.MistfallAndroid;
 const integrated=!!android&&typeof android.playerInfo==='function';
 if(integrated)s={...Mist.presets.Original};
 const apk=raw+'Mistfall.apk';
+const canUpdate=integrated&&typeof android.updateInfo==='function'&&typeof android.updateAction==='function';
+function refreshUpdate(){
+ if(!canUpdate||!$('modal').open||$('modaltitle').textContent!=='Updates')return;
+ const info=JSON.parse(android.updateInfo());
+ const {state,percent,message}=info;
+ const button=$('getUpdate'),progress=$('updateMeter');
+ const action=state==='available'?'download':['permission','ready'].includes(state)?'install':'check';
+ const busy=['checking','downloading','installing'].includes(state);
+ $('updateMessage').textContent=message;
+ progress.hidden=state!=='downloading';
+ if(percent)progress.value=percent;else if(!progress.hidden)progress.removeAttribute('value');
+ button.disabled=busy;
+ button.dataset.step=action;
+ button.textContent=({current:'Check again',checking:'Checking…',downloading:percent?'Downloading · '+percent+'%':'Downloading…',
+   installing:'Installing…',ready:'Install update',permission:'Open Android settings',available:'Download update',
+   error:'Try again'})[state]||'Check for updates';
+}
+window.mistfallUpdate=refreshUpdate;
 function updates(){
  const other=edition==='Thor'?'Solo':'Thor';
  const label=integrated?'Mistfall Play':android?'Preview APK':edition+' preview';
  const link=android?apk:latest(edition);
  const help=integrated?'Open the signed APK and choose Update. Export your memory card separately before uninstalling.':android?'This preview installs separately from Mistfall. Open the preview APK and tap Update. Keep the installed app so your saved settings stay in place.':'Open the new HTML file and use Updates → Restore to transfer your settings.';
  modal('Updates',`<div class="between"><strong>${integrated?label:'Mistfall '+label}</strong><span class="pill">Installed v${version}</span></div>
- <p>${help} Sign in to the private GitHub repository in your browser if asked.</p>
+ ${canUpdate?`<section class="updateControls">
+ <p role="status" id="updateMessage"></p>
+ <progress id="updateMeter" max="100" hidden></progress>
+ <button class="gold wide" id="getUpdate" data-action="updateStep">Check for updates</button>
+ <p class="quiet">Mistfall verifies the download. Android asks you to approve the installation.</p>
+ <a href="${link}" target="_blank" rel="noopener noreferrer">Download in browser ↗</a> · <a href="${stable}CHANGELOG.md" target="_blank" rel="noopener noreferrer">Version history</a></section>`:
+ `<p>${help}</p>
  <a class="gold wide" href="${link}" target="_blank" rel="noopener noreferrer">${icon('download',true)} Get latest ${label}</a>
- <p class="quiet"><a href="${stable}CHANGELOG.md" target="_blank" rel="noopener noreferrer">Version history</a> · <a href="${latest(other)}" target="_blank" rel="noopener noreferrer">Get ${other} instead</a> · <a href="${android?latest('Thor'):apk}" target="_blank" rel="noopener noreferrer">${android?'Thor HTML':'Get Android app'}</a></p>
+ <p class="quiet"><a href="${stable}CHANGELOG.md" target="_blank" rel="noopener noreferrer">Version history</a> · <a href="${latest(other)}" target="_blank" rel="noopener noreferrer">Get ${other} instead</a> · <a href="${android?latest('Thor'):apk}" target="_blank" rel="noopener noreferrer">${android?'Thor HTML':'Get Android app'}</a></p>`}
  <section class="updatebox"><h3>Keep your settings</h3>
  <p>Back up your current choices, profiles, mods and starred Arts before switching devices or editions. ${android?'Coming from the browser? Back up there first, then tap Restore here.':''}</p>
  <div class="inline flow"><button class="outline" data-action="backup">${icon('download')} Back up</button><button class="ghost" data-action="restore">${icon('upload')} Restore</button></div>
  <p class="quiet" id="modalmsg" role="status"></p>
- <p class="quiet">The button requests the latest file even if you have it already. If GitHub shows a preview, tap Download raw file. Your CHD and DuckStation settings stay as they are.</p></section>`);
+ <p class="quiet">${canUpdate?'Install over Mistfall Play. Use Settings → Export card for a separate save backup.':'If GitHub shows a preview, tap Download raw file. Your CHD and DuckStation settings stay as they are.'}</p></section>`);
+ if(canUpdate){
+   refreshUpdate();
+   if(!live&&!importing&&!launchPending&&['idle','current','error'].includes(JSON.parse(android.updateInfo()).state))android.updateAction('check');
+ }
 }
 function backup(){
  const raw=JSON.stringify({mistfallBackup:1,serial:Mist.serial,version,edition,active:Mist.profile(s,mods),profiles,stars});
@@ -88,7 +116,7 @@ const actions={}; let toastTimer;
 function toast(t){clearTimeout(toastTimer);$('toast').textContent=t;$('toast').hidden=false;toastTimer=setTimeout(()=>$('toast').hidden=true,4500)}
 function modal(title,html){$('modaltitle').textContent=title;$('modalbody').innerHTML=html;if(!$('modal').open)$('modal').showModal();$('modal').scrollTop=0}
 function error(e){const t=e.message||String(e);if($('modal').open&&$('modalmsg'))$('modalmsg').textContent=t;else toast(t)}
-let saving='';
+let saving='',copyingPage=false;
 function report(message){
  if($('modal').open&&$('modalmsg'))$('modalmsg').textContent=message;else toast(message);
 }
@@ -117,7 +145,10 @@ if(android){
       <div class="inline flow"><button class="gold" data-action="close">Done</button><button class="outline" data-action="savedArts">${icon('swords')} Lower screen Arts</button></div>`);
    }else report('Saved. In DuckStation, import the file and enable your entries.');
  };
- window.mistfallCopied=ok=>report(ok?'Copied. Paste into DuckStation’s import box.':'Could not copy. Select the preview and choose Copy.');
+ window.mistfallCopied=ok=>{
+   if(copyingPage){copyingPage=false;return report(ok?'Page filename copied.':'Could not copy the page filename.')}
+   report(ok?'Copied. Paste into DuckStation’s import box.':'Could not copy. Select the preview and choose Copy.');
+ };
 }
 // The native bridge owns the folder grant. Backups and HTML exports never carry it.
 const supportsBeta=!integrated&&android&&typeof android.linkedFolder==='function';
@@ -526,6 +557,7 @@ const padLabels=['× Cross','□ Square','Select','Start','Up','Down','Left','Ri
 const padDefaults=[0,1,2,3,4,5,6,7,8,9,10,11,12,13,16,17];
 const padGroups=[[0,8,1,9,14,15,2,3],[10,11,12,13,4,5,6,7]];
 let mapping=padDefaults.slice(),padGroup=0,sourceButton=-1,armScan=false,scanPending=null;
+let armScene=false,capturing=false,scenePending=false;
 function validPad(a){
  if(!Array.isArray(a)||a.length!==16||!a.every(i=>Number.isInteger(i)&&padLabels[i]))return false;
  const active=a.filter(i=>i!==17);
@@ -626,13 +658,14 @@ function drawLaunch(){
  $('launchButton').innerHTML=icon(gameInfo.ready?'play':'folder',true)+(gameInfo.ready?'Play':'Choose CHD');
  $('launchButton').disabled=!!importing||launchPending;
  $('playPatch').textContent=errors.length?'Resolve conflicts':entries.length?entries.length+' selected':'Original';
- $('playScale').textContent=selectedScale+'× '+targets[quality][0]+(armScan?' · Scan':'');
+ $('playScale').textContent=selectedScale+'× '+targets[quality][0]+(armScene?' · Capture':armScan?' · Scan':'');
  $('playDisplay').textContent=(two?'Dual':'Single')+' · '+aspects[aspect];
  $('playMessage').textContent=gameInfo.ready?(gameInfo.card?'Save at a save point. Export your card before uninstalling.':'Bringing a save from DuckStation?'):'Open Mistfall on the Thor’s top screen.';
  $('importQuick').hidden=!!gameInfo.card;
  $('importQuick').disabled=!!importing;
+ $('homeUpdate').disabled=!!importing||launchPending;
  $('playProgress').hidden=!importing&&!launchPending;
- $('progressLabel').textContent=launchPending?'Starting SwanStation…':'Waiting for file…';
+ $('progressLabel').textContent=launchPending?'Starting SwanStation…':importing===6?'Building 2× pilot pack…':'Waiting for file…';
  $('loadProgress').value=0;
 }
 function playerTransfer(kind){
@@ -662,7 +695,7 @@ function boot(patched){
  if(plan.errors.length)throw Error(plan.errors[0]);
  const codes=patched?plan.entries.flatMap(e=>e.lines).join('+'):'';
  baseView=false;$('modal').close();launchPending=true;scaleChangedAt=Date.now();syncPlayerOptions();drawLaunch();
- try{android.launchGame(selectedScale,codes,two,touch,armScan)}catch{window.mistfallHome('Could not start the player.')}
+ try{android.launchGame(selectedScale,codes,two,touch,armScan,armScene)}catch{window.mistfallHome('Could not start the player.')}
 }
 // The active source is measured before Android scales the picture to fit the screen.
 const speedLabel=()=>boost/100+'×';
@@ -789,6 +822,138 @@ function comparison(){
  <button data-preview="1" aria-pressed="${baseView}">Original 1×</button>
  <button data-preview="0" aria-pressed="${!baseView}">Enhanced</button></div></div>`;
 }
+// Palette pages stay on this device. Ask the worker only for previews currently visible.
+const categories=['Unsorted','Terrain','Buildings','Characters','Interface','Effects'];
+let gallery=[],galleryStart=0,currentPage=0,previewTicket=0,enhancedPage=false,zoomPage=false;
+const marked=new Set();
+let tags={};
+try{
+ const saved=JSON.parse(localStorage.getItem('mistfall-gallery')||'{}');
+ for(const id of saved.marked||[])if(/^[0-9a-f]{32}$/.test(id)&&marked.size<16)marked.add(id);
+ for(const [id,tag] of Object.entries(saved.tags||{}))if(/^[0-9a-f]{32}$/.test(id)&&categories[tag])tags[id]=tag;
+}catch{}
+function rememberGallery(){
+ try{localStorage.setItem('mistfall-gallery',JSON.stringify({marked:[...marked],tags}))}catch{}
+}
+function readGallery(){
+ if(!integrated||typeof android.galleryInfo!=='function')return [];
+ try{return JSON.parse(android.galleryInfo()).filter(p=>/^[0-9a-f]{32}$/.test(p.id)).slice(0,48)}catch{return []}
+}
+function scenePanel(){
+ if(typeof android.galleryInfo!=='function')return '';
+ const total=readGallery().length;
+ const description=live?(capturing?'Save the current view to browse its palette pages.':'Enable capture in Visuals before Play.'):
+   armScene?'On for one launch. In Rim Elm, open Settings → HD textures → Save scene.':'Capture a scene from your game. Preview textures and build a local 2× pack.';
+ return `<section class="sceneCard">
+ <div class="between flow"><strong>Rim Elm pilot</strong><span class="pill">${total?total+' saved':'4 & 8 bit'}</span></div>
+ <p class="quiet">${description}</p>
+ <div class="inline flow switchRow">
+ ${live?(capturing?`<button class="gold" data-action="saveScene" id="captureNow" ${scenePending?'disabled':''}>${scenePending?'Saving…':'Save scene'}</button>`:''):
+ `<button class="${armScene?'outline':'gold'}" data-action="armScene" aria-pressed="${armScene}">${armScene?'Capture enabled':'Capture on next Play'}</button>`}
+ ${total?'<button class="ghost" data-action="gallery">Gallery</button>':''}
+ </div>
+ <div role="status" id="sceneNotice"></div></section>`;
+}
+function saveScene(){
+ if(!live||!capturing||scenePending)return;
+ if(readGallery().length&&!confirm('Replace the saved gallery with this scene? Your installed pack stays in place.'))return;
+ scenePending=true;
+ $('captureNow').disabled=true;$('captureNow').textContent='Saving…';
+ control('capture');
+}
+window.mistfallScene=error=>{
+ scenePending=false;
+ const visible=$('modal').open&&$('modaltitle').textContent==='HD textures';
+ if(!error){
+   if(visible)openGallery();
+   else toast('Scene saved. Open HD textures → Gallery.');
+ }else if(visible){
+   hdPanel();
+   $('sceneNotice').textContent=error;
+ }else toast(error);
+};
+function openGallery(){
+ gallery=readGallery();
+ if(!gallery.length)return report('Save a scene in Rim Elm first.');
+ for(const id of marked)if(!gallery.some(p=>p.id===id))marked.delete(id);
+ rememberGallery();
+ showGrid(0);
+}
+window.mistfallPreview=(ticket,id,png)=>{
+ if(ticket!==previewTicket||!$('modal').open)return;
+ const slot=$('tex-'+id);
+ if(!slot)return;
+ if(!png){slot.alt='Unavailable';return}
+ slot.src='data:image/png;base64,'+png;
+};
+function showGrid(start){
+ galleryStart=Math.max(0,Math.min(start,6*Math.floor((gallery.length-1)/6)));
+ const slice=gallery.slice(galleryStart,galleryStart+6),ticket=++previewTicket;
+ const selected=marked.size;
+ modal('Texture gallery',`<div class="sessionPanel gallery">
+ <div class="between"><button class="ghost" data-action="gridPrev" aria-label="Previous six pages" ${galleryStart?'':'disabled'}>‹</button>
+ <span>${galleryStart+1}–${galleryStart+slice.length} of ${gallery.length} · ${selected} selected</span>
+ <button class="ghost" data-action="gridNext" aria-label="Next six pages" ${galleryStart+6>=gallery.length?'disabled':''}>›</button></div>
+ <div class="sheets">${slice.map((p,i)=>`<button class="ghost" data-gallery-page="${galleryStart+i}" aria-pressed="${marked.has(p.id)}">
+ <img id="tex-${p.id}" alt="Page ${galleryStart+i+1}"><span>${marked.has(p.id)?'✓ ':''}${categories[tags[p.id]]||'Page '+(galleryStart+i+1)} · ${p.bpp}-bit</span></button>`).join('')}</div>
+ <p class="quiet">${live?'Tap to select pages. Save and quit to build a pack.':'Tap to compare. Choose up to 16 pages for 2× smoothing.'}</p>
+ <div class="inline flow switchRow"><button class="ghost" data-action="hdPanel">HD textures</button>
+ ${live?'<button class="outline" data-action="close">Done</button>':`<button class="gold" data-action="buildPilot" ${selected?'':'disabled'}>Build 2× pack${selected?' · '+selected:''}</button>`}</div></div>`);
+ for(const p of slice)android.previewPage(p.id,false,ticket);
+}
+function showPage(index,enhanced=false,zoom=false){
+ if(!Number.isInteger(index)||!gallery[index])return;
+ currentPage=index;enhancedPage=enhanced;zoomPage=zoom;
+ const p=gallery[index],picked=marked.has(p.id),ticket=++previewTicket;
+ modal('Page '+(index+1)+' of '+gallery.length,`<div class="sessionPanel gallery">
+ <div class="sheetView"><div class="sheetScroll"><button class="sheetZoom" aria-label="Toggle zoom" data-action="zoomPage" aria-pressed="${zoom}">
+ <img class="${zoom?'enlarged':''}" id="tex-${p.id}" alt="Texture page preview"></button></div>
+ <div class="sheetInfo"><div class="choice">
+ <button data-action="pageOriginal" aria-pressed="${!enhanced}">Original</button>
+ <button data-action="pageEnhanced" aria-pressed="${enhanced}">2×</button></div>
+ <p class="quiet">${p.bpp}-bit · ${p.draws.toLocaleString()} draws<br>${enhanced?'512 × 512':'256 × 256'} · Tap to zoom</p>
+ <label class="quiet" for="pageTag">Category</label>
+ <select id="pageTag">${categories.map((label,i)=>`<option value="${i}" ${(tags[p.id]||0)===i?'selected':''}>${label}</option>`).join('')}</select>
+ <button class="outline wide" id="pickPage" data-action="togglePage" aria-pressed="${picked}">${picked?'✓ Selected':'Select page'}</button>
+ <button class="pageName" data-action="copyPage" title="Copy page filename" aria-label="Copy page filename">${icon('copy')}${p.id.slice(0,10)}…</button></div></div>
+ <div class="between sheetNav"><button class="ghost" data-action="prevPage" aria-label="Previous page" ${index?'':'disabled'}>‹</button>
+ <button class="gold" id="galleryReturn" data-action="backGrid">Gallery · ${marked.size} selected</button>
+ <button class="ghost" data-action="nextPage" aria-label="Next page" ${index+1<gallery.length?'':'disabled'}>›</button></div></div>`);
+ $('pageTag').onchange=()=>tagPage(+$('pageTag').value);
+ android.previewPage(p.id,enhanced,ticket);
+}
+function tagPage(tag){
+ if(!categories[tag]||!gallery[currentPage])return;
+ const id=gallery[currentPage].id;
+ if(tag)tags[id]=tag;else delete tags[id];
+ rememberGallery();
+}
+function togglePage(){
+ const id=gallery[currentPage].id;
+ if(marked.has(id))marked.delete(id);
+ else if(marked.size===16)return toast('Select up to 16 pages per pack.');
+ else marked.add(id);
+ rememberGallery();
+ const b=$('pickPage');
+ b.textContent=marked.has(id)?'✓ Selected':'Select page';b.setAttribute('aria-pressed',String(marked.has(id)));
+ $('galleryReturn').textContent='Gallery · '+marked.size+' selected';
+}
+function buildPilot(){
+ if(live||launchPending||importing||!marked.size||marked.size>16)return;
+ if(gameInfo.textures&&!confirm('Replace your installed pack with the selected pages? Keep the original pack file to switch back.'))return;
+ $('modal').close();example=false;importing=6;switchTab('party');
+ android.buildPilot([...marked].join(','));
+}
+Object.assign(actions,{
+ armScene:()=>{armScene=!armScene;drawLaunch();hdPanel()},saveScene,gallery:openGallery,
+ gridPrev:()=>showGrid(galleryStart-6),gridNext:()=>showGrid(galleryStart+6),
+ prevPage:()=>showPage(currentPage-1),nextPage:()=>showPage(currentPage+1),
+ copyPage:()=>{copyingPage=true;android.copy('vram-write-'+gallery[currentPage].id+'.png')},
+ backGrid:()=>showGrid(6*Math.floor(currentPage/6)),togglePage,buildPilot,
+ pageOriginal:()=>showPage(currentPage,false,zoomPage),pageEnhanced:()=>showPage(currentPage,true,zoomPage),
+ zoomPage:()=>showPage(currentPage,enhancedPage,!zoomPage)
+});
+
 function refreshScan(){
  const on=!!video?.scan,n=video?.found||0,result=video?.scanResult||'';
  const count=$('scanStatus');
@@ -803,7 +968,7 @@ function refreshScan(){
  toggle.setAttribute('aria-pressed',String(on));
  $('scanDetails').textContent=active?`${(video.uploads||0).toLocaleString()} uploads · ${video.pages||0} pages · ${(video.draws||0).toLocaleString()} draws · ${(video.copies||0).toLocaleString()} copies`:'';
  $('matchStatus').textContent=gameInfo.textures?
-   `Pack ${video?.hd?'on':baseView?'off in preview':'off'} · ${video?.hits||0} replacements matched this session`:
+   `Pack ${video?.hd?'on':baseView?'off in preview':'off'} · ${video?.hits||0} upload matches · ${(video?.indexedHits||0).toLocaleString()} indexed draws matched`:
    'Scanning works without a pack.';
  const phase=[state,pending,reported,n>0,n>=2048,!!video?.movieWrites,!!video?.draws,!!video?.copies,!!video?.masked].join('-');
  if(count.dataset.phase===phase)return;
@@ -841,11 +1006,11 @@ function hdPanel(){
  const pack=`<section><div class="between flow"><strong>${count?count.toLocaleString()+' installed':'No pack installed'}</strong>
  ${count?`<div class="choice"><button data-hd="0" aria-pressed="${!hd}" ${live&&!enabled?'disabled':''}>Off</button><button data-hd="1" aria-pressed="${hd}" ${enabled?'':'disabled'}>On</button></div>`:'<span class="pill">SCUS-94254</span>'}</div>
  ${live?`<p class="liveReadout" id="matchStatus"></p>
- <p class="quiet">${count?'Re-enter the area to refresh loaded textures.':'Import a pack from Visuals after quitting the game.'}</p>`:
+ <p class="quiet">${count?'Indexed pages change on the next draw. Re-enter the area to reload other textures.':'Import a pack from Visuals after quitting the game.'}</p>`:
  `<p class="quiet">Use a SwanStation VRAM replacement ZIP or a single PNG named with its texture ID. Each import replaces the pack.</p>
  <button class="outline" data-action="chooseTextures">${icon('upload')} ${count?'Replace':'Import'} pack</button>`}
  ${enabled?'':'<p class="quiet">Scanning works in software mode. Use a GPU preset to display replacements.</p>'}</section>`;
- modal('HD textures',`<div class="sessionPanel packSheet">${live?scan+pack:pack+scan}
+ modal('HD textures',`<div class="sessionPanel packSheet">${scenePanel()}${live&&!count?scan+pack:pack+scan}
  <button class="ghost wide" data-action="${live?'liveSettings':'close'}">${live?'Back to settings':'Done'}</button></div>`);
  if(live){$('scanStatus').dataset.phase='';refreshScan()}
 }
@@ -990,17 +1155,18 @@ window.mistfallProgress=percent=>{
  $('loadProgress').value=percent;
 };
 window.mistfallHome=(message,newPack=false)=>{
- const packImport=importing===5;
- baseView=false;scanPending=null;
+ const packImport=importing===5||importing===6;
+ baseView=false;scanPending=null;scenePending=capturing=false;
  live=example=launchPending=stopped=split=boosted=false;frame=video=null;liveHeroes=[];gameSpeed=importing=0;
  gameInfo=JSON.parse(android.playerInfo());
  if($('modal').open)$('modal').close();
  if(newPack&&gameInfo.textures){hd=true;keepOptions();syncPlayerOptions()}
  switchTab(packImport?'visuals':'party');
- if(packImport){hdPanel();if(message)report(message)}
+ if(packImport){hdPanel();if(message){report(message);toast(message)}}
  else if(message)toast(message);
 };
 window.mistfallMode=(dual,paused,pad)=>{
+ if(launchPending){capturing=armScene;armScene=false}
  armScan=false;launchPending=false;live=true;example=false;split=dual;stopped=paused;touch=pad;
  if(page!=='arts'&&page!=='party')switchTab('party');
  else drawParty();
@@ -1231,7 +1397,7 @@ Object.assign(actions,{
  visualHelp,exportVisuals:()=>integrated?switchTab('party'):exportVisuals(),writeOpt,
  showVisuals:()=>switchTab('visuals'),showParty:()=>{if(integrated)example=false;switchTab('party')},showArts:()=>actions.lower(),editor:openEditor,
  chooseCard,refreshCard:()=>cardAction('refresh'),forgetCard,sampleParty,cardHelp,
- updates,backup,restore:()=>$('backupFile').click(),lower:()=>{switchTab('arts');focusMode(true)},quickArts,returnEditor,pinned,guide,sources,review,copy,saveProfile,close:()=>$('modal').close(),reset:()=>preset('Original'),
+ updates,updateStep:()=>{if(canUpdate&&!live&&!importing&&!launchPending)android.updateAction($('getUpdate').dataset.step)},backup,restore:()=>$('backupFile').click(),lower:()=>{switchTab('arts');focusMode(true)},quickArts,returnEditor,pinned,guide,sources,review,copy,saveProfile,close:()=>$('modal').close(),reset:()=>preset('Original'),
  download:()=>{download($('out').value,'Mistfall-SCUS-94254'+(single?'-'+single:'')+'.'+format);if(!android)$('modalmsg').textContent='Check Downloads. If no file appears, use Copy.'},
  importMods:()=>addMods($('modtext').value),openMods:()=>$('modFile').click(),openProfile:()=>$('profileFile').click(),
  downloadProfile:()=>download(Mist.profile(s,mods),'Mistfall-profile.json','application/json'),
@@ -1258,6 +1424,7 @@ document.addEventListener('click',e=>{
    if(d.load){loadProfile(profiles[+d.load].raw,false);return}
    if(d.delete){if(confirm('Delete this saved profile?')){profiles.splice(+d.delete,1);store();renderProfiles()}return}
    if(d.format){format=d.format;document.querySelectorAll('[data-format]').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.format===format)));preview();return}
+   if(integrated&&d.galleryPage!==undefined){showPage(+d.galleryPage);return}
    if(integrated&&['0','1'].includes(d.padGroup)){padGroup=+d.padGroup;padSettings();return}
    if(integrated&&d.physical!==undefined){chooseAction(+d.physical);return}
    if(integrated&&d.padAction!==undefined){assignButton(+d.padAction);return}

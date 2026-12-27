@@ -2,7 +2,7 @@
 
 [Download Mistfall.apk](https://github.com/whostolemymfname/legaia-patcher/raw/refs/heads/thor-native/dist/Mistfall.apk) · [Changes](CHANGELOG.md) · [Device checks](TESTING.md)
 
-This is **0.5.0-alpha.7.1** for ARM64 Android. It installs beside Mistfall and Mistfall Preview. Keep your working setup and a separate copy of your save while testing. Mistfall Play includes SwanStation, the PS1 emulator, and OpenBIOS. Supply your own US Legend of Legaia disc image. No separate emulator, network commands, folder link or cheat import is needed.
+This is **0.5.0-alpha.8** for ARM64 Android. It installs beside Mistfall and Mistfall Preview. Keep your working setup and a separate copy of your save while testing. Mistfall Play includes SwanStation, the PS1 emulator, and OpenBIOS. Supply your own US Legend of Legaia disc image. No separate emulator, network commands, folder link or cheat import is needed.
 
 **Updating from an earlier Play alpha** — Export your card, then install this APK over Mistfall Play. Keep the existing installation and its storage. You should be able to go straight to Play.
 
@@ -48,7 +48,7 @@ Tap **Settings → Aspect ratio** on the companion, or **Display** or **Visuals*
 
 This experimental integration supports [Legend of Legaia for PlayStation](https://retroachievements.org/game/11299) in Softcore only. An unknown disc, a failed connection or an unsupported release can prevent tracking. Hardcore and leaderboard submissions are unavailable.
 
-Android Internet permission is used for optional sign-in and achievement traffic. The native client sends credentials to RetroAchievements over HTTPS, then uses a token for future sign-ins. Android Keystore protects the stored token. Mistfall never saves the password. The client computes a disc identifier locally and sends it with session activity and unlocks. CHD, BIOS and card files stay on the device. Account secrets stay outside the WebView and editor backups.
+Mistfall uses the Internet for optional achievements and manual update requests. The native client sends credentials to RetroAchievements over HTTPS, then uses a token for future sign-ins. Android Keystore protects the stored token. Mistfall never saves the password. The client computes a disc identifier locally and sends it with session activity and unlocks. CHD, BIOS and card files stay on the device. Account secrets stay outside the WebView and editor backups.
 
 ## Graphics and troubleshooting
 
@@ -79,7 +79,19 @@ On the Thor, try **Visuals → 5× Clarity** with **Sharp** textures and **Crisp
 
 ## HD textures
 
-Alpha 7 includes the tools for testing artwork. It does not contain a Legaia HD pack. You can scan without installing one.
+### Rim Elm pilot
+
+This experiment builds a 2× pack locally from the palette pages your copy of Legaia uses. Scale2x smooths pixel edges. It cannot recreate missing detail. Mistfall includes no extracted Legaia artwork or hand-painted town pack.
+
+1. Choose **Visuals → 3× Balanced** or **5× Clarity**. Under **HD textures**, tap **Capture on next Play**. This one-launch option is separate from CSV scanning.
+2. Return to Play, load a save, and walk to a house in Rim Elm. Stay outside with a roof and grass in view. On the companion, open **Settings → HD textures → Save scene**. On a single screen, swipe across the game to reach Settings. The game can be paused.
+3. **Gallery** shows up to 48 recently drawn pages, each decoded with its active palette. Tap one to compare **Original** and **2×**. Tap the image to zoom. A sheet can contain several objects, and a single scene may use several color variations. Categories are your own labels. Try one recognizable roof or wall first. Use **Select page** on one to sixteen pages. Tap the short ID to copy a full filename for custom art.
+4. Save at a regular save point and quit the game. Open **Visuals → HD textures → Gallery → Build 2× pack**. Selections survive quitting. A successful build replaces the installed pack. Keep any imported pack file so you can restore it. The new pack starts enabled.
+5. Relaunch and revisit the same spot. **Settings → HD textures** reports indexed draws matched during the session. Toggle the pack off and on to compare. Watch the counter as you move. The upload match count can stay zero throughout this test.
+
+**What stays local.** Saving a new scene replaces the previous gallery after confirmation. The installed pack is independent. The gallery only saves when you choose **Save scene**. An empty capture leaves the last one intact. No previews, game data or scans are uploaded by Mistfall.
+
+A page match depends on the page contents and its palette. A changing palette, a page partly overwritten by animations, or data rendered directly into video memory can prevent a match. Try a stationary exterior before trying a moving object or effect. If colors look wrong, turn off the pack. Capture another scene only after you finish testing the first one.
 
 ### Scan Rim Elm
 
@@ -92,7 +104,7 @@ Scanning works in GPU and software modes. It starts off by default and records u
 
 The first five columns are `filename,width,height,uploads,hits`. A zero in `hits` is normal without a matching pack. The CSV contains metadata only. One upload might describe a palette, several images or a temporary buffer. An ID alone cannot identify what appeared on screen.
 
-- For replacement tests use rows with `kind=upload` and a GPU preset. The coordinates show the first location seen. A `masked` row means all uploads of that ID required a mask check, which prevents replacement.
+- For direct-color replacement tests use rows with `kind=upload` and a GPU preset. For indexed artwork use the gallery filename. Raw VRAM upload IDs can represent packed indices and can give incorrect colors if replaced with an ordinary PNG. The coordinates show the first location seen. A `masked` row means all uploads of that ID required a mask check, which prevents replacement.
 - A `page` row identifies a texture page by location and bit depth and counts textured draws. It has no replacement filename. The `summary` row gives totals, including video-memory copies and 24-bit movie writes. Do not add those totals to the individual rows.
 
 ### Try a replacement
@@ -107,7 +119,9 @@ Switch the pack on or off from the HD textures panel. Re-enter the area to reloa
 
 Finish saving at a normal save point. Wait until the game has finished writing before pausing or closing. Choose **Quit → Quit game**, then **Settings → Export card** to keep a portable backup. This exports the whole card, including any other games on it. Store it privately with a new filename. Mistfall keeps its own card and never syncs it back to DuckStation automatically. Card import is disabled once a local card exists.
 
-**Uninstalling or clearing storage removes the imported disc, personal BIOS, card, settings, installed texture pack and saved scan.** Keep the original files. Use **Settings → Updates → Get latest Mistfall Play** and install over this package. Android handles installation. The JSON backup under Updates contains editor choices, mods, profiles and favorite Arts only. Export your card separately.
+**Uninstalling or clearing storage removes the imported disc, personal BIOS, card, settings, texture pack, gallery and saved scan.** Keep the original files.
+
+Tap **Update** on the home screen next to the installed version. Mistfall checks GitHub only after you open Updates. For a newer build, choose **Download update**, wait for verification, then **Install update**. Allow installs from Mistfall Play if Android asks and approve the update in the system installer. If Android restarts the app during the permission change, open Update again to recover the verified download. The browser link remains available if needed. Android handles installation. The JSON backup under Updates contains editor choices, mods, profiles and favorite Arts only. Export your card separately.
 
 ## Source and credits
 

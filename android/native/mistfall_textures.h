@@ -13,6 +13,9 @@ typedef struct MistfallScanStats {
 } MistfallScanStats;
 
 void mistfall_textures_reset(void);
+void mistfall_indexed_watch(int capture, int installed);
+unsigned mistfall_indexed_hits(void);
+size_t mistfall_indexed_scene(uint8_t *dst, size_t capacity);
 void mistfall_textures_scan(int enabled);
 unsigned mistfall_textures_count(void);
 unsigned mistfall_textures_hits(void);

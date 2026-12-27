@@ -1,6 +1,6 @@
 # Building Mistfall Play
 
-The APK embeds the Thor UI and runs a single ARM64 SwanStation instance on a serial worker thread. Android owns display surfaces, streaming PCM audio, the controller, storage and the companion window. JNI connects those to the libretro callbacks in [player.cpp](native/player.cpp). Both screens share the same local WebView, which moves to the companion window during dual play. The WebView blocks network loads. Native HTTPS handles optional RetroAchievements via the sole permission, android.permission.INTERNET. Approved external links open in the browser.
+The APK embeds the Thor UI and runs a single ARM64 SwanStation instance on a serial worker thread. Android owns display surfaces, streaming PCM audio, the controller, storage and the companion window. JNI connects those to the libretro callbacks in [player.cpp](native/player.cpp). Both screens share the same local WebView, which moves to the companion window during dual play. The WebView blocks network loads. Native HTTPS handles optional RetroAchievements and user-requested updates. The app declares `INTERNET` and `REQUEST_INSTALL_PACKAGES`. Approved external links open in the browser.
 
 ## Build
 
@@ -11,6 +11,12 @@ python3 android/build_apk.py --local --keystore /private/test.p12 --password-fil
 ```
 
 The local package goes to `android/build/local.apk`. Use a separate test device if your signing certificate differs. Uninstalling an existing package erases its private files. Export your card first. The release build omits `--local`, verifies the pinned signing identity and outputs `dist/Mistfall.apk`. Check an existing release with `python3 android/build_apk.py --verify`. The verifier needs the SDK build tools only.
+
+## Publishing updates
+
+Match `version` and `versionCode` in the manifest and `version.json`. Increment the code for every release. The signed build computes `sha256` from the final APK. Publish the manifest, source, `version.json`, HTML files and APK in the same commit on `thor-native`. The verifier checks the digest. Local test builds leave release metadata alone.
+
+[PlayUpdate](src/com/mistfall/legaia/PlayUpdate.java) checks the fixed GitHub endpoint after an explicit request. A download stays in private cache. [PlayUpdateFile](src/com/mistfall/legaia/PlayUpdateFile.java) enforces the size limit, digest, package ID, strictly increasing code, version label and pinned release signer. The installer session verifies bytes again before commit and uses an explicit private status receiver. Android asks for user confirmation. There is no background poll.
 
 ## Core and source
 
@@ -27,6 +33,12 @@ The local package goes to `android/build/local.apk`. Use a separate test device 
 [TexturePacks](src/com/mistfall/legaia/TexturePacks.java) stages, validates and re-encodes PNGs in private storage before swapping the `system/swanstation/textures/SCUS-94254` directory. The picker accepts a single matching PNG or a standard ZIP up to 256 MiB. Limits include 4,096 entries, 2,048 matching images, 512 MiB expanded data, 16 MiB per source PNG, sides up to 4,096 pixels and 128 Mi pixels in total. Nested folders are flattened. The importer rejects duplicate IDs and unsafe paths.
 
 [The scanner](native/mistfall_textures.inc) observes PS1 GPU upload commands before renderer selection and mask checks. It uses the core's VRAM write hash, counts textured primitives by page and bit depth, and tracks VRAM copies and 24-bit movie transfers separately. Switching resolution does not create a scan entry. The emulator worker owns a 2,048-entry table. Only the OpenGL replacement path records successful matches, including when scanning is off. A one-shot request can arm scanning before the first game frame. Texture and activity reports use separate atomic files in private storage and Android’s document picker for export. See the [device workflow](../PLAY.md#hd-textures) and [desktop tests](../TESTING.md).
+
+### Indexed pages
+
+[The indexed tracker](native/mistfall_indexed.inc) runs when a pack is present or scene capture is armed. A private upload mirror records PS1 words, known coverage and palette rows. It conservatively invalidates unsupported writes. A domain-separated page ID includes packed data, coverage, bit depth and palette. A 256 × 256 page may contain multiple objects. Recent palette draws are eligible for capture for 90 emulated frames. Only a user request persists up to 48 decoded pages to the [gallery](src/com/mistfall/legaia/TextureGallery.java). It creates 512 × 512 Scale2x PNGs for up to 16 selected IDs.
+
+[GL hooks](native/patch_indexed_gl.py) switch batches when the indexed replacement changes. [GPU copies](native/gl_indexed.inc) have a 32 MiB cache. The shader samples the full-color page with fractional UVs and preserves original PS1 transparency and mask behavior. Transparent PNG pixels retain the original sample. Use the filename copied from a gallery preview for a custom square PNG up to 2048 × 2048. CSV filenames still describe raw uploads. Render-to-texture effects, partially changing pages and wrapped or masked writes may have missing or unstable matches. This is a pilot for testing on the device.
 
 The pinned rcheevos build skips an outstanding mastery notification if the game has already unloaded. The offline test ends a session immediately after its final unlock response.
 

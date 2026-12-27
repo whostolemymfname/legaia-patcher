@@ -21,7 +21,6 @@ def build(out_dir):
     # Use the original WebP bytes once per offline document. Live updates only
     # reference a class name, so portraits never pass through the Android bridge.
     art = {name: HERE/'art'/(name+'.webp') for name in ('banner','vahn','noa','gala','battle','genesis','orb','wordmark')}
-    art['logo'] = HERE/'android/res/drawable-nodpi/mistfall_play.webp'
     urls = [f'--art-{name}:url("data:image/webp;base64,{base64.b64encode(path.read_bytes()).decode()}")'
             for name, path in art.items()]
     template = template.replace('/* ARTWORK */', ':root{' + ';'.join(urls) + '}')

@@ -4,6 +4,10 @@ import shutil
 import sys
 import tarfile
 import urllib.request
+if __package__:
+    from . import patch_indexed_gl
+else:
+    import patch_indexed_gl
 from pathlib import Path
 
 REV = "da9ec3dfb4a286a55344b85914b94a56d5b501dd"
@@ -44,7 +48,7 @@ def prepare(cache):
     code = code.replace(before, after)
     # Observe actual PS1 transfers, including writes which a renderer cannot
     # replace. Never treat a resolution-change reupload as a game texture.
-    for name in ('mistfall_textures.h', 'mistfall_textures.inc'):
+    for name in ('mistfall_textures.h', 'mistfall_textures.inc', 'mistfall_indexed.inc'):
         shutil.copyfile(here/name, gl.parent/name)
     def once(text, old, new):
         if text.count(old) != 1:
@@ -64,6 +68,11 @@ def prepare(cache):
     copy = '            copy_vram(source, destination, width, height);'
     commands = once(commands, copy, '            if (mistfall_scan.stats.recording)\n'
                     '               mistfall_increment(&mistfall_scan.stats.copies);\n' + copy)
+    commands = once(commands, copy, '            mf_copy(source,destination,width,height);\n' + copy)
+    fill = '                  g_gpu.renderer->fill_vram(position, GPU_XY(width, height), word & 0x00FFFFFFu);'
+    commands = once(commands, fill, '               {\n'
+                    '                  mf_write(GPU_XY_W(position), GPU_XY_H(position), width, height, NULL, false);\n'
+                    + fill + '\n               }')
     gpu.write_text(commands, encoding='utf-8')
     include = '#include "texture_replacements.h"'
     code = once(code, include, include + '\n#include "mistfall_textures.h"')
@@ -82,6 +91,7 @@ def prepare(cache):
         raise ValueError("Unexpected SwanStation display clear")
     display.write_text(code.replace(before, 'glClearColor(0.0f, 0.0f, 0.0f, 1.0f); /* Mistfall: opaque border */'),
                        encoding='utf-8')
+    patch_indexed_gl.apply(here, gl.parent)
     return root
 
 

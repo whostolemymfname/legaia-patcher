@@ -17,6 +17,7 @@ final class PlayerFiles {
     private final Context app;
     private final File root, game, bios, saves, card, report, activity;
     private final TexturePacks packs;
+    final TextureGallery gallery;
 
     PlayerFiles(Context context) {
         this(context.getApplicationContext(),new File(context.getFilesDir(),"player"));
@@ -31,6 +32,7 @@ final class PlayerFiles {
         bios.getParentFile().mkdirs();
         saves.mkdirs();
         packs=new TexturePacks(new File(systemDir()));
+        gallery=new TextureGallery(root,packs);
         report=new File(root,"textures.csv");
         activity=new File(root,"texture-activity.csv");
     }

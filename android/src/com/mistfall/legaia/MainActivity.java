@@ -26,12 +26,13 @@ import java.nio.charset.StandardCharsets;
 import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
 
-/** Local game and companion with optional native RetroAchievements. Only the bundled editor gets access to the Android bridge. */
+/** Local game and companion. Only the bundled editor gets access to the Android bridge. */
 public final class MainActivity extends Activity {
     private static final int OPEN = 10, SAVE = 11;
     private static final int PLAYER = 100;
     private PlayerFiles files;
     private PlayerScreen screen;
+    private PlayUpdate updater;
     private boolean importing;
     private static final Executor CARD_WORKER = Executors.newSingleThreadExecutor();
     private WebView editor;
@@ -47,6 +48,9 @@ public final class MainActivity extends Activity {
         editor.setBackgroundColor(0xff09131d);
         files=new PlayerFiles(this);
         screen=new PlayerScreen(this,editor,files);
+        updater=new PlayUpdate(this,editor,new PlayUpdate.Gate() {
+            @Override public boolean allowed() { return !importing && !screen.running(); }
+        });
         Retro.attach(this);
         WebSettings settings = editor.getSettings();
         settings.setJavaScriptEnabled(true);
@@ -105,6 +109,12 @@ public final class MainActivity extends Activity {
     }
 
     public final class Documents {
+        @JavascriptInterface public String updateInfo() { return updater.info(); }
+        @JavascriptInterface public void updateAction(final String action) {
+            runOnUiThread(new Runnable() {
+                @Override public void run() { updater.action(action); }
+            });
+        }
         @JavascriptInterface public String achievementInfo() { return Retro.info(); }
         @JavascriptInterface public void achievementAccount(final String action) {
             runOnUiThread(new Runnable() { @Override public void run() {
@@ -126,6 +136,48 @@ public final class MainActivity extends Activity {
                     ",\"bios\":"+files.hasBios()+",\"card\":"+files.hasCard()+
                     ",\"textures\":"+files.textureCount()+"}";
         }
+        @JavascriptInterface public String galleryInfo() { return files.gallery.info(); }
+        // Compress previews on the file worker, never on the emulator or UI thread.
+        @JavascriptInterface public void previewPage(final String id,final boolean enhanced,final int ticket) {
+            if (id==null || !id.matches("[0-9a-f]{32}")) return;
+            CARD_WORKER.execute(new Runnable() {
+                @Override public void run() {
+                    String image;
+                    try { image=files.gallery.preview(id,enhanced); }
+                    catch (IOException | RuntimeException | OutOfMemoryError e) { image=""; }
+                    final String png=image;
+                    runOnUiThread(new Runnable() {
+                        @Override public void run() {
+                            if (editor!=null) editor.evaluateJavascript("window.mistfallPreview("+ticket+",'"+id+"','"+png+"')",null);
+                        }
+                    });
+                }
+            });
+        }
+        @JavascriptInterface public void buildPilot(final String ids) {
+            runOnUiThread(new Runnable() {
+                @Override public void run() {
+                    if (editor==null || importing || screen.running()) return;
+                    if (updater.installing()) { transferDone("Finish the Android update first."); return; }
+                    importing=true;
+                    CARD_WORKER.execute(new Runnable() {
+                        @Override public void run() {
+                            String error="";
+                            try { files.gallery.install(ids); }
+                            catch (IOException e) { error=e.getMessage()==null?"Could not build the pack.":e.getMessage(); }
+                            catch (RuntimeException | OutOfMemoryError e) { error="Could not build the pack. Try fewer pages."; }
+                            final String result=error;
+                            runOnUiThread(new Runnable() {
+                                @Override public void run() {
+                                    boolean ok=result.isEmpty();
+                                    transferDone(ok?"2× pilot installed. Return to Rim Elm on a GPU preset.":result,ok);
+                                }
+                            });
+                        }
+                    });
+                }
+            });
+        }
         @JavascriptInterface public boolean scanReady() { return files.hasScan(); }
         @JavascriptInterface public boolean activityReady() { return files.hasActivity(); }
         @JavascriptInterface public void exportScan() { exportReport(false); }
@@ -139,11 +191,12 @@ public final class MainActivity extends Activity {
             }
         }
         @JavascriptInterface public void launchGame(final int scale,final String codes,
-                                                   final boolean two,final boolean touch,final boolean scanAtBoot) {
+                                                   final boolean two,final boolean touch,final boolean scanAtBoot,final boolean capture) {
             runOnUiThread(new Runnable() {
                 @Override public void run() {
                     if (editor==null || importing || screen.running()) return;
-                    screen.begin(scale,codes,two,touch,scanAtBoot);
+                    if (updater.installing()) { transferDone("Finish the Android update first."); return; }
+                    screen.begin(scale,codes,two,touch,scanAtBoot,capture);
                 }
             });
         }
@@ -168,6 +221,7 @@ public final class MainActivity extends Activity {
             runOnUiThread(new Runnable() {
                 @Override public void run() {
                     if (kind<1 || kind>PlayerFiles.PACK || editor==null || importing || screen.running()) return;
+                    if (updater.installing()) { transferDone("Finish the Android update first."); return; }
                     importing=true;
                     Intent request = new Intent(kind==PlayerFiles.EXPORT ?
                             Intent.ACTION_CREATE_DOCUMENT : Intent.ACTION_OPEN_DOCUMENT);
@@ -332,6 +386,10 @@ public final class MainActivity extends Activity {
         super.onStart();
         screen.foreground(true);
     }
+    @Override protected void onResume() {
+        super.onResume();
+        updater.resume();
+    }
     @Override protected void onStop() {
         screen.foreground(false);
         super.onStop();
@@ -357,6 +415,7 @@ public final class MainActivity extends Activity {
     }
 
     @Override protected void onDestroy() {
+        updater.close();
         if (selection != null) selection.onReceiveValue(null);
         selection = null;
         screen.destroy();

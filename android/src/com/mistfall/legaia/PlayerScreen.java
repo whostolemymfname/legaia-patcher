@@ -153,7 +153,7 @@ final class PlayerScreen implements SurfaceHolder.Callback, Swan.Listener {
         }
     }
 
-    void begin(int scale,String codes,boolean two,boolean touch,boolean scanAtBoot) {
+    void begin(int scale,String codes,boolean two,boolean touch,boolean scanAtBoot,boolean capture) {
         if (running() || dead) return;
         if (!files.ready()) { main.transferDone("Choose your CHD first."); return; }
         if (scale<1 || scale>6 || codes==null || codes.length()>90000 ||
@@ -162,7 +162,7 @@ final class PlayerScreen implements SurfaceHolder.Callback, Swan.Listener {
         }
         paused = menuUp = closing = boosted = false;
         padOn=touch;
-        core=new Swan(files,pad,scale,codes,this,aspect,visuals,scanAtBoot);
+        core=new Swan(files,pad,scale,codes,this,aspect,visuals,scanAtBoot,capture);
         main.getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         game.setVisibility(View.VISIBLE);
         if (panel.getHolder().getSurface().isValid()) core.bind(panel.getHolder().getSurface());
@@ -304,6 +304,7 @@ final class PlayerScreen implements SurfaceHolder.Callback, Swan.Listener {
             if (menuUp || paused) toggle();
             return;
         }
+        if ("capture".equals(what)) { core.graphics(what,visuals); return; }
         if ("touch".equals(what)) padOn=!padOn;
         else if ("single".equals(what)) { fold(); paused=false; menuUp=false; }
         else if ("toggle".equals(what)) { toggle(); return; }
@@ -343,6 +344,14 @@ final class PlayerScreen implements SurfaceHolder.Callback, Swan.Listener {
             }
         });
     }
+    @Override public void sceneSaved(final String error) {
+        main.runOnUiThread(new Runnable() {
+            @Override public void run() {
+                if (running() && !closing) call("mistfallScene("+JSONObject.quote(error)+")");
+            }
+        });
+    }
+
     @Override public void problem(final String message) {
         main.runOnUiThread(new Runnable() {
             @Override public void run() {
