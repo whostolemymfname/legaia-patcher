@@ -16,6 +16,7 @@ void geometry(unsigned maxWidth, unsigned maxHeight);
 void reset();
 void pixel(retro_pixel_format format);
 bool setAspect(unsigned mode); // 0 = 4:3, 1 = 16:9, 2 = stretch to surface.
+void setCrisp(bool enabled); // Nearest sampling even on reduction. Defaults to true.
 // Presented rectangle, in physical output pixels, excluding our black bars.
 unsigned outputWidth();
 unsigned outputHeight();

@@ -1,12 +1,15 @@
-# Mistfall Play 0.5.0-alpha.5
+# Mistfall Play 0.5.0-alpha.6
 
 ## Check the update on the Thor
 
 1. Export a backup of the card, then install over the existing Mistfall Play. Confirm the CHD and card are still available.
 2. Start Balanced in Rim Elm. Under **Settings → Aspect ratio**, switch from 4:3 to 16:9. On a full 1080p display the picture should widen from 1440 × 1080 to 1920 × 1080. Compare a battle and a menu. Check Fill, then choose your preferred mode and verify it survives Quit and Play.
-3. Switch **3D resolution** between 1× and 3×. Walk a few steps after each change, then compare model edges. Verify that the internal size changes while the screen size holds steady. Try 2× and 5× and both filters. Check for lost textures. Movies can stay at native detail. Relaunch and confirm Balanced returns.
+3. In a 3D field, switch **3D resolution** from 3× to 1× and 5×. The dual-screen panel should stay open. For a 318 × 220 view, expect 954 × 660, 318 × 220 and 1590 × 1100. Screen dimensions stay fixed. Walk after each switch. Compare Sharp, Smooth and xBR, then Crisp and Auto. Quit after saving, check the last scale on Play, relaunch and compare the measured size. Try 4× and 6× if speed allows.
 4. Tap and hold Play, Settings and Party. Only the pressed control should light up. Check both game edges during play, after touching the companion, and after returning from another app. Android bars revealed by an edge swipe should disappear again.
 5. Tap the number beside **≫**, step through 2×, 4×, 6×, 8× and 10×, then choose 1×. Verify sound returns. Try 1.5× and 3× too. Check the measured percentage and R3 toggle. Disable R3 and confirm the touch toggle still works. Switch apps during fast-forward and check playback returns to normal. Repeat in single-screen mode.
+
+6. Confirm the Patches banner shows the lion. With Fast Boot on, Play should skip the OpenBIOS logo. Try Show BIOS for comparison. Check the opening balance against the game menu and compare again after the first reward. Verify 500 G displays normally later.
+7. Optional online check with a clean card. Sign in under Settings, start Original and check for Softcore active. Compare progress and one legitimate unlock with the website. Quit, verify sign-in persists and confirm Play patched says achievements are off. Test Sign out and verify normal offline play.
 
 ## First test on the Thor
 
@@ -28,14 +31,12 @@ Use your own US SCUS-94254 CHD and keep the original card. Start with a fresh ga
 
 ## Verified outside the Thor
 
-- Chromium with a simulated Android bridge passed 252 UI checks across 14 states and 18 viewport sizes, including the speed picker, live settings and one-person party. Ten simulated touch holds across two sizes showed feedback inside each pressed control with no visible change beyond its edges.
-- Additional browser checks covered skipping the opening without starting a game, navigation without replaying it, reduced motion, both offline editions and the sample party. The shortest portrait views require vertical scrolling. All nine supplied WebPs occur once per offline HTML file.
-- The alpha 5 APK contains byte-for-byte matches for alpha 4’s DEX, both ARM64 libraries and third-party notices. The Java and native results below carry forward from that build.
-- JavaScript suites covered 20,480 built-in combinations, 7,680 blocked combinations, 60 Arts, card parsing, profiles, original and patched launches, single-screen gestures, controls and export logic.
-- Java tests covered fast-forward pacing and presentation through 10×, a seeded opening, new party members, guest seats, invalid pointers, gamepad and touch state, card backups and change detection, and CHD, card and BIOS header checks. See [test sources](android/tests).
-- The alpha 4 Linux test below used the pinned SwanStation core with OpenBIOS, the production C++ host, Mesa offscreen GLES surfaces and an original test CHD. All four modes reached the program marker at frame 556, emitted audio samples, handled a surface change and passed a conditional patch and reset. A 320 × 224 test scene gave 640 × 448, 960 × 672 and 1600 × 1120 at 2×, 3× and 5×. The 24-bit view remained at 320 × 224. The probe also checked a live switch to 1× and back, bright and dark pixels, filter changes and running without presenting every frame. For all four presets the probe checked rendered pixels along the edges of four surfaces in 4:3, 16:9 and Fill, including a simulated 1920 × 1080 screen. On that surface, an original triangle redrawn at 3× had 528 distinct edge positions compared with 176 at 1×. The Android JNI disc check intentionally rejects this synthetic serial. This test runs beneath the JNI layer.
-- Both Android ARM64 libraries were built with the NDK. The signed APK passed v2 and v3 signature checks, DEX checksum, alignment, release certificate, metadata and asset verification. The app has no manifest permissions.
-- Alpha 3 reported 3× GPU in Rim Elm on the Thor. Alpha 5 still needs a physical device check for the new layouts, gray strip, touch feedback, widescreen compatibility, real-game scaling, fast-forward speeds, controls and saves.
+- The signed APK was built for ARM64 and checked for v2/v3 signatures, matching upgrade certificate, DEX checksum, alignment, release metadata, bundled assets and the sole Internet permission.
+- JavaScript tests covered 20,480 combinations, 7,680 incompatible sets, 60 Arts, card parsing, launch choices, controls and persistence. Chromium with a simulated Android bridge checked the live resolution panel from 320 to 1280 CSS pixels wide.
+- Java probes covered the 500 G opening seed, unchanged game RAM, subsequent balances, party and enemy data, card storage, player input and playback timing.
+- Linux Mesa and the bundled OpenBIOS booted an original synthetic CHD. The test program started at frame 183 with Fast Boot versus 556 with the intro. The 318 × 220 triangle test measured 176 distinct edge positions at 1×, 528 at 3× and 803 at 5×. The probe also covered 4×, 6×, xBR, output sampling and software fallback.
+- The offline JNI probe used the real rcheevos client, a synthetic CHD and canned HTTP responses for login, token errors, session setup, a Softcore unlock, unknown games, logout and stale replies. A separate mocked worker check verified signed-out and patched games skipped identification. No user credentials or live unlocks were used.
+- Still to verify on hardware are Thor rendering and speed with the retail game, the opening balance against your menu, Android Keystore, online service acceptance and real unlocks.
 
 ## Repeat the desktop boot probe
 
@@ -49,3 +50,12 @@ bash android/tests/boot/run.sh "$source_dir" "$PWD/android/build/linux"
 ```
 
 The core may log that there is no disk control interface. This host supports one disc. The probe verifies the disc identifier, code execution, nonblank frames, audio, scaled GPU targets, GL errors and patch writes.
+
+
+## Repeat the offline RetroAchievements probe
+
+Use the same Linux core and the Android build’s extracted rcheevos sources. Use JDK 17+ with JNI headers and set JAVA_HOME if necessary.
+
+```sh
+python3 -B android/tests/retro/run.py android/build/swan/rcheevos-1433173220a7eaede6a9ed7a18e94117be1821e0 android/build/linux
+```

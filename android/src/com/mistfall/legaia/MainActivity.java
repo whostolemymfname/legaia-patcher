@@ -26,7 +26,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
 
-/** Offline game and companion. Only the bundled editor gets access to the Android bridge. */
+/** Local game and companion with optional native RetroAchievements. Only the bundled editor gets access to the Android bridge. */
 public final class MainActivity extends Activity {
     private static final int OPEN = 10, SAVE = 11;
     private static final int PLAYER = 100;
@@ -47,6 +47,7 @@ public final class MainActivity extends Activity {
         editor.setBackgroundColor(0xff09131d);
         files=new PlayerFiles(this);
         screen=new PlayerScreen(this,editor,files);
+        Retro.attach(this);
         WebSettings settings = editor.getSettings();
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
@@ -97,7 +98,25 @@ public final class MainActivity extends Activity {
         Toast.makeText(this, message, Toast.LENGTH_LONG).show();
     }
 
+    void achievementsChanged(String title) {
+        if (editor==null || isDestroyed()) return;
+        if (!title.isEmpty()) notice("Achievement unlocked · "+title);
+        editor.evaluateJavascript("window.mistfallAchievements?.()",null);
+    }
+
     public final class Documents {
+        @JavascriptInterface public String achievementInfo() { return Retro.info(); }
+        @JavascriptInterface public void achievementAccount(final String action) {
+            runOnUiThread(new Runnable() { @Override public void run() {
+                if (editor!=null && !screen.running()) Retro.account(MainActivity.this,action);
+            }});
+        }
+        @JavascriptInterface public void videoOptions(final int texture, final boolean crisp,
+                                                      final boolean fastBoot, final boolean nativeGpu) {
+            runOnUiThread(new Runnable() { @Override public void run() {
+                if (editor!=null) screen.videoOptions(texture,crisp,fastBoot,nativeGpu);
+            }});
+        }
         @JavascriptInterface public String playerInfo() {
             return "{\"ready\":"+files.ready()+",\"name\":"+JSONObject.quote(files.gameName())+
                     ",\"bios\":"+files.hasBios()+",\"card\":"+files.hasCard()+"}";
@@ -143,7 +162,8 @@ public final class MainActivity extends Activity {
             if (link == null || link.length() > 1024) return;
             final Uri url = Uri.parse(link);
             if (!"https".equals(url.getScheme()) || !("github.com".equals(url.getAuthority())
-                    || "www.reddit.com".equals(url.getAuthority()))) return;
+                    || "www.reddit.com".equals(url.getAuthority())
+                    || "https://retroachievements.org/game/11299".equals(link))) return;
             runOnUiThread(new Runnable() {
                 @Override public void run() {
                     if (editor == null) return;

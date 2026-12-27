@@ -4,6 +4,59 @@
 
 RETRO_API const char *mistfall_disc_id(void) { return g_running_game.code; }
 
+/* rcheevos' PlayStation reader hashes SYSTEM.CNF's boot file on track 1.
+ * Give it a private CHD cursor so seeking cannot disturb the live drive.
+ * The host supplies the same local path it used to boot the verified disc. */
+RETRO_API void *mistfall_cd_open(const char *path, uint32_t track)
+{
+   cd_image_t *image;
+   if (!path || !*path || track != 1)
+      return NULL;
+   image = cd_image_open_chd(path, 0, NULL);
+   if (image && (!image->num_tracks || image->tracks[0].mode == CD_TRACK_AUDIO ||
+                 image->tracks[0].first_index >= image->num_indices))
+   {
+      cd_image_destroy(image);
+      return NULL;
+   }
+   return image;
+}
+
+RETRO_API uint32_t mistfall_cd_first(void *handle)
+{
+   /* cd_image_seek_track adds the physical pregap to each ISO sector. */
+   (void)handle;
+   return 0;
+}
+
+RETRO_API size_t mistfall_cd_read(void *handle, uint32_t sector, void *buffer, size_t requested_bytes)
+{
+   cd_image_t *image = (cd_image_t *)handle;
+   uint8_t raw[CD_RAW_SECTOR_SIZE];
+   size_t done = 0;
+   if (!image || !buffer || !requested_bytes ||
+       sector >= image->indices[image->tracks[0].first_index].length ||
+       !cd_image_seek_track(image, 1, sector))
+      return 0;
+   while (done < requested_bytes && image->position_in_index < image->current_index->length)
+   {
+      const uint8_t *data = cd_image_lend_data(image, raw);
+      size_t n = requested_bytes - done;
+      if (!data)
+         break;
+      if (n > CD_DATA_SECTOR_SIZE)
+         n = CD_DATA_SECTOR_SIZE;
+      memcpy((uint8_t *)buffer + done, data, n);
+      done += n;
+   }
+   return done;
+}
+
+RETRO_API void mistfall_cd_close(void *handle)
+{
+   cd_image_destroy((cd_image_t *)handle);
+}
+
 RETRO_API void mistfall_video_info(MistfallVideo *out)
 {
    const host_display_t *display = g_host_display;
@@ -19,6 +72,7 @@ RETRO_API void mistfall_video_info(MistfallVideo *out)
    out->pgxp = out->gpu && g_settings.gpu_pgxp_enable;
    out->downsample = out->gpu && GPU_HW_IS_DOWNSAMPLING();
    out->smooth = out->gpu && g_gpu_hw.texture_filter == GPU_TEXTURE_FILTER_BILINEAR_BIN_ALPHA;
+   if (out->gpu && g_gpu_hw.texture_filter == GPU_TEXTURE_FILTER_XBR_BIN_ALPHA) out->smooth = 2;
    if (!display->texture)
       return;
    /* Measure the visible source before output scaling, borders and the Android blit.

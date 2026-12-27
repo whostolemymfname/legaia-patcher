@@ -96,10 +96,15 @@ final class LiveParty {
             if (count < 1 || count > 3 || monsters < 1 || monsters > 5) return "loading";
             pointers = read(ACTORS,32);
         }
+        // New Game initializes 0x8008459C to 500 before the opening scripts
+        // finish. On the US opening, the in-game menu reads 0 G at this point.
+        // Correct only that seeded value, without ever changing RAM or the card.
+        long gold = u32(field,0x2c);
+        if (!battle && present == 1 && gold == 500 && opening()) gold = 0;
         StringBuilder json = new StringBuilder("{\"battle\":").append(battle)
                 .append(",\"paused\":").append(paused)
                 .append(",\"frames\":").append(u32(field,0))
-                .append(",\"gold\":").append(u32(field,0x2c)).append(",\"party\":[");
+                .append(",\"gold\":").append(gold).append(",\"party\":[");
         int added = 0;
         // Battle setup may seed all three default seat IDs (FUN_80055B20).
         // Respect the combatant count and the field roster before following a

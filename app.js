@@ -406,7 +406,8 @@ function drawParty(){
  $('opponents').hidden=!has||!data.battle;
  if(has){
    $('playTime').innerHTML=icon('clock')+clock(data.frames);
-   $('wallet').innerHTML=icon('coin')+fmt(data.gold)+' G';
+   $('wallet').hidden=data.gold==null;
+   $('wallet').innerHTML=data.gold==null?'':icon('coin')+fmt(data.gold)+' G';
  }
  $('cardTools').hidden=!has&&!linkedCard&&!live;
  $('changeCard').hidden=!!live||!!linkedCard;
@@ -500,9 +501,16 @@ function updateBudget(){
 const targets=[
  ['Performance',2,false,'Lower GPU load. Use this first if audio crackles or gameplay slows.'],
  ['Balanced',3,true,'A starting point for the Thor. Smoother geometry and sharper 3D.'],
- ['Clarity',5,true,'Highest rendering load here. Try this if Balanced holds full speed.']
+ ['Clarity',5,true,'Try this if Balanced holds full speed. Check the active resolution in town.']
 ];
-if(integrated)targets.push(['Compatibility',1,false,'Software rendering at original resolution. Try this for broken effects or startup problems.']);
+if(integrated)targets.push(
+ ['Compatibility',1,false,'Software rendering at original resolution. Try this for broken effects or startup problems.'],
+ ['Detail',4,true,'A sharper step up from Balanced with less GPU work than Clarity.'],
+ ['Ultra',6,true,'Maximum detail for 3D models. Try 5× or 4× if you hear crackling or see slowdowns.'],
+ ['Native GPU',1,true,'Original resolution with GPU features. Use this to compare 3D detail in the same scene.']
+);
+const scales=[1,2,3,4,5,6],filters=['nearest','smooth','xbr'];
+let texture=0,crisp=true,fastBoot=true,scaleChangedAt=0;
 let quality=1;
 // Native sessions own the disc and card. The page gets display fields only.
 let gameInfo={}, importing=0, launchPending=false, two=true, touch=false, split=false, stopped=false;
@@ -519,10 +527,13 @@ if(integrated){
    shortcut=options.shortcut!==false;floating=options.floating===true;
    if(rates.includes(options.boost))boost=options.boost;
    if([0,1,2].includes(options.aspect))aspect=options.aspect;
-   if([1,2,3,5].includes(options.scale))selectedScale=options.scale;
+   if(scales.includes(options.scale))selectedScale=options.scale;
+   if([0,1,2].includes(options.texture))texture=options.texture;
+   crisp=options.crisp!==false;fastBoot=options.fastBoot!==false;
+   if(options.nativeGpu&&selectedScale===1)quality=6;
  }catch{}
+ if(quality!==6)quality=targets.findIndex(t=>t[1]===selectedScale);
  syncPlayerOptions();
- quality=targets.findIndex(t=>t[1]===selectedScale);
  gameInfo=JSON.parse(android.playerInfo());
  $('graphicsCaption').textContent='Built-in SwanStation';
  $('graphicsNext').textContent='Applied at the next launch';
@@ -534,7 +545,7 @@ if(integrated){
  $('editorCaption').textContent='Mistfall Play · SwanStation';
 }
 function keepOptions(){
- try{localStorage.setItem('mistfall-play',JSON.stringify({two,touch,scale:selectedScale,boost,shortcut,floating,aspect}))}catch{}
+ try{localStorage.setItem('mistfall-play',JSON.stringify({two,touch,scale:selectedScale,nativeGpu:quality===6,boost,shortcut,floating,aspect,texture,crisp,fastBoot}))}catch{}
 }
 function drawLaunch(){
  if(!integrated)return;
@@ -616,7 +627,7 @@ function playNow(){
  const {entries,errors}=Mist.plan(s,mods);
  if(errors.length){openEditor();return review()}
  if(entries.length){
-    modal('Play with patches?',`<p>${entries.map(x=>esc(x.name)).join('<br>')}</p>
+    modal('Play with patches?',`${achievementInfo()?.signedIn?'<p class="pill">Choose Play original for RetroAchievements.</p>':''}<p>${entries.map(x=>esc(x.name)).join('<br>')}</p>
      <p>Changes apply at boot. Keep a backup before using custom codes, experimental options or Save anywhere.</p>
      <div class="inline flow"><button class="gold" data-action="bootMods">Play patched</button>
      <button class="outline" data-action="bootOriginal">Play original</button>
@@ -628,7 +639,7 @@ function boot(patched){
  const plan=Mist.plan(s,mods);
  if(plan.errors.length)throw Error(plan.errors[0]);
  const codes=patched?plan.entries.flatMap(e=>e.lines).join('+'):'';
- $('modal').close();launchPending=true;drawLaunch();
+ $('modal').close();launchPending=true;scaleChangedAt=Date.now();syncPlayerOptions();drawLaunch();
  try{android.launchGame(selectedScale,codes,two,touch)}catch{window.mistfallHome('Could not start the player.')}
 }
 // The active source is measured before Android scales the picture to fit the screen.
@@ -658,10 +669,16 @@ function videoNote(){
  if(!video?.scale)return 'Waiting for the first frames.';
  if(!video.gpu)return selectedScale>1?'SwanStation fell back to software. Quit and try Performance at 2×.':'Compatibility uses software rendering. Start with a GPU preset to change resolution here.';
  if(video.rgb24)return '24-bit video stays at native detail. Check 3D models in town or in battle to compare scales.';
- return 'Move a few steps after changing scale to redraw 3D edges. Flat artwork keeps its original detail.';
+ if(video.scale!==selectedScale){
+   return Date.now()-scaleChangedAt<3500?`Applying ${selectedScale}× · currently ${video.scale}×`:
+     `Requested ${selectedScale}×, still rendering at ${video.scale}×. Save, quit and reopen to start at ${selectedScale}×.`;
+ }
+ return 'Compare 3D edges as you move. The screen size stays fixed. Movies and flat art keep their original detail.';
 }
 function syncPlayerOptions(){
- if(integrated)android.playerOptions(floating,boost,shortcut,aspect);
+ if(!integrated)return;
+ android.playerOptions(floating,boost,shortcut,aspect);
+ if(typeof android.videoOptions==='function')android.videoOptions(texture,crisp,fastBoot,quality===6);
 }
 function aspectControls(){
  return `<div class="liveRow"><strong>Aspect ratio</strong><div class="choice">
@@ -687,19 +704,59 @@ function speedControls(){
  <button class="ghost" data-action="toggleR3" aria-pressed="${shortcut}">R3 shortcut ${shortcut?'on':'off'}</button>
  <button class="ghost" data-action="toggleMenu" aria-pressed="${floating}">Floating button ${floating?'on':'off'}</button></div>`;
 }
+function textureControls(){
+ return `<div class="liveRow"><strong>Texture filter</strong><div class="choice">
+ ${filters.map((f,i)=>`<button data-filter="${f}" aria-pressed="${texture===i}">${['Sharp','Smooth','xBR'][i]}</button>`).join('')}</div></div>
+ <div class="liveRow"><strong>Screen filter</strong><div class="choice">
+ <button data-output="crisp" aria-pressed="${crisp}">Crisp</button>
+ <button data-output="autoFilter" aria-pressed="${!crisp}">Auto</button></div></div>
+ <p class="quiet">Try Sharp + Crisp for clean edges. xBR smooths pixelated textures and uses more GPU power. Auto softens shimmer when shrinking the image.</p>`;
+}
+function achievementInfo(){
+ if(!integrated||typeof android.achievementInfo!=='function')return null;
+ try{return JSON.parse(android.achievementInfo())}catch{return null}
+}
+function achievementPanel(){
+ const a=achievementInfo();
+ if(!a||live&&!a.signedIn&&!a.remembered&&a.status!=='signing')return '<section id="achievements" hidden></section>';
+ const states={
+  signing:'Signing in…',ready:'Ready for unpatched play',identifying:'Checking disc and syncing progress…',
+  patched:'Off for this session · Patches enabled',active:'Softcore active',pending:'Offline · Unlocks pending. Keep playing to retry.',
+  error:'Server rejected an update. Check your online progress.',invalid:'Sign-in expired or rejected. Sign in again.',
+  offline:'Could not connect. Check your network.',unknown:'Unrecognized disc. Achievements are off.',
+  unavailable:'Client unavailable. Check the app installation.',failed:'Could not load achievements. Reopen the game to retry.',
+  clearFailed:'Could not remove saved login. Try signing out again.'
+ };
+ const status=states[a.status]||'Optional · Softcore for unpatched games';
+ const progress=a.total?` · ${a.unlocked}/${a.total} earned`:'';
+ const signOut=a.signedIn||a.remembered||a.status==='signing'||a.status==='clearFailed';
+ return `<section id="achievements"><h3>RetroAchievements</h3>
+ <p>${a.user?`<strong>${esc(a.user)}</strong> · `:''}${esc(status)}${esc(progress)}</p>
+ ${a.last?`<p class="quiet">Last unlock · ${esc(a.last)}</p>`:''}
+ ${a.signedIn&&!a.remembered?'<p class="quiet">This login lasts until the app closes.</p>':''}
+ <div class="inline flow">
+ ${live?'':`${a.status==='offline'&&a.remembered?'<button class="outline" data-account="retry">Retry</button>':''}
+ <button class="outline" data-account="${signOut?'logout':'login'}">${signOut?(a.status==='signing'?'Cancel':'Sign out'):'Sign in'}</button>`}
+ <a href="https://retroachievements.org/game/11299" target="_blank" rel="noreferrer">View Legaia achievements ↗</a>
+ </div></section>`;
+}
+window.mistfallAchievements=()=>{
+ if(!$('modal').open)return;
+ const panel=document.getElementById("achievements");
+ if(panel)panel.outerHTML=achievementPanel();
+};
 function liveSettings(){
  if(!live)return;
  const gpu=!!video?.gpu;
  modal('SwanStation settings',`<div class="sessionPanel">
  <strong class="liveReadout" id="activeVideo">${esc(videoSummary())}</strong>
  <p id="videoNote" class="quiet">${esc(videoNote())}</p>
+ ${gpu?`<div class="liveRow"><strong>3D resolution</strong><div class="choice scales">
+ ${scales.map(n=>`<button data-scale="${n}" aria-pressed="${selectedScale===n}">${n}×</button>`).join('')}</div></div>`:''}
  ${aspectControls()}
- ${gpu?`<div class="liveRow"><strong>3D resolution</strong><div class="choice">
- ${[1,2,3,5].map(n=>`<button data-scale="${n}" aria-pressed="${video.scale===n}">${n}×</button>`).join('')}</div></div>
- <div class="liveRow"><strong>Texture filter</strong><div class="choice">
- <button data-filter="nearest" aria-pressed="${!video.smooth}">Sharp</button><button data-filter="smooth" aria-pressed="${!!video.smooth}">Smooth</button></div></div>
- <p class="quiet">Resolution and filter changes ${stopped?'resume play and ':''}last for this session. Launch preset stays at ${selectedScale}×.</p>`:''}
+ ${gpu?`${textureControls()}<p class="quiet">Graphics are saved. ${stopped?'Changing them resumes play. ':''}PGXP follows your preset on the next launch.</p>`:''}
  ${speedControls()}
+ ${achievementPanel()}
  <div class="inline flow playPrefs switchRow">
  <button class="ghost" data-action="padGame" aria-pressed="${touch}">Touch pad ${touch?'on':'off'}</button>
  ${split?'<button class="ghost" data-action="singleGame">Single screen</button>':''}
@@ -710,6 +767,14 @@ function updatePrefs(){
  keepOptions();syncPlayerOptions();drawLaunch();
  if(live)liveSettings();else gameSettings();
  $('modal').scrollTop=scroll;
+}
+function changeGraphics(command){
+ keepOptions();syncPlayerOptions();
+ if(!live){drawVisuals();return}
+ if(!split){playSetting(command);return}
+ // On the Thor, keep Settings visible until the core reports the actual dimensions.
+ const scroll=$('modal').scrollTop;
+ control(command);liveSettings();$('modal').scrollTop=scroll;
 }
 function playSetting(command){
  $('modal').close();
@@ -729,7 +794,13 @@ function gameSettings(){
  <div class="inline flow playPrefs"><button class="ghost" aria-pressed="${two}" data-action="dualOn">Thor · Dual</button>
  <button class="ghost" aria-pressed="${!two}" data-action="dualOff">Single screen</button>
  <button class="ghost" aria-pressed="${touch}" data-action="toggleTouch">Touch pad ${touch?'on':'off'}</button></div>
- <div class="sessionPanel">${aspectControls()}${speedControls()}</div>
+ <div class="sessionPanel">${aspectControls()}
+ <div class="liveRow"><strong>Fast Boot</strong><div class="choice">
+ <button data-boot="fast" aria-pressed="${fastBoot}">Skip BIOS</button>
+ <button data-boot="full" aria-pressed="${!fastBoot}">Show BIOS</button></div></div>
+ <p class="quiet">Skip the console intro after pressing Play. Show BIOS if the game has trouble starting.</p>
+ ${achievementPanel()}
+ ${speedControls()}</div>
  <p class="quiet">Start on the top screen for dual play. On one screen, swipe across the game or use Android Back for Party. Swipe right to resume.</p>
  <h3>Game files</h3><p>${gameInfo.ready?esc(gameInfo.name):'One US Legend of Legaia CHD'} · ${gameInfo.bios?'Your BIOS':'Bundled OpenBIOS'}</p>
  <div class="inline flow"><button class="outline" data-action="gameFile">${gameInfo.ready?'Replace CHD':'Add CHD'}</button>
@@ -797,12 +868,13 @@ Object.assign(actions,{
 function drawVisuals(){
  if(integrated){
    $('visualAspect').hidden=false;
-   $('visualAspect').innerHTML=aspectControls();
+   $('visualAspect').innerHTML=aspectControls()+(quality===3?'':textureControls());
  }
- $('visualPresets').innerHTML=targets.map(([title,x],i)=>`<button data-quality="${i}" aria-pressed="${quality===i}"><b>${x}×</b>${title}</button>`).join('');
+ const order=integrated?[6,0,1,4,2,5,3]:[0,1,2];
+ $('visualPresets').innerHTML=order.map(i=>`<button data-quality="${i}" aria-pressed="${quality===i}"><b>${targets[i][1]}×</b>${targets[i][0]}</button>`).join('');
  const [title,x,pgxp,detail]=targets[quality];
  $('qualityNote').textContent=detail;
- $('features').innerHTML=`<span>Internal scale <b>${x}×</b></span><span>PGXP <b>${pgxp?'On':'Off'}</b></span><span>True color <b>${x>1?'On':'Off'}</b></span><span>CPU clock <b>100%</b></span>`;
+ $('features').innerHTML=`<span>Internal scale <b>${x}×</b></span><span>PGXP <b>${pgxp?'On':'Off'}</b></span><span>True color <b>${x>1||quality===6?'On':'Off'}</b></span><span>CPU clock <b>100%</b></span>`;
 }
 function settingsText(){
  const [,scale,pgxp]=targets[quality];
@@ -1006,7 +1078,7 @@ document.addEventListener('click',e=>{
    if(d.format){format=d.format;document.querySelectorAll('[data-format]').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.format===format)));preview();return}
    if(integrated&&d.aspect&&[0,1,2].includes(+d.aspect)){
      aspect=+d.aspect;keepOptions();
-     if(live)playSetting('aspect'+aspect);
+     if(live)changeGraphics('aspect'+aspect);
      else if($('modal').open)updatePrefs();
      else {syncPlayerOptions();drawVisuals()}
      return;
@@ -1017,9 +1089,16 @@ document.addEventListener('click',e=>{
      else updatePrefs();
      return;
    }
-   if(live&&d.scale&&[1,2,3,5].includes(+d.scale)){playSetting('scale'+d.scale);return}
-   if(live&&['nearest','smooth'].includes(d.filter)){playSetting(d.filter);return}
-   if(d.quality){quality=Number(d.quality);if(integrated){selectedScale=targets[quality][1];keepOptions()}drawVisuals();return}
+   if(!live&&d.account&&['login','logout','retry'].includes(d.account)){android.achievementAccount(d.account);return}
+   if(integrated&&!live&&d.boot){fastBoot=d.boot==='fast';updatePrefs();return}
+   if(live&&video?.gpu&&d.scale&&scales.includes(+d.scale)){
+     selectedScale=+d.scale;
+     quality=targets.findIndex(t=>t[1]===selectedScale&&t[0]!=='Compatibility');
+     scaleChangedAt=Date.now();changeGraphics('scale'+selectedScale);return;
+   }
+   if(integrated&&filters.includes(d.filter)){texture=filters.indexOf(d.filter);changeGraphics(d.filter);return}
+   if(integrated&&['crisp','autoFilter'].includes(d.output)){crisp=d.output==='crisp';changeGraphics(d.output);return}
+   if(d.quality){quality=Number(d.quality);if(integrated){selectedScale=targets[quality][1];keepOptions();syncPlayerOptions()}drawVisuals();return}
    if(d.artsFor){hero=d.artsFor;seq='';if(pinnedOnly)pinned();actions.lower();return}
    if(d.hero){hero=d.hero;seq='';renderArts();return}
    if(d.dir){direction(d.dir);return}

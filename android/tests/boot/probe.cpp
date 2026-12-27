@@ -34,11 +34,11 @@ static bool containsImage(bool triangle=false) {
 
 // The 320x240 test picture has 224 active lines with the default overscan crop.
 // Test the source view in SwanStation, independently of the presentation buffer.
-static void checkView(unsigned scale, bool gpu, bool pgxp, bool smooth) {
+static void checkView(unsigned scale, bool gpu, bool pgxp, unsigned texture) {
     const auto v=player::videoInfo();
-    printf("Rasterizer %s %ux, active %ux%u -> %ux%u, PGXP %u, smooth %u\n",
+    printf("Rasterizer %s %ux, active %ux%u -> %ux%u, PGXP %u, texture %u\n",
            v.gpu?"GPU":"software",v.scale,v.baseWidth,v.baseHeight,v.width,v.height,v.pgxp,v.smooth);
-    assert(v.gpu==gpu && v.scale==scale && v.pgxp==pgxp && v.smooth==smooth);
+    assert(v.gpu==gpu && v.scale==scale && v.pgxp==pgxp && v.smooth==texture);
     assert(!v.rgb24 && !v.downsample && v.baseWidth==320 && v.baseHeight==224);
     assert(v.width==320*scale && v.height==224*scale);
     assert(containsImage(true));
@@ -49,7 +49,7 @@ static void checkView(unsigned scale, bool gpu, bool pgxp, bool smooth) {
 // Verify the actual Android-bound image, not just its intended size. The disc
 // fills all four edges with a uniform dark blue and draws a bright triangle
 // near the upper left. Every pixel outside the fitted view must be opaque black.
-static void checkOutput(ANativeWindow screen, int left, int bottom, int width, int height) {
+static unsigned checkOutput(ANativeWindow screen, int left, int bottom, int width, int height) {
     assert(video::outputWidth()==unsigned(width) && video::outputHeight()==unsigned(height));
     GLint prior;
     glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING,&prior);
@@ -61,9 +61,12 @@ static void checkOutput(ANativeWindow screen, int left, int bottom, int width, i
     const auto background=at(left+width/2,bottom+height/10);
     assert(background!=0xff000000u && (background&0xff00u)<(80u<<8));
     assert((at(left+width/4,bottom+height*3/4)&0xff00u)>(180u<<8));
+    unsigned blended=0;
     for (int y=0;y<screen.height;++y) {
         for (int x=0;x<screen.width;++x) {
             const auto p=at(x,y);
+            const auto green=(p>>8)&0xff;
+            if (green>=80 && green<=180) ++blended;
             assert((p>>24)==255);
             if (x<left || y<bottom || x>=left+width || y>=bottom+height)
                 assert(p==0xff000000u);
@@ -72,6 +75,7 @@ static void checkOutput(ANativeWindow screen, int left, int bottom, int width, i
         }
     }
     assert(!video::failed() && glGetError()==GL_NO_ERROR);
+    return blended; // Midtones on this two-color image come from interpolation.
 }
 
 // Count distinct X positions along the triangle's slanted edge on the final
@@ -100,11 +104,17 @@ int main(int argc, char** argv) {
     assert(argc==3);
     ANativeWindow wide{800,450}, tall{480,720}, thor{1920,1080}, classic{640,480}, odd{861,367};
     std::array<int16_t,32768> pcm{};
-    for (int scale : {1,2,3,5}) {
+    int introTick=0;
+    struct Boot { int scale; bool fast; bool nativeGpu=false; };
+    for (auto [scale,fast,nativeGpu] : {Boot{1,false}, {1,true}, {2,true}, {3,true}, {4,true}, {5,true}, {6,true}, {1,true,true}}) {
         int samples=0, images=0, tick=0;
         assert(video::open(&wide));
         assert(video::outputWidth()==0 && video::outputHeight()==0);
-        assert(player::boot(argv[1],argv[2],argv[2],scale));
+        if (!fast) assert(player::setFastBoot(false)); // Default on each subsequent launch.
+        assert(!player::setTexture(3));
+        if (scale==4) assert(player::setTexture(2));
+        assert(player::boot(argv[1],argv[2],argv[2],scale,nativeGpu));
+        assert(!player::setFastBoot(!fast));
         assert(player::ram() && player::card());
         assert(!strcmp(player::serial(), "TEST-12345"));
         for (; tick<900; tick++) {
@@ -119,7 +129,14 @@ int main(int argc, char** argv) {
                 assert(video::attach(&tall));
             }
         }
-        assert(tick<900 && samples>0 && images>5);
+        assert(tick<900 && samples>0);
+        if (!fast) {
+            assert(images>5);
+            introTick=tick;
+        } else {
+            assert(images==0 && tick<introTick);
+            printf("PASS OpenBIOS Fast Boot reached test program %d frames sooner\n",introTick-tick);
+        }
         auto step=[&](bool present=true) {
             const unsigned before=swaps;
             const int n=player::run(0,pcm.data(),pcm.size(),present);
@@ -128,7 +145,12 @@ int main(int argc, char** argv) {
             assert(!memcmp(player::ram()+0x20000,"MISTFALL",8));
         };
         step();
-        checkView(scale,scale>1,scale>=3,false);
+        checkView(scale,scale>1||nativeGpu,scale>=3||nativeGpu,scale==4 ? 2 : 0);
+        if (scale==4) {
+            assert(player::setTexture(0));
+            step(); step();
+            checkView(scale,true,true,0);
+        }
         checkOutput(tall,0,180,480,360);
         auto aspect=[&](unsigned mode) {
             assert(player::setAspect(mode));
@@ -142,7 +164,18 @@ int main(int argc, char** argv) {
         step(); checkOutput(tall,0,0,480,720);
         assert(video::attach(&thor));
         assert(video::outputWidth()==0 && video::outputHeight()==0);
-        aspect(0); checkOutput(thor,240,0,1440,1080);
+        aspect(0); assert(checkOutput(thor,240,0,1440,1080)==0);
+        if (scale>=5) {
+            video::setCrisp(false);
+            step();
+            const auto blended=checkOutput(thor,240,0,1440,1080);
+            assert(blended>0);
+            video::setCrisp(true);
+            step();
+            assert(checkOutput(thor,240,0,1440,1080)==0);
+            printf("PASS %dx output at 1440x1080, %u interpolated pixels with linear, zero with crisp\n",
+                   scale,blended);
+        }
         aspect(1); checkOutput(thor,0,0,1920,1080);
         assert(video::attach(&classic));
         step(); checkOutput(classic,0,60,640,360);
@@ -155,47 +188,70 @@ int main(int argc, char** argv) {
         aspect(0); checkOutput(tall,0,180,480,360);
         printf("PASS %dx output pixels across 4:3, 16:9 and stretch on 4 surfaces\n",scale);
         // The test program consumes GP1 display commands from this mailbox.
+        auto gpuCommand=[&](uint32_t command) {
+            memcpy(player::ram()+0x20020,&command,4);
+            step(); step();
+        };
         // 24-bit scanout must return to native dimensions without losing GPU scale.
-        memcpy(player::ram()+0x20020,"\x11\x00\x00\x08",4);
-        step(); step();
+        gpuCommand(0x08000011);
         const auto movie=player::videoInfo();
         printf("24-bit view %ux%u at %ux internal scale\n",movie.width,movie.height,movie.scale);
         assert(movie.rgb24 && movie.scale==unsigned(scale));
         assert(movie.width==320 && movie.height==224);
-        memcpy(player::ram()+0x20020,"\x01\x00\x00\x08",4);
-        step(); step();
-        checkView(scale,scale>1,scale>=3,false);
-        assert(!player::setScale(4));
-        if (scale>1) {
+        gpuCommand(0x08000001);
+        checkView(scale,scale>1||nativeGpu,scale>=3||nativeGpu,0);
+        assert(!player::setScale(0) && !player::setScale(7));
+        if (scale>1||nativeGpu) {
             if (scale==2) {
                 assert(player::setScale(5));
                 step(); step();
-                checkView(5,true,false,false);
+                checkView(5,true,false,0);
             }
             assert(player::setScale(1));
             step(); step();
-            checkView(1,true,scale>=3,false);
+            checkView(1,true,scale>=3||nativeGpu,0);
             if (scale==3) {
                 assert(video::attach(&thor));
                 step();
                 assert(edgeCount(thor)==176);
+                // Reproduce Rim Elm's 318x220 active region. Switch while frames
+                // are being skipped, then redraw and check the final 1080p image.
+                gpuCommand(0x06c70270);
+                gpuCommand(0x0704201c);
+                for (unsigned n : {3,1,5,1}) {
+                    assert(player::setScale(n));
+                    step(false); step(false);
+                    gpuCommand(0x08000001);
+                    const auto v=player::videoInfo();
+                    assert(v.gpu && v.pgxp && v.scale==n && v.baseWidth==318 && v.baseHeight==220);
+                    assert(v.width==318*n && v.height==220*n);
+                    const auto edges=edgeCount(thor);
+                    assert(n==5 ? edges>528 : edges==176*n);
+                    printf("PASS live %ux at %ux%u, %u distinct edge positions\n",n,v.width,v.height,edges);
+                }
+                gpuCommand(0x06c60260);
+                gpuCommand(0x07042018);
             }
             assert(player::setScale(scale) && player::setFilter(true));
             step(); step();
             if (scale==3) {
                 // Ask the test program to render the same triangle again.
-                memcpy(player::ram()+0x20020,"\x01\x00\x00\x08",4);
-                step(); step();
+                gpuCommand(0x08000001);
                 assert(edgeCount(thor)==528);
                 printf("PASS physical output detail after redraw: 176 edge positions at 1x, 528 at 3x\n");
                 assert(video::attach(&tall));
                 step();
             }
-            checkView(scale,true,scale>=3,true);
+            checkView(scale,true,scale>=3||nativeGpu,1);
+            if (scale==6) {
+                assert(player::setTexture(2));
+                step(); step();
+                checkView(scale,true,true,2);
+            }
             assert(player::setFilter(false));
             step(); step();
         } else {
-            assert(!player::setScale(3) && !player::setFilter(true));
+            assert(!player::setScale(3) && !player::setFilter(true) && !player::setTexture(2));
         }
         // Intermediate fast-forward frames still execute the PS1 program.
         uint8_t counter[4];
@@ -203,7 +259,7 @@ int main(int argc, char** argv) {
         step(false); step(false);
         assert(memcmp(counter,player::ram()+0x20008,4));
         step();
-        checkView(scale,scale>1,scale>=3,false);
+        checkView(scale,scale>1||nativeGpu,scale>=3||nativeGpu,0);
         // Exercise the real patch parser on two unused words in the test program.
         player::patches("80020010 1357+D0020010 1357+80020012 2468");
         for (int i=0;i<3;i++) assert(player::run(0,pcm.data(),pcm.size())>=0);

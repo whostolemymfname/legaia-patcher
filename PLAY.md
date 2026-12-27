@@ -2,7 +2,7 @@
 
 [Download Mistfall.apk](https://github.com/whostolemymfname/legaia-patcher/raw/refs/heads/thor-native/dist/Mistfall.apk) · [Changes](CHANGELOG.md) · [Device checks](TESTING.md)
 
-This is **0.5.0-alpha.5** for ARM64 Android. It installs beside Mistfall and Mistfall Preview. Keep your working setup and a separate copy of your save while testing. Mistfall Play includes SwanStation, the PS1 emulator, and OpenBIOS. Supply your own US Legend of Legaia disc image. No separate emulator, network commands, folder link or cheat import is needed.
+This is **0.5.0-alpha.6** for ARM64 Android. It installs beside Mistfall and Mistfall Preview. Keep your working setup and a separate copy of your save while testing. Mistfall Play includes SwanStation, the PS1 emulator, and OpenBIOS. Supply your own US Legend of Legaia disc image. No separate emulator, network commands, folder link or cheat import is needed.
 
 **Updating from an earlier Play alpha** — Export your card, then install this APK over Mistfall Play. Keep the existing installation and its storage. You should be able to go straight to Play.
 
@@ -38,22 +38,35 @@ Tap **Settings → Aspect ratio** on the companion, or **Display** or **Visuals*
 | 16:9 | Fills a 1920 × 1080 display and asks SwanStation to widen the 3D camera. Experimental. Menus and movies can stretch and scenery can pop in at the edges. |
 | Fill | Stretches the original frame to the entire available display. Try this if widescreen reveals missing scenery. |
 
+## RetroAchievements
+
+1. Before starting a game, open **Settings → RetroAchievements → Sign in**. Use your RetroAchievements username and password in the Android dialog. The feature is optional. Sign out in the same panel after quitting.
+2. Choose **Original** or **Play original**. If a launch applies any codes, Mistfall keeps achievements off for that session. Use a clean save for achievement runs. Mistfall cannot tell whether a saved game previously used codes.
+3. Open the companion’s **Settings**. Wait for **Softcore active** and the earned count. The game keeps running during sign-in and disc identification. Earlier events may be missed. A toast shows new unlocks, and Settings shows the latest title. Check your profile for confirmation if a request fails. Keep the session open during a short outage so pending awards can retry. They do not survive app termination.
+
+This experimental integration supports [Legend of Legaia for PlayStation](https://retroachievements.org/game/11299) in Softcore only. An unknown disc, a failed connection or an unsupported release can prevent tracking. Hardcore and leaderboard submissions are unavailable.
+
+Android Internet permission is used for optional sign-in and achievement traffic. The native client sends credentials to RetroAchievements over HTTPS, then uses a token for future sign-ins. Android Keystore protects the stored token. Mistfall never saves the password. The client computes a disc identifier locally and sends it with session activity and unlocks. CHD, BIOS and card files stay on the device. Account secrets stay outside the WebView and editor backups.
+
 ## Graphics and troubleshooting
 
 | Mode | Rendering | When to use it |
 | --- | --- | --- |
+| Native GPU | 1× GPU with PGXP | Compare native 3D against higher resolutions. |
 | Balanced | 3× GPU with PGXP | Default. Sharper 3D with reduced geometry wobble. |
 | Performance | 2× GPU without PGXP | Try if speed drops below 100% or sound crackles. |
+| Detail | 4× GPU with PGXP | A middle ground between Balanced and Clarity. |
 | Clarity | 5× GPU with PGXP | Try after a smooth battle and town at 3×. |
+| Ultra | 6× GPU with PGXP | Highest GPU load. Check speed and audio. |
 | Compatibility | 1× software | First fallback for a graphics glitch or black screen. |
 
-Choose a preset before launch. With a GPU preset running, tap **Settings → 3D resolution** on the companion for 1×, 2×, 3× or 5×, or **Texture filter** for Sharp or Smooth. Changing resolution or filtering resumes play if paused. These two changes last until you quit. The preset determines PGXP for the session. Live 1× keeps GPU rendering. To use the software renderer, launch with Compatibility.
+Choose a preset before launch. With a GPU preset running, tap **Settings → 3D resolution** on the companion for 1× through 6×. Try **Sharp** textures and **Crisp** screen filtering first. **Smooth** blends neighboring texture pixels, while **xBR** smooths pixelated edges at a higher cost. Set the screen filter to **Auto** if downscaled details shimmer. Changing resolution or filtering resumes play if paused. The Thor panel stays visible as the core changes scale. Scale and filters persist on relaunch. The launch preset determines PGXP for that session. Live 1× keeps GPU rendering. To use the software renderer, launch with Compatibility.
 
-**To check 3×**, switch between 1× and 3× in Rim Elm. Walk a few steps after each switch so the game redraws the scene. Compare diagonal edges on Vahn or a building. Settings shows the base size, internal size, PGXP and final picture size. A 320 × 224 scene becomes 960 × 672 at 3×. The final size stays the same until the display or aspect choice changes. A software fallback means the chosen GPU mode did not take effect.
+**To check 5×**, switch between 1× and 5× in Rim Elm. Walk a few steps after each switch so the game redraws the scene. Compare diagonal edges on Vahn or a building. Settings shows the base size, internal size, PGXP and final picture size. A 318 × 220 scene becomes 954 × 660 at 3× or 1590 × 1100 at 5×. If the readout still says 3× after a few seconds, save, quit and launch with 5× Clarity. The final size stays the same until the display or aspect choice changes. A software fallback means the chosen GPU mode did not take effect.
 
 24-bit movies display at native detail. Title artwork and other flat textures can still look pixelated. Resolution scaling changes the 3D raster size and leaves the game's frame cap alone.
 
-For a boot problem, try **Original** and **1× Compatibility** first. If OpenBIOS struggles, use **Settings → Add BIOS** with your own 512 KiB US PlayStation BIOS dump. Keep that file private. If the serial fails, check the disc region and CHD. The importer accepts v5 CD CHDs with 2448-byte units. Renaming another format is insufficient.
+**Settings → Fast Boot → Skip BIOS** is on by default. It skips the console intro after Play. The app’s own opening is still skippable by touch. If a game fails to boot, select **Show BIOS**, **Original** and **1× Compatibility**. If OpenBIOS struggles, use **Settings → Add BIOS** with your own 512 KiB US PlayStation BIOS dump. Keep that file private. If the serial fails, check the disc region and CHD. The importer accepts v5 CD CHDs with 2448-byte units. Renaming another format is insufficient.
 
 ## Saves and updates
 
@@ -63,4 +76,4 @@ Finish saving at a normal save point. Wait until the game has finished writing b
 
 ## Source and credits
 
-The [Android source and build guide](android/README.md) and [patch references](README.md#sources) are in this branch. The build uses [SwanStation at da9ec3d](https://github.com/libretro/swanstation/tree/da9ec3dfb4a286a55344b85914b94a56d5b501dd) under [GPLv3](https://github.com/libretro/swanstation/blob/da9ec3dfb4a286a55344b85914b94a56d5b501dd/LICENSE), [PCSX-Redux OpenBIOS](https://github.com/libretro/swanstation/blob/da9ec3dfb4a286a55344b85914b94a56d5b501dd/dep/openbios/LICENSE.txt) under MIT and the libretro API. [Build changes](android/native/prepare_core.py) expose the running disc identifier and renderer state, preserve the image during resolution changes, clear borders to opaque black and rename the library. [Notices](android/native/ThirdParty.txt) are also packaged in the APK. No retail disc, commercial BIOS or user saves are included.
+The [Android source and build guide](android/README.md) and [patch references](README.md#sources) are in this branch. The build uses [SwanStation at da9ec3d](https://github.com/libretro/swanstation/tree/da9ec3dfb4a286a55344b85914b94a56d5b501dd) under [GPLv3](https://github.com/libretro/swanstation/blob/da9ec3dfb4a286a55344b85914b94a56d5b501dd/LICENSE), [PCSX-Redux OpenBIOS](https://github.com/libretro/swanstation/blob/da9ec3dfb4a286a55344b85914b94a56d5b501dd/dep/openbios/LICENSE.txt) under MIT, the libretro API and [rcheevos](https://github.com/RetroAchievements/rcheevos/tree/1433173220a7eaede6a9ed7a18e94117be1821e0). [Build changes](android/native/prepare_core.py) expose the running disc identifier and renderer state, preserve the image during resolution changes, clear borders to opaque black and rename the library. [Notices](android/native/ThirdParty.txt) are also packaged in the APK. No retail disc, commercial BIOS or user saves are included.

@@ -42,7 +42,8 @@ def verify(path, tool, official=True):
                 "launchable-activity: name='com.mistfall.legaia.MainActivity'",
                 "native-code: 'arm64-v8a'", "sdkVersion:'26'", "targetSdkVersion:'34'"]:
         check(key in info, 'Missing package metadata '+key)
-    check(not any(line.startswith('uses-permission') for line in info.splitlines()), 'Unexpected permissions')
+    permissions = [line.split("'")[1] for line in info.splitlines() if line.startswith('uses-permission')]
+    check(permissions == ['android.permission.INTERNET'], 'Unexpected permissions')
     with ZipFile(path) as package:
         # aapt may append the implicit API qualifier to drawable-nodpi.
         icon_paths = [f'res/drawable-nodpi{suffix}/{LAUNCHER.name}' for suffix in ('', '-v4')]
@@ -53,7 +54,7 @@ def verify(path, tool, official=True):
             header = package.read(lib)[:20]
             check(header.startswith(b'\x7fELF\x02\x01') and header[18:20] == b'\xb7\x00', 'Expected ARM64 '+lib)
         notices = package.read('assets/ThirdParty.txt')
-        for name in (b'OpenBIOS', b'SwanStation', b'GNU GENERAL PUBLIC LICENSE', b'libretro API'):
+        for name in (b'OpenBIOS', b'SwanStation', b'GNU GENERAL PUBLIC LICENSE', b'libretro API', b'rcheevos'):
             check(name in notices, 'Incomplete third-party notices')
         check(package.testzip() is None, 'APK archive error')
         editor = package.read('assets/Mistfall-Thor.html')
@@ -119,9 +120,9 @@ def main():
         classes.mkdir()
         build_native(ndk, HERE/'build/swan', stage)
         (assets/EDITOR.name).write_bytes(EDITOR.read_bytes())
-        run('javac', '-source', '8', '-target', '8', '-encoding', 'UTF-8',
+        run('javac', '-parameters', '-source', '8', '-target', '8', '-encoding', 'UTF-8',
             '-bootclasspath', jar, '-d', classes, *sorted((HERE/'src').rglob('*.java')))
-        run('javac', '-source', '8', '-target', '8', '-encoding', 'UTF-8', '-bootclasspath', jar,
+        run('javac', '-parameters', '-source', '8', '-target', '8', '-encoding', 'UTF-8', '-bootclasspath', jar,
             '-classpath', classes, '-d', tests, *sorted((HERE/'tests').glob('*.java')))
         for probe in ('LiveLinkProbe', 'ManagedProfileTest', 'PlayerPadTest', 'StorageTest', 'PlaybackTest'):
             run('java', '-cp', os.pathsep.join(map(str, (tests, classes, jar))), 'com.mistfall.legaia.'+probe)

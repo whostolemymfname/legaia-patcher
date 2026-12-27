@@ -8,7 +8,7 @@ import android.view.Surface;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.Executor;
+import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.LockSupport;
@@ -16,7 +16,8 @@ import java.util.concurrent.locks.LockSupport;
 /** Only the single serial executor calls JNI, including lifecycle and frame boundaries. */
 final class Swan implements Runnable {
     private static native int launch(Surface target, String game, String system, String saves,
-                                     int scale, String codes, byte[] card, int aspect);
+                                     int scale, String codes, byte[] card, int aspect, int texture,
+                                     boolean crisp, boolean fastBoot, boolean nativeGpu);
     private static native boolean display(Surface target);
     private static native int step(int buttons, short[] audio, boolean present);
     private static native ByteBuffer memory(boolean card);
@@ -24,9 +25,10 @@ final class Swan implements Runnable {
     private static native String videoInfo();
     private static native boolean setScale(int n);
     private static native boolean setAspect(int mode);
-    private static native boolean setFilter(boolean smooth);
+    private static native boolean setTexture(int mode);
+    private static native void setCrisp(boolean enabled);
     private static native void close();
-    private static final Executor WORKER = Executors.newSingleThreadExecutor();
+    static final ScheduledExecutorService WORKER = Executors.newSingleThreadScheduledExecutor();
 
     interface Listener {
         void status(String values, int speed, String video);
@@ -36,7 +38,8 @@ final class Swan implements Runnable {
 
     private final PlayerFiles files;
     private final PlayerPad pad;
-    private final int scale, initialAspect;
+    private final int scale, initialAspect, texture;
+    private final boolean crisp, fastBoot, nativeGpu;
     private final String codes;
     private final Listener listener;
     private final short[] pcm = new short[32768];
@@ -49,10 +52,15 @@ final class Swan implements Runnable {
     private String previous = "", lastVideo = "";
     private final Playback clock = new Playback();
 
-    Swan(PlayerFiles files, PlayerPad pad, int scale, String codes, Listener listener, int aspect) {
+    Swan(PlayerFiles files, PlayerPad pad, int scale, String codes, Listener listener, int aspect,
+         int texture, boolean crisp, boolean fastBoot, boolean nativeGpu) {
         this.files = files;
         this.pad = pad;
         this.scale = scale;
+        this.texture=texture;
+        this.crisp=crisp;
+        this.fastBoot=fastBoot;
+        this.nativeGpu=nativeGpu;
         initialAspect = aspect;
         this.codes = codes;
         this.listener = listener;
@@ -101,13 +109,15 @@ final class Swan implements Runnable {
         System.loadLibrary("mistfall");
         boolean ok = false;
         try {
-            int result = launch(surface,files.gamePath(),files.systemDir(),files.saveDir(),scale,codes,card,initialAspect);
+            int result = launch(surface,files.gamePath(),files.systemDir(),files.saveDir(),scale,codes,card,initialAspect,
+                                texture,crisp,fastBoot,nativeGpu);
             if (result == 1) throw new IOException("Could not open the GLES display.");
             if (result == 3) throw new IOException("This disc was not identified as SCUS-94254. Check your US Legaia CHD.");
             if (result != 0) throw new IOException("Boot failed. Try 1× compatibility mode and check the CHD and BIOS.");
             store.sample(memory(true),SystemClock.elapsedRealtime(),false);
             ok = true;
             started = true;
+            Retro.play(files.gamePath(),!codes.isEmpty());
         } finally {
             if (!ok) close();
         }
@@ -156,6 +166,7 @@ final class Swan implements Runnable {
             long start = System.nanoTime();
             int samples = step(pad.buttons(),pcm,clock.present());
             if (samples < 0) { finish("The display stopped. Try 1× compatibility mode."); return; }
+            Retro.frame();
             if (!clock.fast() && speaker != null && samples > 0) {
                 try {
                     if (speaker.getPlayState() != AudioTrack.PLAYSTATE_PLAYING) speaker.play();
@@ -201,12 +212,14 @@ final class Swan implements Runnable {
                 switch (request) {
                     case "aspect0": case "aspect1": case "aspect2":
                         ok=setAspect(request.charAt(6)-'0'); break;
-                    case "nearest": ok=setFilter(false); break;
-                    case "smooth": ok=setFilter(true); break;
-                    case "scale1": ok=setScale(1); break;
-                    case "scale2": ok=setScale(2); break;
-                    case "scale3": ok=setScale(3); break;
-                    case "scale5": ok=setScale(5); break;
+                    case "nearest": ok=setTexture(0); break;
+                    case "smooth": ok=setTexture(1); break;
+                    case "xbr": ok=setTexture(2); break;
+                    case "crisp": case "autoFilter":
+                        setCrisp("crisp".equals(request)); ok=true; break;
+                    case "scale1": case "scale2": case "scale3":
+                    case "scale4": case "scale5": case "scale6":
+                        ok=setScale(request.charAt(5)-'0'); break;
                     default: return;
                 }
                 if (!ok) listener.problem("Choose a GPU preset before launching to change graphics live.");
@@ -251,6 +264,7 @@ final class Swan implements Runnable {
             save(SystemClock.elapsedRealtime(),true);
             if (saveWarning) error = "Could not save the latest card. Check free storage. The previous file was kept.";
             if (speaker != null) speaker.release();
+            Retro.stop();
             close();
             started = false;
         }

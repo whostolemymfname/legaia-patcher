@@ -114,7 +114,15 @@ final class PlayerScreen implements SurfaceHolder.Callback, Swan.Listener {
         if (foreground && !closing) immersive(main.getWindow(),true);
     }
     private boolean padOn, boosted, shortcut=true;
-    private int boost=200, aspect;
+    private int boost=200, aspect, texture;
+    private boolean crisp=true, fastBoot=true, nativeGpu;
+
+    void videoOptions(int mode, boolean sharp, boolean fast, boolean gpu) {
+        if (mode>=0 && mode<=2) texture=mode;
+        crisp=sharp;
+        fastBoot=fast;
+        nativeGpu=gpu;
+    }
 
     void options(boolean floating, int rate, boolean r3, int nextAspect) {
         menu.setVisibility(floating ? View.VISIBLE : View.GONE);
@@ -151,13 +159,13 @@ final class PlayerScreen implements SurfaceHolder.Callback, Swan.Listener {
     void begin(int scale,String codes,boolean two,boolean touch) {
         if (running() || dead) return;
         if (!files.ready()) { main.transferDone("Choose your CHD first."); return; }
-        if ((scale!=1 && scale!=2 && scale!=3 && scale!=5) || codes==null || codes.length()>90000 ||
+        if (scale<1 || scale>6 || codes==null || codes.length()>90000 ||
                 !validCodes(codes)) {
             main.transferDone("Recheck the selected patches or scale."); return;
         }
         paused = menuUp = closing = boosted = false;
         padOn=touch;
-        core=new Swan(files,pad,scale,codes,this,aspect);
+        core=new Swan(files,pad,scale,codes,this,aspect,texture,crisp,fastBoot,nativeGpu);
         main.getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         game.setVisibility(View.VISIBLE);
         if (panel.getHolder().getSurface().isValid()) core.bind(panel.getHolder().getSurface());
@@ -301,7 +309,7 @@ final class PlayerScreen implements SurfaceHolder.Callback, Swan.Listener {
         if ("touch".equals(what)) padOn=!padOn;
         else if ("single".equals(what)) { fold(); paused=false; menuUp=false; }
         else if ("toggle".equals(what)) { toggle(); return; }
-        else if (what!=null && what.matches("aspect[0-2]|scale[1235]|smooth|nearest")) {
+        else if (what!=null && what.matches("aspect[0-2]|scale[1-6]|smooth|nearest|xbr|crisp|autoFilter")) {
             if (what.startsWith("aspect")) aspect=what.charAt(6)-'0';
             core.graphics(what);
             if (menuUp || paused) toggle();

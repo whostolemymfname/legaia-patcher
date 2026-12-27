@@ -14,6 +14,7 @@ struct Renderer {
     EGLContext context = EGL_NO_CONTEXT;
     EGLSurface parking = EGL_NO_SURFACE, window = EGL_NO_SURFACE;
     bool initialized = false, broken = false, resetCalled = false;
+    bool crisp = true;
     void* symbols = nullptr;
     GLint major = 0, minor = 0, textureLimit = 0;
     retro_hw_render_callback hw{};
@@ -210,6 +211,7 @@ bool setAspect(unsigned mode) {
     return true;
 }
 
+void setCrisp(bool enabled) { r.crisp = enabled; }
 unsigned outputWidth() { return r.shownW; }
 unsigned outputHeight() { return r.shownH; }
 
@@ -251,10 +253,10 @@ void refresh(const void* data, unsigned w, unsigned h, size_t pitch) {
     const bool flip = hw && !r.hw.bottom_left_origin;
     // The source frame only occupies part of the texture. When enlarging,
     // GL_LINEAR can borrow pixels from stale VRAM above or right of the frame.
-    // Keep crisp pixel boundaries on enlargement and filter when reducing.
+    // Only allow linear filtering on reduction, and only when requested.
     const bool enlarged = unsigned(width) > w || unsigned(height) > h;
     glBlitFramebuffer(0, flip ? h : 0, w, flip ? 0 : h, left, bottom, left + width, bottom + height,
-                      GL_COLOR_BUFFER_BIT, enlarged ? GL_NEAREST : GL_LINEAR);
+                      GL_COLOR_BUFFER_BIT, (r.crisp || enlarged) ? GL_NEAREST : GL_LINEAR);
     glColorMask(mask[0], mask[1], mask[2], mask[3]);
     if (scissor) glEnable(GL_SCISSOR_TEST);
     glBindFramebuffer(GL_READ_FRAMEBUFFER, read);

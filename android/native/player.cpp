@@ -13,11 +13,16 @@ extern "C" const char* mistfall_disc_id(void);
 
 namespace player {
 namespace {
+constexpr int maxScale = 6;
+constexpr const char* scales[maxScale+1] = {nullptr, "1", "2", "3", "4", "5", "6"};
+constexpr const char* textures[] = {"Nearest", "BilinearBinAlpha", "xBRBinAlpha"};
 struct Session {
-    bool initialized = false, loaded = false, quitting = false, smooth = false, optionsChanged = false, present = true;
+    bool initialized = false, loaded = false, quitting = false, optionsChanged = false, present = true;
     std::string system, save, path;
     int scale = 3, bootScale = 3;
-    bool wide = false;
+    unsigned verifyScaleIn = 0;
+    unsigned texture = 0;
+    bool wide = false, fastBoot = true;
     uint16_t buttons = 0;
     double frequency = 60.0;
     int16_t* samples = nullptr;
@@ -40,17 +45,10 @@ const char* option(const char* key) {
     if (!key || strncmp(key,"swanstation_",12) != 0) return nullptr;
     key += 12;
     if (!strcmp(key,"GPU_Renderer")) return s.bootScale == 1 ? "Software" : "OpenGL";
-    if (!strcmp(key,"GPU_ResolutionScale")) {
-        switch (s.scale) {
-            case 2: return "2";
-            case 3: return "3";
-            case 5: return "5";
-            default: return "1";
-        }
-    }
+    if (!strcmp(key,"GPU_ResolutionScale")) return scales[s.scale];
     if (!strcmp(key,"GPU_PGXPEnable") || !strcmp(key,"GPU_PGXPTextureCorrection"))
         return s.bootScale >= 3 ? "true" : "false";
-    if (!strcmp(key,"GPU_TextureFilter")) return s.smooth ? "BilinearBinAlpha" : "Nearest";
+    if (!strcmp(key,"GPU_TextureFilter")) return textures[s.texture];
     if (!strcmp(key,"Display_AspectRatio")) return s.wide ? "16:9" : "4:3";
     if (!strcmp(key,"GPU_WidescreenHack")) return s.wide ? "true" : "false";
     if (!strcmp(key,"GPU_DownsampleMode")) return "Disabled";
@@ -59,7 +57,7 @@ const char* option(const char* key) {
     if (!strcmp(key,"MemoryCards_Card1Type")) return "Libretro";
     if (!strcmp(key,"MemoryCards_Card2Type")) return "None";
     if (!strcmp(key,"BIOS_PathNTSCU")) return "scph5501.bin";
-    if (!strcmp(key,"BIOS_PatchFastBoot")) return "false";
+    if (!strcmp(key,"BIOS_PatchFastBoot")) return s.fastBoot ? "true" : "false";
     // The pinned core uses per-setting defaults when an option is absent.
     return nullptr;
 }
@@ -145,12 +143,15 @@ uint8_t* memory(unsigned id, size_t size) {
 }
 }
 
-bool boot(const char* path, const char* system, const char* save, int scale) {
-    if (s.initialized || retro_api_version() != RETRO_API_VERSION) return false;
+bool boot(const char* path, const char* system, const char* save, int scale, bool nativeGpu) {
+    if (s.initialized || scale < 1 || scale > maxScale || retro_api_version() != RETRO_API_VERSION) return false;
     s.system = system;
     s.save = save;
     s.path = path ? path : "";
-    s.bootScale = s.scale = scale;
+    // A live 1x setting on a GPU must not force the next launch into software.
+    s.bootScale = scale == 1 && nativeGpu ? 3 : scale;
+    s.scale = scale;
+    s.verifyScaleIn = 12;
     retro_set_environment(environment);
     retro_set_video_refresh(frame);
     retro_set_audio_sample(single);
@@ -184,6 +185,12 @@ int run(int buttons, int16_t* samples, int capacity, bool present) {
     s.capacity = capacity;
     s.samples = samples;
     retro_run();
+    // A settings poll can coincide with a surface transition. If the GPU
+    // still reports the old scale, notify the core once more after 12 frames.
+    if (s.verifyScaleIn && !--s.verifyScaleIn) {
+        const auto active = videoInfo();
+        if (active.gpu && active.scale != unsigned(s.scale)) s.optionsChanged = true;
+    }
     s.samples = nullptr;
     s.capacity = 0;
     return video::failed() || s.quitting ? -1 : s.length;
@@ -208,19 +215,27 @@ bool setAspect(unsigned mode) {
     return true;
 }
 bool setScale(unsigned n) {
-    if ((n!=1 && n!=2 && n!=3 && n!=5) || !videoInfo().gpu) return false;
-    if (s.scale != static_cast<int>(n)) {
+    const auto active = videoInfo();
+    if (n < 1 || n > maxScale || !active.gpu) return false;
+    if (s.scale != static_cast<int>(n) || active.scale != n) {
         s.scale = static_cast<int>(n);
+        s.verifyScaleIn = 12;
         s.optionsChanged = true;
     }
     return true;
 }
-bool setFilter(bool smooth) {
-    if (!videoInfo().gpu) return false;
-    if (s.smooth != smooth) {
-        s.smooth = smooth;
-        s.optionsChanged = true;
+bool setTexture(unsigned mode) {
+    if (mode >= sizeof(textures)/sizeof(textures[0]) || (s.loaded && !videoInfo().gpu)) return false;
+    if (s.texture != mode) {
+        s.texture = mode;
+        s.optionsChanged = s.loaded;
     }
+    return true;
+}
+bool setFilter(bool smooth) { return setTexture(smooth ? 1 : 0); }
+bool setFastBoot(bool enabled) {
+    if (s.initialized) return false;
+    s.fastBoot = enabled;
     return true;
 }
 

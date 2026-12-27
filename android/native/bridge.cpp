@@ -28,11 +28,14 @@ bool surface(JNIEnv* env, jobject target, bool init) {
 #define JNI(name) Java_com_mistfall_legaia_Swan_##name
 
 extern "C" JNIEXPORT jint JNICALL JNI(launch)(JNIEnv* env, jclass, jobject target,
-        jstring path, jstring system, jstring save, jint scale, jstring codes, jbyteArray card, jint aspect) {
+        jstring path, jstring system, jstring save, jint scale, jstring codes, jbyteArray card, jint aspect,
+        jint texture, jboolean crisp, jboolean fastBoot, jboolean nativeGpu) {
     if (!surface(env,target,true) || !player::setAspect(aspect)) return 1;
+    video::setCrisp(crisp);
+    if (!player::setFastBoot(fastBoot) || !player::setTexture(texture)) return 2;
     Utf game(env,path), bios(env,system), dir(env,save), mods(env,codes);
     if (!game.value || !bios.value || !dir.value || !mods.value ||
-            !player::boot(game.value,bios.value,dir.value,scale)) return 2;
+            !player::boot(game.value,bios.value,dir.value,scale,nativeGpu)) return 2;
     // No US stats, card import or patches until the running disc itself is recognized.
     if (strcmp(player::serial(),"SCUS-94254") != 0) return 3;
     if (card) {
@@ -73,8 +76,11 @@ extern "C" JNIEXPORT jboolean JNICALL JNI(setAspect)(JNIEnv*,jclass,jint mode) {
 extern "C" JNIEXPORT jboolean JNICALL JNI(setScale)(JNIEnv*,jclass,jint scale) {
     return player::setScale(scale);
 }
-extern "C" JNIEXPORT jboolean JNICALL JNI(setFilter)(JNIEnv*,jclass,jboolean smooth) {
-    return player::setFilter(smooth);
+extern "C" JNIEXPORT jboolean JNICALL JNI(setTexture)(JNIEnv*,jclass,jint mode) {
+    return player::setTexture(mode);
+}
+extern "C" JNIEXPORT void JNICALL JNI(setCrisp)(JNIEnv*,jclass,jboolean enabled) {
+    video::setCrisp(enabled);
 }
 extern "C" JNIEXPORT void JNICALL JNI(close)(JNIEnv*,jclass) {
     player::stop();

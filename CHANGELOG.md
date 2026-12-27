@@ -1,5 +1,14 @@
 # Mistfall releases
 
+## 0.5.0-alpha.6 · Fast Boot, graphics and achievements
+
+- Skip the OpenBIOS intro by default. Choose **Show BIOS** in Settings to restore it.
+- Choose GPU resolutions from 1× through 6×, with separate 1× software compatibility. The companion keeps the settings panel open on dual screens and reports a mismatch if SwanStation stays on another scale. Scale and filters carry over to the next game.
+- Added Crisp output and optional xBR texture filtering. Reframed the Patches art to show the lion.
+- Corrected the opening 500 G readout to match the reported 0 G in the menu. Only the prologue display changes.
+- Added optional RetroAchievements sign-in, disc recognition, progress and unlocks for unpatched Softcore sessions. The APK requests Internet permission. [Setup and privacy](PLAY.md#retroachievements).
+- [Install over the current Play app](PLAY.md) and [check on the Thor](TESTING.md). Export your memory card first.
+
 ## 0.5.0-alpha.5 · Genesis Tree
 
 - Added the green orb and gold lettering to a brief skippable opening and to Play. The battle painting fills the launcher with a separate layout for portrait screens.

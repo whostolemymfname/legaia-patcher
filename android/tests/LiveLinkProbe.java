@@ -34,11 +34,18 @@ public final class LiveLinkProbe {
         for (String opening : new String[]{"opdeene","opstati","opurud","map01","town01"}) {
             scene(ram, opening);
             party(ram,"Vahn");
+            check(LiveParty.read(ram,false).contains("\"gold\":0,"));
+            check(ram.getInt(0x8459c)==500);
         }
         // The town opening sets flag 0x225 on entry, before the house event.
         ram.put(0x8579c,(byte)4);
         party(ram,"Vahn");
         ram.put(0x84594,(byte)1);
+        check(LiveParty.read(ram,false).contains("\"gold\":0,"));
+        ram.putInt(0x8459c,501);
+        check(LiveParty.read(ram,false).contains("\"gold\":501,"));
+        ram.put(0x8579c,(byte)5).putInt(0x8459c,500); // house event completed
+        check(LiveParty.read(ram,false).contains("\"gold\":500,"));
         ram.putInt(0x8459c,1223);
         String field = LiveParty.read(ram, false);
         check(field.contains("\"gold\":1223") && field.contains("\"hp\":250"));
