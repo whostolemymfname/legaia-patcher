@@ -1,0 +1,18 @@
+# Keep local game files, cards, profiles and emulation data out of Git
+*.chd
+*.iso
+*.bin
+*.cue
+*.mcd
+*.mcr
+*.sav
+*.srm
+*.savestate
+*.state
+*.sstate
+*.ppf
+Mistfall-profile*.json
+__pycache__/
+node_modules/
+.DS_Store
+Thumbs.db
