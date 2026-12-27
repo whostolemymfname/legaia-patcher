@@ -11,21 +11,27 @@
 3. To continue an existing save, use **Import card** before starting a new game. See [memory card setup](https://github.com/whostolemymfname/mistfall-legaia-patcher/blob/thor-native/PLAY.md#first-launch).
 4. Tap **Play** for the original rules at 3× Balanced. To change the rules, choose **Patches → Back to Play → Play**, then review the selection. Mistfall applies enabled patches at launch. Your original CHD stays intact.
 
-**Updating from Alpha 10, 11 or 12?** Back up your card and quit the game. From home, choose **Update → Download update → Install update**. From Alpha 9 or earlier, use the APK link above once because the repository moved. Install over the existing player to keep your saves and gallery.
+**Updating from Alpha 10 through 12.1?** Back up your card and quit the game. From home, choose **Update → Download update → Install update**. From Alpha 9 or earlier, use the APK link above once because the repository moved. Install over the existing player to keep your saves and gallery.
 
-## Alpha 12.1 battle reports
+## Alpha 13 combat companion
+
+Keep **Party** open on the lower screen. **Live Arts** shows moves that fit the current fighter’s AP and attack bar. Use Spirit, then check the extra space on the next turn. Enter a direction to narrow the list. Enemy HP stays in view as you scroll. Tap **All Arts** to browse freely.
+
+Tap an enemy to enlarge its portrait. Mistfall tries to render one pose from the model SwanStation is drawing in your game. This is experimental. If a pose is unavailable, Gimard has an illustration and other foes keep their icon. HP works independently. The model stays on your device.
+
+![Live Arts, party readings and two enemy HP bars](https://raw.githubusercontent.com/whostolemymfname/mistfall-legaia-patcher/thor-native/docs/companion-alpha13.jpg)
+
+*Simulated 960 × 720 preview with the Gimard illustration. Choose Settings → Preview battle to try it without loading a save.*
+
+## Battle reports
 
 Want to check what the companion saw? Open **Settings → Battle report** and choose **Start recording**. For a visual comparison, select **Data + game images** before you start. Pause and tap **Mark** on Party when something looks off. After the fight, tap **REC · Report → Export battle report** to [save one ZIP](https://github.com/whostolemymfname/mistfall-legaia-patcher/blob/thor-native/PLAY.md#export-a-battle-report). You choose whether to share it.
 
 The little globe next to the Mistfall title now matches the launcher.
 
-## Alpha 12 battle dashboard
+## Battle dashboard
 
 **Settings → Preview battle** lets you try the dashboard without starting a game. Tap **Damage**, **Heal** or **Field**. Tap a portrait or an enemy for details. Choose **Play** to go home.
-
-![Mistfall battle dashboard with two simulated foes, three heroes and the compact texture strip](https://raw.githubusercontent.com/whostolemymfname/mistfall-legaia-patcher/thor-native/docs/companion-alpha12.jpg)
-
-*Preview of the live layout using simulated readings at 960 × 720.*
 
 On the Thor, leave **Party** open below the game. When a fight starts, up to five enemy HP bars appear above your heroes. Gold marks the combatant choosing a command or acting when Mistfall can identify them. Red and green numbers show recent HP changes. In the field, check how much EXP each hero needs. If you're reading **Arts**, your move list stays open when combat starts.
 
