@@ -1,108 +1,41 @@
 # Mistfall for Legend of Legaia
 
-An offline DuckStation patch manager and touch-friendly Arts guide for **SCUS-94254, USA**. Designed for the AYN Thor. Your existing CHD stays in DuckStation. Mistfall never needs a copy.
+**Mistfall runs the US PlayStation release of Legend of Legaia on ARM64 Android with SwanStation built in.** One APK handles the game, patches and live companion. On the AYN Thor, play on the upper screen and check Party and Arts below. On a single screen, swipe across the game to open the companion.
 
-Mistfall takes the optional settings and mod management idea from [Memoria](https://github.com/Albeoris/Memoria). It generates GameShark codes that DuckStation applies at runtime. The Android app can write the active profile straight to a linked DuckStation Beta Cheats folder. Manual export remains available.
+[Download Mistfall.apk](https://github.com/whostolemymfname/legaia-patcher/raw/refs/heads/thor-native/dist/Mistfall.apk) · [Setup and controls](https://github.com/whostolemymfname/legaia-patcher/blob/thor-native/PLAY.md) · [Release notes](https://github.com/whostolemymfname/legaia-patcher/blob/thor-native/CHANGELOG.md) · [Build from source](https://github.com/whostolemymfname/legaia-patcher/blob/thor-native/android/README.md)
 
-## Downloads
+## Start playing
 
-| Edition | Open the standalone app |
+1. Install **Mistfall** and open it on the Thor’s top screen. Both [SwanStation](https://github.com/libretro/swanstation/tree/da9ec3dfb4a286a55344b85914b94a56d5b501dd) and OpenBIOS are included.
+2. Tap **Choose CHD** and select your own **SCUS-94254 (USA)** disc image. Mistfall keeps a private copy. The game is not included.
+3. To continue an existing save, use **Import card** before starting a new game. See [memory card setup](https://github.com/whostolemymfname/legaia-patcher/blob/thor-native/PLAY.md#first-launch).
+4. Tap **Play** for the original rules at 3× Balanced. To change the rules, choose **Patches → Back to Play → Play**, then review the selection. Mistfall applies enabled patches at launch. Your original CHD stays intact.
+
+Already using the built-in player? Back up your card, quit the game and choose **Update → Download update → Install update** on the home screen. Install over the current app to keep your saves and gallery.
+
+## Try Smart scaling in Alpha 9
+
+Open **Visuals** or the companion’s **Settings**. Pick **5× Clarity**, **Sharp** textures, **Fixed 5×** and the **Smart** screen filter. In Rim Elm, walk past a fence or roof and switch between **Crisp** and **Smart**. Keep the same resolution for both. Try **Sharpen → Mild** if you prefer more contrast on fine details.
+
+| Control | What it does |
 | --- | --- |
-| **Thor app** | [Download Mistfall.apk](https://github.com/whostolemymfname/legaia-patcher/blob/main/dist/Mistfall.apk?raw=true) · Link DuckStation Beta and use Apply & Launch |
-| **Thor browser** | [Download Mistfall-Thor.html](https://github.com/whostolemymfname/legaia-patcher/blob/main/dist/Mistfall-Thor.html?raw=true) · Quick lower-screen Arts view |
-| **Solo** | [Download the single-screen edition](https://github.com/whostolemymfname/legaia-patcher/blob/main/dist/Mistfall-Solo.html?raw=true) · Compact controls, quick return to settings and a favorites filter |
+| Smart | Scales width and height separately. This helps when the game frame is narrower and taller than the display. |
+| Adaptive | Can lower the GPU scale during sustained slowdowns and work back toward your selected scale. Fixed is the default. |
+| Dim lower screen | Optionally darkens the Thor companion after one minute without touch. Tap to wake it. |
+| HD textures | [Capture and compare local textures](https://github.com/whostolemymfname/legaia-patcher/blob/thor-native/PLAY.md#rim-elm-pilot), build a 2× pack or import your own artwork. No game texture pack is included. |
+| Export HD report | During play, saves previews, measured resolution, active filters, replacement counts and frame timings to [one ZIP](https://github.com/whostolemymfname/legaia-patcher/blob/thor-native/PLAY.md#export-one-hd-report). |
 
-All three export the same codes for identical choices. The APK includes the complete Thor editor, runs offline and only asks for access to the folder or files you select. Links open in an external browser. The two HTML files work independently in a modern browser.
+## Controls and companion
 
-## Install the Thor app
+- Click **L3** to toggle fast-forward. Tap the number beside **≫** for speeds up to 10×. **Settings → Controller mapping** lets you reassign the buttons.
+- [Party and Arts](https://github.com/whostolemymfname/legaia-patcher/blob/thor-native/COMPANION.md) display live party stats, enemy health during supported battles, the device battery and 60 Arts inputs. Open **Settings → Sample party** to preview the layout without a disc.
+- Play offline or sign in for optional [RetroAchievements Softcore](https://github.com/whostolemymfname/legaia-patcher/blob/thor-native/PLAY.md#retroachievements) on an unpatched session. Hardcore is unavailable.
+- See the [Thor test checklist](https://github.com/whostolemymfname/legaia-patcher/blob/thor-native/TESTING.md) and [artwork guide](https://github.com/whostolemymfname/legaia-patcher/blob/thor-native/ARTWORK.md).
 
-1. On your Thor, sign in to GitHub in your browser and tap **Download Mistfall.apk** above. If GitHub opens a preview, choose **Download raw file**.
-2. Open the APK from Downloads. If Android asks, allow installs from that browser or file manager, tap **Install**, then turn that allowance back off. You can now open **Mistfall** from your apps or drag its icon to the home screen.
-3. Already using v0.1? Your existing DuckStation codes keep working. To bring over your editor settings, tap **Updates → Back up** in the old browser file. Open the app, tap **Updates → Restore**, and choose that JSON file. Review the prompt before replacing your settings.
-4. To use both screens, place Mistfall on the lower screen using the Thor's app controls, then tap **Lower screen**. DuckStation stays separate on the top screen.
+## Current source and older versions
 
-**App updates** are manual. In Mistfall use **Updates → Get latest Android app**, open the new APK and tap **Update**. Leave the existing installation in place to keep your presets and favorites. The button always opens the latest build on GitHub. Check **Version history** to see what's changed. Mistfall never stores a GitHub password.
+Use the [thor-native branch](https://github.com/whostolemymfname/legaia-patcher/tree/thor-native) for the current **Mistfall** app, [patch settings](https://github.com/whostolemymfname/legaia-patcher/blob/thor-native/README.md#patches), [source credits](https://github.com/whostolemymfname/legaia-patcher/blob/thor-native/README.md#sources) and [license notices](https://github.com/whostolemymfname/legaia-patcher/blob/thor-native/android/native/ThirdParty.txt). The in-app updater also uses that branch.
 
-## Link DuckStation Beta on the Thor
+The other files on `main` belong to the retired 0.3 patch manager. Its [original instructions](https://github.com/whostolemymfname/legaia-patcher/blob/8054f8be8e2af4987042b6cc6b97aabac30da961/README.md) and [later archived builds](https://github.com/whostolemymfname/legaia-patcher/blob/thor-native/archive/README.md) remain available for reference.
 
-This is the first device-test release of folder linking. Use the [official Android beta](https://downloads.duckstation.org/android-testing/) with configurable folder locations. If your build lacks **Folders → Cheats**, use the manual steps below.
-
-1. Check **SCUS-94254** in DuckStation. Save at a regular save point, close the game and back up DuckStation with **Transfer Data**. Folder changes in the beta are experimental.
-2. In DuckStation’s main **Settings → Folders → Cheats → Choose New Location**, create a local folder like **Documents / Legaia Cheats**. Use **Copy Files** if prompted to preserve the originals. This folder serves all your games. Leave Patches, saves and game folders alone.
-3. In the Mistfall app, open **Patches → Link DuckStation Beta → Choose Cheats folder**. Grant access to the same folder. Linking by itself writes nothing. Mistfall cannot tell whether DuckStation is looking in the folder you picked.
-4. Choose **Restored → Apply & launch**. Mistfall writes one file, reads it back and opens DuckStation. Select Legaia yourself. For a dual-screen setup, use **Manage → Apply only** if you prefer to open DuckStation on the other screen.
-5. In Legaia’s **Cheats**, disable old Mistfall imports and overlapping entries. Enable cheats and select **Mistfall → Active profile** once. Fully shut down the game and boot from your CHD. Load a normal memory-card save. Avoid resume states.
-
-For later changes, close the game, change your choices and tap **Apply & launch**. The entry keeps the same name across profiles. Check that it remains ticked on your build. If the entry is missing, verify both folder choices, the serial, and that the running game was fully closed. Try manual export only with the linked entry disabled.
-
-**To turn it off**, tap **Manage → Turn off Mistfall** and cold boot. This clears the codes in `SCUS-94254-Mistfall.cht`, leaving only a comment. Original or Reset changes the editor until you confirm Turn off. Disable any older imports separately. Switching folders or tapping **Unlink** leaves existing codes in place. Saved progress and balances already written to a memory card remain unchanged.
-
-**File protection** is limited to the linked file. Mistfall leaves the standard `SCUS-94254.cht` alone. It refuses to overwrite an unfamiliar or externally edited file. If you get that warning, preserve a private backup of the named file outside the Cheats folder before moving it out of the way. Avoid editing that file in another app while applying changes.
-
-## Manual export on the Thor or in a browser
-
-1. Verify the serial in DuckStation. Back up your memory card. Use a separate save slot for testing.
-2. Launch Mistfall. Try **Restored** first. This leaves encounter pacing, AP and balances alone.
-3. Tap **Save .cht**, pick Downloads and tap Save. Use **Review** or **Export** if linked to preview codes or select individual entries. Combinations with extra options, custom codes or experimental Spirit settings always go through review. In the browser editions use **Review & export → Download .cht**. You can also use [the ready-made Restored file](dist/Mistfall-Restored.cht).
-4. In DuckStation, open the game’s **Cheats** or **Patch Codes** menu. Look for **Import** under the menu or **Add**. Import the file, then enable cheats and tick the two Mistfall entries. Names and available imports vary across Android builds.
-5. If your version takes text, choose **Text** in the export window or open [the fallback text](dist/Mistfall-Restored.txt). Paste the entire block, including each # heading, into **Import Codes**. You can also export a single entry. If neither format imports, record your app version and the exact error.
-6. Shut the game down fully and boot the CHD. Load a regular in-game save. Avoid automatic resume and old save states when testing or switching profiles.
-
-Only import one format for a given set. Disable older versions and any overlapping database cheats first. Hardcore achievements may prevent these codes from running.
-
-## Updating browser editions or switching devices
-
-1. Tap **Updates → Back up** in your current editor. This downloads your current selection, imported mods, named profiles and starred Arts as one JSON file. Keep it private.
-2. Choose **Get latest Thor** or **Get latest Solo**. This opens the corresponding stable file on GitHub in your browser. A private repository requires GitHub sign-in. See [the version history](CHANGELOG.md) to compare releases. The app does not poll for updates or store GitHub credentials.
-3. Open the newly downloaded HTML, tap **Updates → Restore** and select your backup. Review the prompt before replacing settings. Only restore backups you trust. If a file manager previews the file as text, use Open with and select a browser.
-4. Your existing DuckStation entries stay in place. If you change a setting or a release updates a code, disable the old entries and import the new export.
-
-## Patches
-
-| Setting | Choices and behavior |
-| --- | --- |
-| Battle EXP | Original, Restored, Boosted or Reduced. The base pool pays roughly 75%, 100%, 125% or 50% before party distribution. |
-| Battle gold | Restored removes the second US reduction. This roughly doubles a normal payout. |
-| Random encounters | Fewer divides the step rate by four. More multiplies it by four. Off skips random rolls. Scripted battles use a different path. |
-| Spirit AP | Experimental. Set the base gain to 16, 48, 64 or 100. Retail is 32. Requires DuckStation A0 comparisons for the battle overlay. |
-| Save anywhere | Select + Cross. Use only in ordinary walkable areas. Saving inside an event can trap a save. |
-| Gold, casino coins and fishing points | Set a fixed amount while enabled. Turn off after it takes effect. Fixed gold conflicts with changing battle gold. |
-
-**Original** clears the choices in the editor. Confirm **Turn off Mistfall** to clear the managed file. To undo a manual import, disable it in DuckStation and cold boot. EXP, balances and progress already saved on a memory card persist. Restore the backup if needed.
-
-The example battle uses 1,200 base EXP, three eligible characters and 400 gold before the last US cut. It illustrates the settings, without reading your save.
-
-## Profiles and custom mods
-
-- **Profiles** stores named sets in the current app or browser when local storage is available. Export a JSON copy to transfer or preserve them. Importing a single profile replaces the current set and leaves custom mods disabled for review.
-- **Mods** accepts named, plain-text GameShark entries in the simple EndFrame subset. Use a bracketed name or a # title, then one code per line. Supported writes are 30, 80 and 90. Supported single-line comparisons are E0, D0 and A0. Multi-line extensions, button macros and assembly are outside this importer.
-- Only use codes you trust for this serial. Mistfall checks the format, alignment, memory bounds and overlapping writes between selected entries. It cannot check game logic or see the emulator’s active cheats.
-- A preset turns imported mods off without deleting them. Android automatically remembers current choices. In the browser save a profile or export before closing the file.
-
-## Second screen
-
-Open **Arts guide** on the lower screen and tap **Focus** or use **Lower screen** from Patches. Select Vahn, Noa or Gala, then tap the first directions of a move. Star favorites to move them to the top. The guide includes 60 inputs across normal, Hyper, Super and Miracle Arts. Some moves have unlock requirements. You control app placement through the Thor. There is no live connection to the emulator.
-
-## Development
-
-See [Android build and signing](android/README.md) for the APK. Version and update branch live in `version.json`. For a release, update the version and changelog, then commit the regenerated files under `dist` together with the source. To regenerate the two standalone HTML files, run the tests and rebuild both starter files from the project root, use Python 3.9+ and Node 18+.
-
-```sh
-python3 build.py
-node test.cjs
-node interaction-test.cjs
-node starters.cjs
-```
-
-- `engine.js` holds the settings, guarded writes, parser, conflict checks and generators.
-- `index.html`, `style.css`, `app.js`, `landscape.js` and `guide-data.js` form the UI. Open the bundled file in `dist`, since the source template still has placeholders.
-- `test.cjs` checks all 20,480 combinations of built-in settings, including conflicts, two export formats, synthetic memory checks and profile validation.
-- `interaction-test.cjs` exercises the bundled UI handlers with test doubles. See [device checks](TESTING.md) for what still needs hands-on verification.
-
-## Sources
-
-- [DuckStation format](https://github.com/duckstation/chtdb/blob/master/cheat-format.md), [US Legaia entries](https://github.com/duckstation/chtdb/blob/master/cheats/SCUS-94254.cht), [import implementation](https://github.com/stenzek/duckstation/blob/master/src/core/cheats.cpp) and [Android import walkthrough for older builds](https://silentsblog.com/setup-instructions/ps1/).
-- [CrazyMLC and community contributors](https://www.reddit.com/r/LegendofLegaia/comments/16ltv76/) for US reward locations and adjustments.
-- [AndrewAltimit and contributors](https://github.com/AndrewAltimit/legend-of-legaia-re) for the [battle formulas](https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/battle-formulas.md), [encounter setting](https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/formats/encounter.md), [Spirit AP sites](https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/crates/patcher/src/spirit_ap.rs) and [Arts data](https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/data/gamedata/arts.toml). The project provides these under [the Unlicense](https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/LICENSE).
-
-Independent community project. No ROM, game assets, BIOS, emulator or third-party engine is distributed.
+Independent community project.
