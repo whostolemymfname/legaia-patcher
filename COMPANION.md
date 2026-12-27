@@ -10,6 +10,7 @@
 - **Settings → Dim lower screen → After 1 min** darkens the lower panel after a minute of play without companion touch input. Touch to wake and use a control. The setting is optional.
 - The top screen runs the game. Mistfall tries a second Android presentation or a private second activity. If neither is available, swipe across the game to pause and open Party. A right swipe on Party resumes the game.
 - The device battery appears beside Party and Arts during play. Android supplies the percentage and charging state while the app is visible. These values stay in memory and are excluded from HD reports.
+- On Party, tap **Original / HD** to compare textures at your current resolution. Tap the [texture counters](PLAY.md#automatic-hd) for automatic builds, reuse, active pack pages and saved library size.
 - **Settings** shows the current SwanStation renderer, frame size, texture filter and speed controls. See the [controls and graphics guide](PLAY.md#controls-and-screens).
 - To see the layout before importing a disc, choose **Settings → Sample party**. This is simulated data. Tap **Play** in the top navigation to return.
 

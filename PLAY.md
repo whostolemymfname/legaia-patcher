@@ -2,9 +2,11 @@
 
 [Download Mistfall.apk](https://github.com/whostolemymfname/mistfall-legaia-patcher/raw/refs/heads/thor-native/dist/Mistfall.apk) · [Changes](CHANGELOG.md) · [Device checks](TESTING.md)
 
-This is **0.5.0-alpha.10** for ARM64 Android. The integrated player updates in place. Mistfall includes SwanStation, the PS1 emulator, and OpenBIOS. Supply your own US Legend of Legaia disc image. No separate emulator, network commands, folder link or cheat import is needed.
+This is **0.5.0-alpha.11** for ARM64 Android. The integrated player updates in place. Mistfall includes SwanStation, the PS1 emulator, and OpenBIOS. Supply your own US Legend of Legaia disc image. No separate emulator, network commands, folder link or cheat import is needed.
 
-**Updating from Alpha 9 or earlier** — Back up your card and quit the game. Your updater uses the previous repository name. Install the APK linked above over the built-in player so Android keeps your saves and gallery. Confirm **v0.5.0-alpha.10** on Play. Future checks use **Update → Download update → Install update** at the new repository.
+**Updating from Alpha 10** — Back up your memory card, quit the game and tap **Update → Download update → Install update** on Play. Android handles the final install.
+
+**Updating from Alpha 9 or earlier** — Back up your card and quit the game. Your updater uses the previous repository name. Install the APK linked above over the built-in player so Android keeps your saves and gallery. Confirm **v0.5.0-alpha.11** on Play. Future checks use **Update → Download update → Install update** at the new repository.
 
 ## First launch
 
@@ -83,6 +85,29 @@ On the Thor, try **Visuals → 5× Clarity** with **Sharp** textures, **Smart** 
 
 ## HD textures
 
+### Automatic HD
+
+Select a GPU preset such as **5× Clarity**. Set **Visuals → Game textures → HD** and press **Play**. You can also start in **Original** and switch in town. Walk around for several seconds so the same scenery appears in several frames. Mistfall works locally as you explore. No capture, CSV, pack download or area report is required.
+
+On the Thor, tap **Original / HD** in **Party** on the lower screen. For a single display, swipe across the game to reach Party. Move a few steps after switching. Indexed pages change on their next draw. Re-enter the area for imported raw uploads already in video memory.
+
+- **Original** stops automatic generation and disables replacements. The library and your installed pack stay on the device.
+- **HD** uses your installed pack first and enhances eligible unmatched pages at 4×. With a pack installed, choose **Unmatched textures in HD → Keep original** for pack-only mode. Choose **Auto 4×** to restore automatic coverage.
+- Mistfall remembers the switch. A fresh install starts on Original. An existing HD choice carries over. Both modes keep your screen filter, resolution, aspect ratio and PGXP settings. Use **Fixed** resolution for comparisons. **Original 1×** is a separate preview that also changes other settings. Return to **Enhanced** to use the texture switch.
+
+Tap the numbers in Party for details. A texture page can hold several objects. Different palettes can give the same page different IDs.
+
+| Party reading | What it measures |
+| --- | --- |
+| Found | Distinct automatic candidates this launch. Some may be skipped. |
+| Built | Newly generated pages accepted this launch. The detail panel lists **Reused** pages loaded from disk separately. |
+| Active | Indexed pages used by GPU batches in the last 90 game frames, including installed artwork. A draw can be obscured or offscreen. Pack matches can raise Active while Found stays at zero. |
+| Storage | Compressed automatic pages kept across launches. Tap for the saved page count and available budget. |
+
+The automatic library uses up to 512 MiB. Older entries make room for new ones. Low storage can limit saving. After quitting, **Visuals → HD textures → Clear library** removes only automatic pages. The next HD session can rebuild them. Your installed pack, gallery and memory card stay intact.
+
+**Coverage.** Mistfall looks for stable 4-bit and 8-bit textures on opaque 3D polygons. It renders eligible pages at 1024 × 1024 from 256 × 256 sources. Known Rim Elm matches use the recipes below. Elsewhere it smooths edges and adds material detail where colors and patterns support it. Movies, sprite-only graphics, translucent effects and many text-like pages are skipped. Software mode uses original graphics. If you see artifacts, switch to **Original** and compare in the same spot.
+
 ### Rim Elm 4x
 
 **Already have an outdoor Rim Elm gallery?** Open **Visuals → HD textures** at home. If you have matches, use your existing capture. If you have none, follow steps 1 and 2 of [scene capture](#rim-elm-pilot), save your progress and quit to the main screen.
@@ -90,11 +115,11 @@ On the Thor, try **Visuals → 5× Clarity** with **Sharp** textures, **Smart** 
 1. Under **Rim Elm 4×**, tap **Compare**. Drag the divider to reveal more of the original on the left or the 4× rendering on the right. Use the arrows or the list for another palette. **Full page** shows the whole sheet. **Detail** zooms back in. You can preview before installing.
 2. Return to **HD textures**. Choose **Ground** (3 known pages), **Buildings** (9), **Foliage** (5) and **Stone** (7) in any combination. All available groups start selected. A page can contain multiple objects. Only exact page and palette matches from the saved gallery qualify.
 3. At home, tap **Build 4×** and confirm. Keep the app open until the installed count appears. Each build replaces your active pack, so keep the source file of any custom pack. Your gallery, disc and memory card stay intact. A failed build keeps the old pack.
-4. Try **5× Clarity**, **Fixed**, **Sharp** and **Smart**. During play open **Settings → HD textures**. Use **Off / On** while looking at the same path, then walk a few steps so the game draws it again. Leave the other settings alone. The **Original 1×** button changes the resolution and filters too.
+4. Try **5× Clarity**, **Fixed**, **Sharp** and **Smart**. During play open **Settings → HD textures**. Use **Original / HD** while looking at the same path, then walk a few steps so the game draws it again. Leave the other settings alone. The **Original 1×** button changes the resolution and filters too.
 
 Mistfall blends new material detail into the original colors at 1024 × 1024 and retains the transparency mask. Rising indexed matches during play mean the game has requested replacement pages. A page can match outside Rim Elm if it is reused there. Texture dimensions and GPU resolution are independent.
 
-A full set can use about 96 MiB of decoded images plus up to 96 MiB of GPU copies. If entering town stutters, try a **Ground**-only build. Turn HD off during play to restore original textures.
+A full set can use about 96 MiB of decoded images plus up to 96 MiB of GPU copies. If entering town stutters, try a **Ground**-only build. Choose **Unmatched textures in HD → Keep original** to limit HD to the selected groups. Tap **Original** on Party to restore the game textures.
 
 ### Rim Elm pilot
 
@@ -104,7 +129,7 @@ Steps 1 and 2 capture a gallery for either pack. For [Rim Elm 4×](#rim-elm-4x),
 2. Return to Play, load a save, and walk to a house in Rim Elm. Stay outside with a roof and grass in view. On the companion, open **Settings → HD textures → Save scene**. On a single screen, swipe across the game to reach Settings. The game can be paused.
 3. **Gallery** shows up to 48 recently drawn pages, each decoded with its active palette. Tap one to compare **Original** and **2×**. Tap the image to zoom. A sheet can contain several objects, and a single scene may use several color variations. Categories are your own labels. Try one recognizable roof or wall first. Use **Select page** on one to sixteen pages. Tap the short ID to copy a full filename for custom art.
 4. Save at a regular save point and quit the game. Open **Visuals → HD textures → Gallery → Build 2× pack**. Selections survive quitting. A successful build replaces the installed pack. Keep any imported pack file so you can restore it. The new pack starts enabled.
-5. Relaunch and revisit the same spot. **Settings → HD textures** reports indexed draws matched during the session. Toggle the pack off and on to compare. Watch the counter as you move. The upload match count can stay zero throughout this test.
+5. Relaunch and revisit the same spot. **Settings → HD textures** reports indexed draws matched during the session. Switch between **Original** and **HD** to compare. Watch the counter as you move. The upload match count can stay zero throughout this test.
 
 **What stays local.** Saving a new scene replaces the previous gallery after confirmation. The installed pack is independent. The gallery only saves when you choose **Save scene**. An empty capture leaves the last one intact. No previews, game data or scans are uploaded by Mistfall.
 
@@ -119,6 +144,8 @@ A page match depends on the page contents and its palette. A changing palette, a
 Every saved page has a matching filename in `original/` (256 × 256) and `enhanced/` (512 × 512). The enhanced version is the same Scale2x preview you can inspect in Gallery. These images show the decoded page and the pilot’s smoothing. The `rim-elm-4x/` folder adds regenerated 1024 × 1024 previews for known saved pages with an installed 4× match. The ZIP can reach around 61 MiB with all 24 pages. Imported artwork stays private even if its ID and size match. A regenerated image can differ from your custom file.
 
 To measure a filter, walk for at least five seconds at normal speed after switching. The ZIP records up to 300 recent frame intervals, the median, the 95th percentile and how many intervals exceeded 1.5 times the target. Pause and fast-forward gaps are excluded. These measurements describe emulation timing. They do not measure GPU utilization.
+
+During play, `report.json` includes automatic counters and library usage under `session.video.automatic`. The automatic library images stay private. `matches.json` covers the installed pack.
 
 The ZIP also includes selections, categories, installed IDs, measured resolution, graphics settings and recent counters. It distinguishes replacement matches from GPU batches that used them. A batch can be hidden or offscreen. The report leaves out screenshots, CHD, BIOS, memory card, account information and file paths.
 
@@ -144,7 +171,7 @@ While the game is closed, use **Visuals → HD textures → Import pack**. Pick 
 
 Start with art you made or have permission to use. For a first test, preserve the original proportions and try an integer multiple of the reported width and height. Use the original filename. Generic PNGs and other emulators’ texture names will not match automatically.
 
-Switch the pack on or off from the HD textures panel. Re-enter the area to reload art already in video memory. The replacement counter counts all session matches, including repeats. A match confirms the core found a replacement. Check the result visually for colors, seams, text readability and incorrect transparency. If a replacement causes problems, quit and disable it in Visuals.
+Use **Original / HD** on Party or in the HD textures panel. Re-enter the area to reload art already in video memory. The replacement counter counts all session matches, including repeats. A match confirms the core found a replacement. Check the result visually for colors, seams, text readability and incorrect transparency. If a replacement causes problems, quit and disable it in Visuals.
 
 ## Saves and updates
 

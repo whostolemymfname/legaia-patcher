@@ -18,7 +18,18 @@ unsigned mistfall_indexed_hits(void);
 /* Indexed draw commands matched and GL batches bound, per ID since launch.
  * Same sizing and termination convention as mistfall_textures_csv. */
 size_t mistfall_indexed_report(char *buffer, size_t capacity);
-void mistfall_indexed_batch(const uint64_t hash[2]);
+void mistfall_indexed_batch(const uint64_t hash[2], int automatic);
+
+/* The native cache retains validated 4× images only. Discovery snapshots use
+ * the existing gallery record ABI. NULL candidate output checks availability.
+ * A NULL submission declines the pending ID for this session. */
+enum { MIST_AUTO_PAGE_BYTES = 48 + 2 * 256 * 256, MIST_AUTO_PIXELS = 1024 * 1024 };
+void mistfall_auto_toggle(int enabled);
+size_t mistfall_auto_candidate(uint8_t *dst, size_t capacity);
+int mistfall_auto_submit(const char *id, const uint32_t *rgba);
+/* Discoveries, recently bound automatic IDs, automatic batches,
+ * resident automatic pages and recently bound manual IDs. */
+void mistfall_auto_stats(unsigned out[5]);
 size_t mistfall_indexed_scene(uint8_t *dst, size_t capacity);
 void mistfall_textures_scan(int enabled);
 unsigned mistfall_textures_count(void);

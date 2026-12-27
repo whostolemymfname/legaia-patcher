@@ -1,10 +1,13 @@
 /* Included by gpu_hw_opengl.c. A palette page is a draw-time substitution,
  * never a VRAM write. Cache only GPU copies, not decoder-owned pointers. */
-extern const texture_replacement_t *mistfall_indexed_draw(void);
+#include "system.h"
+extern const texture_replacement_t *mistfall_indexed_draw(bool *automatic);
 
 typedef struct {
    gl_texture_t image;
    uint64_t hash[2], last_use;
+   uint32_t frame;
+   bool automatic;
 } mistfall_page_t;
 
 /* The full Rim Elm set uses 24 palette variants at 1024². Keep one copy
@@ -27,7 +30,7 @@ static void mistfall_release_pages(void)
 }
 
 /* Only run after a batch boundary. At most 96 MiB of RGBA8 on the GL side. */
-static mistfall_page_t *mistfall_select_page(const texture_replacement_t *page)
+static mistfall_page_t *mistfall_select_page(const texture_replacement_t *page, bool automatic)
 {
    const uint32_t texels=page->width * page->height;
    mistfall_page_t *slot=NULL, *oldest;
@@ -42,7 +45,7 @@ static mistfall_page_t *mistfall_select_page(const texture_replacement_t *page)
           * holes left by an eviction before uploading a new GPU copy. */
          if (!slot) slot=p;
       }
-      else if (!memcmp(p->hash, page->hash, sizeof(p->hash)))
+      else if (p->automatic == automatic && !memcmp(p->hash, page->hash, sizeof(p->hash)))
       {
          p->last_use=++s_indexed.clock;
          return p;
@@ -54,6 +57,9 @@ static mistfall_page_t *mistfall_select_page(const texture_replacement_t *page)
       for (i=0; i<MIST_PAGE_SLOTS; i++)
       {
          mistfall_page_t *p=&s_indexed.page[i];
+         /* Automatic uploads never evict pages still drawing in this
+          * scene, especially a manual pack filling most of the cache. */
+         if (automatic && g_system.frame_number-p->frame < 90) continue;
          if (p->image.id && (!oldest || p->last_use < oldest->last_use))
             oldest=p;
       }
@@ -68,6 +74,7 @@ static mistfall_page_t *mistfall_select_page(const texture_replacement_t *page)
       slot=NULL;
    else
    {
+      slot->automatic=automatic;
       memcpy(slot->hash, page->hash, sizeof(slot->hash));
       slot->last_use=++s_indexed.clock;
       s_indexed.texels+=texels;
@@ -79,9 +86,10 @@ static mistfall_page_t *mistfall_select_page(const texture_replacement_t *page)
 static void mistfall_gl_draw(void)
 {
    const texture_replacement_t *page=NULL;
-   if (g_settings.enable_vram_write_replacements && GPU_RC_IS_TEXTURED(g_gpu.render_command) &&
+   bool automatic=false;
+   if (GPU_RC_IS_TEXTURED(g_gpu.render_command) &&
          GPU_DRAW_MODE_USES_PALETTE(g_gpu.draw_mode.mode))
-      page=mistfall_indexed_draw();
+      page=mistfall_indexed_draw(&automatic);
    if (page && (page->width != page->height || page->width > 2048 || !page->width || !page->pixels))
       page=NULL;
    if (page || s_indexed.clock)
@@ -93,12 +101,14 @@ static void mistfall_gl_draw(void)
          mistfall_release_pages();
          s_indexed.generation=generation;
       }
-      if (page ? (!s_indexed.batch || memcmp(page->hash, s_indexed.batch->hash, sizeof(page->hash)))
+      if (page ? (!s_indexed.batch || s_indexed.batch->automatic != automatic ||
+                  memcmp(page->hash, s_indexed.batch->hash, sizeof(page->hash)))
                : s_indexed.batch != NULL)
       {
          gpu_hw_flush();
-         s_indexed.batch=page ? mistfall_select_page(page) : NULL;
+         s_indexed.batch=page ? mistfall_select_page(page,automatic) : NULL;
       }
+      if (s_indexed.batch) s_indexed.batch->frame=g_system.frame_number;
    }
    gpu_hw_draw();
 }

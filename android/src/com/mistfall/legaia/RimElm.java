@@ -9,7 +9,7 @@ import java.io.IOException;
  * Source colors are 0xRRGGBBAA. Keep the exact coverage of every PS1 texel.
  */
 final class RimElm {
-    private static final int GRASS=0, DIRT=1, OAK=2, ROCK=3;
+    static final int GRASS=0, DIRT=1, OAK=2, ROCK=3;
     interface Source { InputStream open() throws IOException; }
     private static Source source;
     private static byte[][] relief;
@@ -18,7 +18,7 @@ final class RimElm {
 
     // The four quadrants of the bundled 8-bit luminance atlas are original artwork.
     // Remove broad lighting and normalize contrast independently on each material.
-    private static synchronized byte[][] materials() throws IOException {
+    static synchronized byte[][] materials() throws IOException {
         if (relief!=null) return relief;
         byte[] atlas=new byte[1024*1024];
         InputStream stream=source==null?RimElm.class.getResourceAsStream("/materials/rim-elm.luma"):source.open();
@@ -60,7 +60,7 @@ final class RimElm {
     private static int bound(int c) { return Math.max(0,Math.min(255,c)); }
 
     // Avoid dragging a silhouette, transparent cutout or a palette key into its neighbor.
-    private static int difference(int a,int b) {
+    static int difference(int a,int b) {
         return Math.max(Math.abs((a>>>24)-(b>>>24)),Math.max(
                 Math.abs(channel(a,16)-channel(b,16)),Math.abs(channel(a,8)-channel(b,8))));
     }
@@ -72,6 +72,12 @@ final class RimElm {
         int linear=aa*(8-u)*(8-v)+bb*u*(8-v)+cc*v*(8-u)+dd*u*v;
         int edge=bend*(bb+cc-aa-dd);
         return bound(((linear+edge+32)>>6)+relief);
+    }
+
+    static int sample(int a,int b,int c,int d,int u,int v,int bend,int fine) {
+        return (resolve(a,b,c,d,24,u,v,bend,fine)<<24)
+              |(resolve(a,b,c,d,16,u,v,bend,fine)<<16)
+              |(resolve(a,b,c,d,8,u,v,bend,fine)<<8)|255;
     }
 
     static int[] enhance(int[] src,int group) throws IOException {
@@ -136,9 +142,7 @@ final class RimElm {
                     // Let adjacent tiles meet at their own colors, without adding a bright seam.
                     int edge=Math.min(Math.min(px,511-px),Math.min(py,511-py));
                     fine=fine*gain*Math.min(6,edge+1)/384;
-                    dst[j]=(resolve(a,b,c,d,24,u,v,bend,fine)<<24)
-                          |(resolve(a,b,c,d,16,u,v,bend,fine)<<16)
-                          |(resolve(a,b,c,d,8,u,v,bend,fine)<<8)|255;
+                    dst[j]=sample(a,b,c,d,u,v,bend,fine);
                 }
             }
         }

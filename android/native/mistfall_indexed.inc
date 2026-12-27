@@ -2,20 +2,47 @@
  * Never reads back the GL framebuffer. Never modifies emulated VRAM. */
 #include "texture_replacements.h"
 
-enum { MF_RECENT = 512, MF_LIMIT = 48, MF_BYTES = 48 + 2 * 256 * 256 };
+enum { MF_RECENT = 512, MF_LIMIT = 48, MF_BYTES = MIST_AUTO_PAGE_BYTES,
+       MF_RESIDENT = 24, MF_DISCOVERED = 8192, MF_FRESH = 90 };
+
+/* Automatic HD stores only IDs and eligibility until the worker supplies a
+ * finished page. The fixed table is at most half full and never moves.
+ * GPU objects and manual pack decoder pointers have separate lifetimes. */
+typedef struct {
+   uint64_t id[2];
+   uint32_t bound, drawn;
+   bool known, rejected, active;
+   texture_replacement_t *image;
+} mf_auto_row;
+
+typedef struct {
+   mf_auto_row *owner;
+   texture_replacement_t image;
+} mf_auto_slot;
+
+typedef struct {
+   bool enabled;
+   unsigned discovered, batches;
+   mf_auto_row *pending;
+   mf_auto_row rows[2*MF_DISCOVERED];
+   mf_auto_slot slots[MF_RESIDENT];
+} mf_auto;
 typedef struct {
    uint32_t page, palette, bits, frame, draws, serial, colours, generation;
    uint64_t id[2];
    const texture_replacement_t *image;
+   unsigned poly_frame, poly_frames;
+   mf_auto_row *candidate;
 } mf_use;
 
 typedef struct {
    uint64_t id[2];
-   unsigned matches, batches;
+   unsigned matches, batches, bound, generation;
 } mf_match;
 
 typedef struct {
    bool capture, installed;
+   mf_auto *automatic;
    unsigned hits, revision, matched;
    mf_match report[MIST_SLOTS];
    uint16_t ram[512][1024];
@@ -26,9 +53,17 @@ typedef struct {
 } mf_mirror;
 static mf_mirror *mf;
 static const texture_replacement_t *mf_active;
+static bool mf_is_auto;
 
 RETRO_API void mistfall_indexed_watch(int capture, int installed)
 {
+   if (mf && mf->automatic)
+   {
+      unsigned i;
+      for (i = 0; i < MF_RESIDENT; ++i)
+         free((void *)mf->automatic->slots[i].image.pixels);
+      free(mf->automatic);
+   }
    free(mf);
    mf = NULL;
    mf_active = NULL;
@@ -43,7 +78,78 @@ RETRO_API void mistfall_indexed_watch(int capture, int installed)
    }
 }
 RETRO_API unsigned mistfall_indexed_hits(void) { return mf ? mf->hits : 0; }
-const texture_replacement_t *mistfall_indexed_draw(void) { return mf_active; }
+const texture_replacement_t *mistfall_indexed_draw(bool *automatic)
+{
+   *automatic = mf_is_auto;
+   return mf_active;
+}
+
+/* Arm just the upload mirror even on an Original launch. This keeps a live
+ * switch to HD possible without reading back VRAM or restarting the scene. */
+RETRO_API void mistfall_auto_toggle(int enabled)
+{
+   mf_auto *a;
+   unsigned i;
+   if (!mf) mf = (mf_mirror *)calloc(1,sizeof(*mf));
+   if (!mf) return;
+   if (enabled && !mf->automatic)
+      mf->automatic = (mf_auto *)calloc(1,sizeof(mf_auto));
+   a = mf->automatic;
+   if (!a || a->enabled == (enabled != 0)) return;
+   a->enabled = enabled != 0;
+   a->pending = NULL;
+   mf_active = NULL;
+   for (i = 0; i < MF_RESIDENT; ++i)
+      if (a->slots[i].owner) a->slots[i].owner->active = false;
+}
+
+static mf_auto_row *mf_find_auto(const uint64_t id[2], bool create)
+{
+   mf_auto *a = mf->automatic;
+   unsigned index = (unsigned)(id[0] ^ id[1]) % (2*MF_DISCOVERED);
+   for (;;)
+   {
+      mf_auto_row *row = &a->rows[index];
+      if (!row->known)
+      {
+         if (!create || a->discovered == MF_DISCOVERED) return NULL;
+         ++a->discovered;
+         row->known = true;
+         memcpy(row->id,id,sizeof(row->id));
+         return row;
+      }
+      if (!memcmp(row->id,id,sizeof(row->id))) return row;
+      index = (index+1) % (2*MF_DISCOVERED);
+   }
+}
+
+RETRO_API void mistfall_auto_stats(unsigned out[5])
+{
+   const mf_auto *a = mf ? mf->automatic : NULL;
+   unsigned i;
+   memset(out,0,5*sizeof(*out));
+   if (mf && mf->matched && g_settings.enable_vram_write_replacements)
+   {
+      const unsigned generation = mistfall_replacement_generation();
+      for (i = 0; i < MIST_SLOTS; ++i)
+      {
+         const mf_match *row = &mf->report[i];
+         if (row->batches && row->generation == generation &&
+               g_system.frame_number - row->bound < MF_FRESH) ++out[4];
+      }
+   }
+   if (!a) return;
+   out[0] = a->discovered;
+   out[2] = a->batches;
+   for (i = 0; i < MF_RESIDENT; ++i)
+   {
+      const mf_auto_row *row = a->slots[i].owner;
+      if (!row) continue;
+      ++out[3];
+      if (a->enabled && row->active && g_system.frame_number - row->bound < MF_FRESH)
+         ++out[1];
+   }
+}
 
 /* The recent page cache and GL textures can both be evicted mid-game.
  * Keep only IDs and counts for the session, bounded by the pack import limit.
@@ -65,6 +171,11 @@ static void mf_count(const uint64_t id[2], bool batch)
          slot = (slot + 1) % MIST_SLOTS;
          continue;
       }
+      if (batch)
+      {
+         row->bound = g_system.frame_number;
+         row->generation = mistfall_replacement_generation();
+      }
       mistfall_increment(batch ? &row->batches : &row->matches);
       return;
    }
@@ -72,9 +183,18 @@ static void mf_count(const uint64_t id[2], bool batch)
 
 /* A hardware batch can group several primitives or draw multiple passes.
  * Count only binds with a working indexed program, not shader fallbacks. */
-void mistfall_indexed_batch(const uint64_t hash[2])
+void mistfall_indexed_batch(const uint64_t hash[2], int automatic)
 {
-   if (mf) mf_count(hash,true);
+   if (!mf) return;
+   if (!automatic) mf_count(hash,true);
+   else if (mf->automatic && mf->automatic->enabled)
+   {
+      mf_auto_row *row = mf_find_auto(hash,false);
+      if (!row || !row->image) return;
+      row->bound = g_system.frame_number;
+      row->active = true;
+      mistfall_increment(&mf->automatic->batches);
+   }
 }
 
 RETRO_API size_t mistfall_indexed_report(char *buffer, size_t capacity)
@@ -197,11 +317,15 @@ static void mf_draw(uint32_t rc)
    const unsigned slot = ((p*73 + palette*17 + (palette>>7) + bits) % (MF_RECENT/4)) * 4;
    const unsigned now = g_system.frame_number;
    unsigned serial, generation, i;
+   const bool manual = mf && mf->installed && g_settings.enable_vram_write_replacements;
+   const bool automatic = mf && mf->automatic && mf->automatic->enabled &&
+         GPU_RC_PRIMITIVE(rc) == GPU_PRIMITIVE_POLYGON && !(rc & GPU_RC_TRANSPARENT);
    mf_use *u;
    mf_active = NULL;
+   mf_is_auto = false;
    /* Keep mirroring writes for live re-enable, but skip lookup and hashing
     * while neither gallery capture nor replacements need page identities. */
-   if (!mf || (!mf->capture && !g_settings.enable_vram_write_replacements) ||
+   if (!mf || (!mf->capture && !manual && !automatic) ||
          !GPU_RC_IS_TEXTURED(rc) || !GPU_DRAW_MODE_USES_PALETTE(mode) ||
          (mode & GPU_DRAW_MODE_TEXTURE_DISABLE) || (g_gpu.stat & GPUSTAT_DISPLAY_24BIT) ||
          (bits == 8 && (p%16 == 15 || cx > 768))) return;
@@ -232,7 +356,11 @@ static void mf_draw(uint32_t rc)
       if (bits == 8) mf_slice(p+1,key+3);
       xxh3_128(clut, n*2, 0, key+5, key+6);
       xxh3_128(key, sizeof(key), 0, id, id+1);
-      if (i == slot+4 || memcmp(id,u->id,sizeof(id))) u->draws = 0;
+      if (i == slot+4 || memcmp(id,u->id,sizeof(id)))
+      {
+         u->draws = u->poly_frames = 0;
+         u->candidate = NULL;
+      }
       memcpy(u->id,id,sizeof(id));
       u->page = p;
       u->palette = palette;
@@ -240,17 +368,34 @@ static void mf_draw(uint32_t rc)
       u->serial = serial;
       u->colours = mf->rows[cy];
       u->generation = generation;
-      u->image = mf->installed ? texture_replacements_find(key,sizeof(key)/2) : NULL;
+      u->image = manual ? texture_replacements_find(key,sizeof(key)/2) : NULL;
       if (u->image && (u->image->width != u->image->height || u->image->width > 2048))
          u->image = NULL;
    }
    u->frame = now;
    mistfall_increment(&u->draws);
-   mf_active = u->image;
+   mf_active = manual ? u->image : NULL;
    if (mf_active)
    {
       mistfall_increment(&mf->hits);
       mf_count(u->id,false);
+   }
+   else if (automatic)
+   {
+      /* Count distinct frames, never just draw calls in a burst. Skip
+       * rectangular sprites and semitransparent effects, including when
+       * a shared palette has already qualified through other primitives. */
+      if (!u->poly_frames || now-u->poly_frame > 15) u->poly_frames = 1;
+      else if (u->poly_frame != now) mistfall_increment(&u->poly_frames);
+      u->poly_frame = now;
+      if (!u->candidate && u->poly_frames >= 4)
+         u->candidate = mf_find_auto(u->id,true);
+      if (u->candidate && u->candidate->image)
+      {
+         u->candidate->drawn = now;
+         mf_active = u->candidate->image;
+         mf_is_auto = true;
+      }
    }
 }
 
@@ -258,6 +403,25 @@ static int mf_popular(const void *a, const void *b)
 {
    const mf_use *x = *(const mf_use *const *)a, *y = *(const mf_use *const *)b;
    return x->draws > y->draws ? -1 : x->draws < y->draws ? 1 : memcmp(x->id,y->id,16);
+}
+
+static void mf_decode_page(const mf_use *u, uint8_t *out)
+{
+   const unsigned x = GPU_DRAW_MODE_PAGE_X(u->page), y = GPU_DRAW_MODE_PAGE_Y(u->page);
+   const unsigned shift = u->bits, mask = (1u << shift)-1, per = 16 / shift;
+   const uint16_t *clut = &mf->ram[GPU_PALETTE_Y(u->palette)][GPU_PALETTE_X(u->palette)];
+   uint32_t meta[] = { x,y,shift,u->draws };
+   unsigned r,c;
+   snprintf((char *)out,33,"%016" PRIx64 "%016" PRIx64,u->id[1],u->id[0]);
+   memcpy(out+32,meta,sizeof(meta));
+   for (r = 0; r < 256; ++r)
+      for (c = 0; c < 256; ++c)
+      {
+         const unsigned col = x+c/per;
+         const unsigned index = (mf->ram[y+r][col] >> ((c%per)*shift)) & mask;
+         const uint16_t color = mf->valid[y+r][col] ? clut[index] : 0;
+         memcpy(out+48+(r*256+c)*2,&color,2);
+      }
 }
 
 /* Called only on explicit capture, between frames on the emulator thread.
@@ -279,31 +443,111 @@ RETRO_API size_t mistfall_indexed_scene(uint8_t *dst, size_t capacity)
    for (i = 0; i < count && saved < MF_LIMIT; ++i)
    {
       const mf_use *u = recent[i];
-      const unsigned x = GPU_DRAW_MODE_PAGE_X(u->page), y = GPU_DRAW_MODE_PAGE_Y(u->page);
-      const unsigned shift = u->bits, mask = (1u << shift)-1, per = 16 / shift;
-      const uint16_t *clut = &mf->ram[GPU_PALETTE_Y(u->palette)][GPU_PALETTE_X(u->palette)];
-      uint32_t meta[] = { x,y,shift,u->draws };
-      unsigned r, c, j;
+      unsigned j;
       for (j = 0; j < saved; ++j) if (!memcmp(recent[j]->id,u->id,16)) break;
       if (j < saved) continue;
       recent[saved] = recent[i];
       if (dst)
       {
-         uint8_t *out;
          if (capacity < (saved+1u)*MF_BYTES) return 0;
-         out = dst + saved*MF_BYTES;
-         snprintf((char *)out,33,"%016" PRIx64 "%016" PRIx64,u->id[1],u->id[0]);
-         memcpy(out+32,meta,sizeof(meta));
-         for (r = 0; r < 256; ++r)
-            for (c = 0; c < 256; ++c)
-            {
-               const unsigned col = x+c/per;
-               const unsigned index = (mf->ram[y+r][col] >> ((c%per)*shift)) & mask;
-               const uint16_t color = mf->valid[y+r][col] ? clut[index] : 0;
-               memcpy(out+48+(r*256+c)*2,&color,2);
-            }
+         mf_decode_page(u,dst + saved*MF_BYTES);
       }
       ++saved;
    }
    return (size_t)saved*MF_BYTES;
+}
+
+/* Evict only cold pages. A crowded view can draw more than 24 palettes per
+ * frame. Rebuilding previously uploaded images on every pass would stall it. */
+static mf_auto_slot *mf_available(mf_auto *a)
+{
+   mf_auto_slot *oldest = NULL;
+   unsigned age = MF_FRESH-1, i;
+   for (i = 0; i < MF_RESIDENT; ++i)
+   {
+      mf_auto_slot *slot = &a->slots[i];
+      unsigned idle;
+      if (!slot->owner) return slot;
+      idle = g_system.frame_number - slot->owner->drawn;
+      if (idle > age)
+      {
+         age = idle;
+         oldest = slot;
+      }
+   }
+   return oldest;
+}
+
+/* Like explicit capture, this snapshot is made only between frames while
+ * all pages and their palette rows still have the recorded revisions. */
+RETRO_API size_t mistfall_auto_candidate(uint8_t *out, size_t capacity)
+{
+   mf_auto *a = mf ? mf->automatic : NULL;
+   const mf_use *best = NULL;
+   const unsigned now = g_system.frame_number;
+   unsigned i;
+   if (!a || !a->enabled || a->pending || (g_gpu.stat & GPUSTAT_DISPLAY_24BIT) ||
+         !mf_available(a)) return 0;
+   for (i = 0; i < MF_RECENT; ++i)
+   {
+      const mf_use *u = &mf->uses[i];
+      const mf_auto_row *row = u->candidate;
+      if (!row || row->image || row->rejected || u->image || u->poly_frames < 4 ||
+            now-u->poly_frame >= 30 || u->generation != mistfall_replacement_generation() ||
+            mf_serial(u->page,u->bits) != u->serial ||
+            mf->rows[GPU_PALETTE_Y(u->palette)] != u->colours) continue;
+      if (!best || u->draws > best->draws) best = u;
+   }
+   if (!best) return 0;
+   if (out)
+   {
+      if (capacity < MF_BYTES) return 0;
+      mf_decode_page(best,out);
+      a->pending = best->candidate;
+   }
+   return MF_BYTES;
+}
+
+/* Single request in flight. No borrowed JVM or gallery data survives this
+ * call. Only exact content + palette IDs can select the result on a draw. */
+RETRO_API int mistfall_auto_submit(const char *id, const uint32_t *rgba)
+{
+   mf_auto *a = mf ? mf->automatic : NULL;
+   mf_auto_row *row;
+   mf_auto_slot *slot;
+   uint32_t *pixels;
+   char pending[33];
+   unsigned i;
+   if (!a || !a->enabled || !a->pending || !id) return 0;
+   row = a->pending;
+   snprintf(pending,sizeof(pending),"%016" PRIx64 "%016" PRIx64,row->id[1],row->id[0]);
+   if (strcmp(pending,id)) return 0;
+   a->pending = NULL;
+   if (!rgba)
+   {
+      row->rejected = true;
+      return 1;
+   }
+   slot = mf_available(a);
+   if (!slot) return 0;
+   pixels = (uint32_t *)slot->image.pixels;
+   if (!pixels)
+   {
+      pixels = (uint32_t *)malloc(MIST_AUTO_PIXELS * sizeof(*pixels));
+      if (!pixels) return 0;
+   }
+   if (slot->owner)
+   {
+      slot->owner->image = NULL;
+      slot->owner->active = false;
+   }
+   /* Android arm64 and the desktop probe both store words little endian. */
+   for (i = 0; i < MIST_AUTO_PIXELS; ++i) pixels[i] = __builtin_bswap32(rgba[i]);
+   slot->image.pixels = pixels;
+   memcpy(slot->image.hash,row->id,sizeof(row->id));
+   slot->image.width = slot->image.height = 1024;
+   slot->owner = row;
+   row->image = &slot->image;
+   row->drawn = g_system.frame_number;
+   return 1;
 }

@@ -11,15 +11,15 @@
 3. To continue an existing save, use **Import card** before starting a new game. See [memory card setup](PLAY.md#first-launch).
 4. Tap **Play** for the original rules at 3× Balanced. To change the rules, choose **Patches → Back to Play → Play**, then review the selection. Mistfall applies enabled patches at launch. Your original CHD stays intact.
 
-**Updating after the repository rename?** Back up your card, quit the game and install [Mistfall.apk](https://github.com/whostolemymfname/mistfall-legaia-patcher/raw/refs/heads/thor-native/dist/Mistfall.apk) over your current Mistfall player. Keep it installed to preserve saves and your texture gallery. Older updaters still request the old address. Starting with Alpha 10, use **Update → Download update → Install update** from home.
+**Updating from Alpha 10?** Back up your card and quit the game. From home, choose **Update → Download update → Install update**. From Alpha 9 or earlier, use the APK link above once because the repository moved. Install over the existing player to keep your saves and gallery.
 
-## Try Rim Elm 4× in Alpha 10
+## Try Automatic HD in Alpha 11
 
-1. Open **Visuals → HD textures**. If **Rim Elm 4×** shows matches, tap **Compare** and drag across the image. Switch between a detail and the full texture page. If you have no matches, [capture a scene outside a house](PLAY.md#rim-elm-pilot).
-2. Choose Ground, Buildings, Foliage and Stone, then **Build 4×**. Confirm replacement of your current pack. Mistfall uses the saved pages and their palettes locally, leaving the disc image alone.
-3. Try **5× Clarity** with **Sharp** textures. Walk past the same patch of grass or wooden wall. In **Settings → HD textures**, switch **Off / On** to compare without changing resolution. On a single screen, swipe across the game first.
+1. Open **Visuals → Game textures → HD** with a GPU preset and press **Play**. Walk around Rim Elm or explore a new area. Mistfall builds eligible 4× textures on your device as you play. You can leave the scanner off.
+2. On **Party**, tap **Original** and **HD** while looking at the same roof, path or wall. Walk a few steps to refresh the view. The switch keeps your resolution, filters and PGXP settings. On a single screen, swipe across the game to open Party.
+3. Tap **Found · Built · Active · Storage** to see what Mistfall has [generated, reused and drawn](PLAY.md#automatic-hd). The automatic library persists between launches and uses up to 512 MiB.
 
-The [Rim Elm pack](PLAY.md#rim-elm-4x) supports 24 specific page and palette combinations. The number in your scene can vary. Each matched 256 × 256 page becomes 1024 × 1024. The art adds grass blades, gravel, wood grain and stone detail. Other areas still use the original graphics unless they share those pages.
+Installed artwork takes priority. The [Rim Elm 4× pack](PLAY.md#rim-elm-4x) and gallery still work. Automatic HD also recognizes the same 24 page and palette combinations on its own. In other areas it selects stable 3D textures and skips uncertain pages. Coverage varies by scene.
 
 ## Tune the screen filter
 
@@ -30,7 +30,7 @@ Open **Visuals** or the companion’s **Settings**. Pick **5× Clarity**, **Shar
 | Smart | Scales width and height separately. This helps when the game frame is narrower and taller than the display. |
 | Adaptive | Can lower the GPU scale during sustained slowdowns and work back toward your selected scale. Fixed is the default. |
 | Dim lower screen | Optionally darkens the Thor companion after one minute without touch. Tap to wake it. |
-| HD textures | [Capture and compare local textures](PLAY.md#rim-elm-pilot), build the Rim Elm 4× pack, select pages manually at 2× or import your own artwork. No game texture pack is included. |
+| HD textures | Let Automatic 4× handle eligible pages or [capture and compare local textures](PLAY.md#rim-elm-pilot), build the Rim Elm 4× pack, select pages manually at 2× or import your own artwork. No game texture pack is included. |
 | Export HD report | During play, saves previews, measured resolution, active filters, replacement counts and frame timings to [one ZIP](PLAY.md#export-one-hd-report). |
 
 ## Controls and companion

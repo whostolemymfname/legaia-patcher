@@ -105,6 +105,41 @@ extern "C" JNIEXPORT jboolean JNICALL JNI(adaptScale)(JNIEnv*,jclass,jint curren
 extern "C" JNIEXPORT void JNICALL JNI(watchPages)(JNIEnv*,jclass,jboolean capture,jboolean installed) {
     mistfall_indexed_watch(capture,installed);
 }
+extern "C" JNIEXPORT jboolean JNICALL JNI(textureSwitch)(JNIEnv*,jclass,jboolean hd) {
+    return player::setHD(hd);
+}
+extern "C" JNIEXPORT void JNICALL JNI(autoToggle)(JNIEnv*,jclass,jboolean enabled) {
+    mistfall_auto_toggle(enabled);
+}
+extern "C" JNIEXPORT jbyteArray JNICALL JNI(autoCandidate)(JNIEnv* env,jclass) {
+    if (mistfall_auto_candidate(nullptr,0)!=MIST_AUTO_PAGE_BYTES) return nullptr;
+    jbyteArray result=env->NewByteArray(MIST_AUTO_PAGE_BYTES);
+    if (!result) return nullptr;
+    jbyte* bytes=env->GetByteArrayElements(result,nullptr);
+    if (!bytes) return nullptr;
+    const auto n=mistfall_auto_candidate(reinterpret_cast<uint8_t*>(bytes),MIST_AUTO_PAGE_BYTES);
+    env->ReleaseByteArrayElements(result,bytes,n?0:JNI_ABORT);
+    return n?result:nullptr;
+}
+extern "C" JNIEXPORT jboolean JNICALL JNI(autoSubmit)(JNIEnv* env,jclass,jstring id,jintArray rgba) {
+    if (!id || env->GetStringLength(id)!=32 || (rgba && env->GetArrayLength(rgba)!=MIST_AUTO_PIXELS))
+        return false;
+    Utf key(env,id);
+    if (!key.value) return false;
+    if (!rgba) return mistfall_auto_submit(key.value,nullptr);
+    jint *pixels=env->GetIntArrayElements(rgba,nullptr);
+    if (!pixels) return false;
+    const bool ok=mistfall_auto_submit(key.value,reinterpret_cast<const uint32_t*>(pixels));
+    env->ReleaseIntArrayElements(rgba,pixels,JNI_ABORT);
+    return ok;
+}
+extern "C" JNIEXPORT jintArray JNICALL JNI(autoStats)(JNIEnv* env,jclass) {
+    unsigned values[5];
+    mistfall_auto_stats(values);
+    jintArray result=env->NewIntArray(5);
+    if (result) env->SetIntArrayRegion(result,0,5,reinterpret_cast<const jint*>(values));
+    return result;
+}
 extern "C" JNIEXPORT jstring JNICALL JNI(pageMatches)(JNIEnv* env,jclass) {
     const size_t n=mistfall_indexed_report(nullptr,0);
     if (n<2 || n>256*1024) return nullptr;

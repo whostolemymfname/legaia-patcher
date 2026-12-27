@@ -127,6 +127,16 @@
     <button class="plain" data-action="gameSettings" data-icon="gear">Settings</button>
    </div>
  </div>
+ <div id="textureStrip" hidden>
+  <button class="plain" data-action="hdPanel" id="autoReadout" aria-label="Texture statistics and library">
+   <span class="autoTitle" data-icon="spark" id="autoMark"><b id="stripTitle">Textures</b></span>
+   <span class="autoMetric"><b id="seenNow">0</b>Found</span>
+   <span class="autoMetric"><b id="madeNow">0</b>Built</span>
+   <span class="autoMetric"><b id="activeNow">0</b>Active</span>
+   <span class="autoMetric"><b id="sizeNow">0 MiB</b>Storage</span>
+  </button>
+  <div class="choice" role="group" aria-label="Game textures"><button id="normalTextures" data-hd="0">Original</button><button id="hdTextures" data-hd="1">HD</button></div>
+ </div>
  <div id="emptyLive" class="panel pad" hidden><strong>Waiting for your party</strong><p>Start or load your game. Stats appear in the field and during battles.</p></div>
  <div id="noCard" class="panel">
    <strong>Follow your party</strong>

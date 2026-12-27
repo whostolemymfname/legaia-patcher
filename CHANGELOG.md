@@ -1,5 +1,12 @@
 # Mistfall releases
 
+## 0.5.0-alpha.11 · Automatic HD
+
+- Use **Update → Download update → Install update** in Alpha 10 or [install Mistfall.apk](https://github.com/whostolemymfname/mistfall-legaia-patcher/raw/refs/heads/thor-native/dist/Mistfall.apk) over your existing player.
+- [Automatic HD](PLAY.md#automatic-hd) enhances eligible 3D textures at 4× as you play. It reuses saved pages across launches and gives installed packs priority. The private automatic library has a 512 MiB limit.
+- Switch between **Original** and **HD** on Party or in Visuals. Your saved resolution, screen filter and PGXP choices stay in place.
+- Tap **Found · Built · Active · Storage** for recent GPU usage, saved pages and reuse. The HD report includes automatic counters. See the [Thor checklist](TESTING.md#alpha-11-quick-check).
+
 ## 0.5.0-alpha.10 · Rim Elm 4×
 
 - [Install Mistfall.apk](https://github.com/whostolemymfname/mistfall-legaia-patcher/raw/refs/heads/thor-native/dist/Mistfall.apk) over the previous player. The updater, downloads and help links now point at `mistfall-legaia-patcher`. Older installations may need this direct download once.

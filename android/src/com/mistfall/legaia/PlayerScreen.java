@@ -143,7 +143,7 @@ final class PlayerScreen implements SurfaceHolder.Callback, Swan.Listener {
     }
     private boolean padOn, boosted;
     private int boost=200, aspect;
-    private VisualOptions visuals=new VisualOptions(0,0,true,false,3,0,true,false,false,false);
+    private VisualOptions visuals=new VisualOptions(0,0,true,false,3,0,true,false,false,false,false);
 
     void videoOptions(VisualOptions value) { visuals=value; }
 
@@ -341,7 +341,7 @@ final class PlayerScreen implements SurfaceHolder.Callback, Swan.Listener {
         if ("touch".equals(what)) padOn=!padOn;
         else if ("single".equals(what)) { fold(); paused=false; menuUp=false; }
         else if ("toggle".equals(what)) { toggle(); return; }
-        else if (what!=null && what.matches("aspect[0-2]|scale[1-6]|smooth|nearest|xbr|jinc|crisp|autoFilter|edge|smart|effects|scanOn|scanOff")) {
+        else if (what!=null && what.matches("aspect[0-2]|scale[1-6]|smooth|nearest|xbr|jinc|crisp|autoFilter|edge|smart|effects|textures|scanOn|scanOff")) {
             if (what.startsWith("aspect")) aspect=what.charAt(6)-'0';
             core.graphics(what,visuals);
             if (!"scanOff".equals(what) && (menuUp || paused)) toggle();

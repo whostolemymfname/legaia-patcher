@@ -24,7 +24,8 @@ function el(name){
  };return out;
 }
 for(const match of html.split('<script>')[0].matchAll(/\bid="([^"]+)"/g))all[match[1]]=el(match[1]);
-for(const id of ['out','scope','modalmsg','exportLabel','gameName','activeVideo','videoNote','matchStatus','scanStatus','scanDetails','scanToggle','scanExport','updateMessage','updateMeter','getUpdate','captureNow','sceneNotice','hdReportButton','hdReportNote','pageTag','pickPage','galleryReturn','rimSelect','rimSlider','rimBefore','rimAfter','rimStatus','rimFrame','rimZoom'])all[id]=el(id);
+for(const id of ['out','scope','modalmsg','exportLabel','gameName','activeVideo','videoNote','matchStatus','scanStatus','scanDetails','scanToggle','scanExport','updateMessage','updateMeter','getUpdate','captureNow','sceneNotice','hdReportButton','hdReportNote','pageTag','pickPage','galleryReturn','rimSelect','rimSlider','rimBefore','rimAfter','rimStatus','rimFrame','rimZoom',
+ 'autoNote','autoSpace','autoSaved','autoMeter','autoDetail','autoBuilt','autoUsed','autoReused','autoFound','panelOriginal','panelHD'])all[id]=el(id);
 const get=id=>{assert.ok(all[id],'Missing element '+id);return all[id]};
 const tabs=['patches','mods','profiles','arts','party','visuals'].map(tab=>Object.assign(el(tab),{dataset:{tab}}));
 const body=el('body');
@@ -467,6 +468,41 @@ if(native){
  platform.window.mistfallHome('Installed',true);assert.match(get('modalbody').innerHTML,/1 installed/);
  assert.equal(videoPrefs.at(-1)[8],true);action('close');action('playNow');
  assert.deepEqual(boots.at(-1).slice(-2),[false,false]);
+
+ // Alpha 11 supports automatic pages without a pack, with one texture-only switch.
+ platform.window.mistfallHome('');info.textures=0;
+ let clearCalls=0;
+ const library={saved:29,bytes:47*1048576,limited:false};
+ Object.assign(bridge,{automaticInfo:()=>JSON.stringify(library),clearAutomatic:()=>clearCalls++});
+ boot();get('opening').onclick();action('showVisuals');click({quality:'1'});click({hd:'1'});
+ assert.deepEqual(videoPrefs.at(-1).slice(8),[true,false,true]);
+ action('hdPanel');assert.equal(get('autoSaved').textContent,'29 saved pages');
+ assert.doesNotMatch(get('modalbody').innerHTML,/data-auto-mode/);
+ platform.confirm=()=>false;action('clearAutomatic');assert.equal(clearCalls,0);
+ platform.confirm=()=>true;action('clearAutomatic');action('clearAutomatic');assert.equal(clearCalls,1);
+ library.saved=library.bytes=0;platform.window.mistfallCleared(true);
+ assert.equal(get('autoSaved').textContent,'0 saved pages');
+ action('close');info.textures=24;platform.window.mistfallHome('');
+ click({preset:'Original'});action('playNow');platform.window.mistfallMode(true,false,false);
+ action('hdPanel');assert(get('panelHD').disabled);
+ const feedHD=gpu=>platform.window.mistfallStats(snap(['Vahn']),100,{...video,gpu,hd:1,automatic:{
+   discovered:37,generated:24,active:12,packActive:5,reused:5,skipped:8,library:{saved:29,bytes:47*1048576}}});
+ feedHD(1);assert(!get('panelHD').disabled);assert(!get('textureStrip').hidden);
+ assert.deepEqual(['seenNow','madeNow','activeNow','sizeNow','autoReused'].map(id=>get(id).textContent),['37','24','17','47 MiB','5']);
+ assert.match(get('autoDetail').textContent,/12 automatic .*5 pack/);
+ assert.match(get('modalbody').innerHTML,/data-auto-mode/);
+ action('clearAutomatic');assert.equal(clearCalls,1);
+ click({autoMode:'0'});assert.deepEqual(videoPrefs.at(-1).slice(8),[true,false,false]);
+ click({autoMode:'1'});action('close');
+ const enhanced=videoPrefs.at(-1);
+ click({hd:'0'});assert.equal(controls.at(-1),'textures');assert.equal(get('activeNow').textContent,'0');
+ assert.deepEqual(videoPrefs.at(-1),[...enhanced.slice(0,8),false,false,true]);
+ assert.equal(get('normalTextures').attrs['aria-pressed'],'true');
+ click({hd:'1'});feedHD(1);assert.deepEqual(videoPrefs.at(-1),enhanced);
+ assert.equal(get('activeNow').textContent,'17');assert.equal(get('hdTextures').attrs['aria-pressed'],'true');
+ feedHD(0);assert(get('hdTextures').disabled);assert.equal(get('activeNow').textContent,'0');
+ feedHD(1);click({hd:'0'});platform.window.mistfallHome('');boot();
+ assert.deepEqual(videoPrefs.at(-1).slice(8),[false,false,true]);
 }
 console.log('PASS',variant,'bundled UI logic with DOM doubles, downloads, focus filter, profiles, escaping and conflicts.');
 

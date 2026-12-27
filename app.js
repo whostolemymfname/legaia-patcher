@@ -553,7 +553,9 @@ const screenFilters=['crisp','autoFilter','edge','smart'];
 const screenNames=['Crisp','Auto','Edge AA','Smart','Smart + Sharpen'];
 let output='crisp',sharpen=false,adaptive=false,dim=false;
 const outputMode=()=>output==='smart'&&sharpen?4:screenFilters.indexOf(output);
-let geometry=0,movies=true,hd=false,baseView=false;
+let geometry=0,movies=true,hd=false,baseView=false,autoHD=true;
+const canAuto=integrated&&typeof android.automaticInfo==='function';
+let clearingAuto=false;
 let texture=0,fastBoot=true,scaleChangedAt=0;
 let quality=1;
 // Native sessions own the disc and card. The page gets display fields only.
@@ -601,7 +603,7 @@ if(integrated){
    if(scales.includes(options.scale))selectedScale=options.scale;
    if([0,1,2,3].includes(options.texture))texture=+options.texture;
    if([0,1,2,3].includes(options.geometry))geometry=options.geometry;
-   movies=options.movies!==false;hd=options.hd===true;
+   movies=options.movies!==false;hd=options.hd===true;autoHD=options.autoHD!==false;
    // Keep existing Alpha 8 choices when migrating to a single screen filter setting.
    output=screenFilters.includes(options.output)?options.output:options.edge===true?'edge':options.crisp===false?'autoFilter':'crisp';
    sharpen=options.sharpen===true;adaptive=options.adaptive===true;dim=options.dim===true;
@@ -610,7 +612,7 @@ if(integrated){
  }catch{}
  if(quality!==6)quality=targets.findIndex(t=>t[1]===selectedScale);
  gameInfo=JSON.parse(android.playerInfo());
- if(!gameInfo.textures)hd=false;
+ if(!gameInfo.textures){autoHD=true;if(!canAuto)hd=false}
  $('hdShortcut').hidden=false;
  if(typeof android.companionDim==='function'&&typeof MutationObserver!=='undefined')
    new MutationObserver(syncDim).observe($('modal'),{attributes:true,attributeFilter:['open']});
@@ -625,7 +627,7 @@ if(integrated){
  $('editorCaption').textContent='Mistfall · SwanStation';
 }
 function keepOptions(){
- try{localStorage.setItem('mistfall-play',JSON.stringify({two,touch,scale:selectedScale,nativeGpu:quality===6,boost,shortcut,mapping,floating,aspect,texture,output,sharpen,fastBoot,geometry,movies,adaptive,dim,hd}))}catch{}
+ try{localStorage.setItem('mistfall-play',JSON.stringify({two,touch,scale:selectedScale,nativeGpu:quality===6,boost,shortcut,mapping,floating,aspect,texture,output,sharpen,fastBoot,geometry,movies,adaptive,dim,hd,autoHD}))}catch{}
 }
 function drawLaunch(){
  if(!integrated)return;
@@ -637,6 +639,8 @@ function drawLaunch(){
  $('cardTools').hidden=!example;
  $('changeCard').hidden=true;
  $('runBar').hidden=!live;
+ $('textureStrip').hidden=!live||!canAuto;
+ if(live&&canAuto)refreshAutomatic();
  $('goEditor').hidden=live;
  $('focus').hidden=live;
  $('goVisuals').hidden=live;
@@ -778,7 +782,11 @@ function syncPlayerOptions(){
  syncDim();
  android.playerOptions(floating,boost,shortcut,aspect);
  if(typeof android.controllerMap==='function')android.controllerMap(mapping.join(','));
- if(typeof android.videoOptions==='function')android.videoOptions(texture,outputMode(),fastBoot,quality===6,selectedScale,geometry,movies,adaptive,hd,baseView);
+ if(typeof android.videoOptions==='function'){
+   const settings=[texture,outputMode(),fastBoot,quality===6,selectedScale,geometry,movies,adaptive,hd,baseView];
+   if(canAuto)settings.push(autoHD);
+   android.videoOptions(...settings);
+ }
 }
 function aspectControls(){
  return `<div class="liveRow"><strong>Aspect ratio</strong><div class="choice">
@@ -907,8 +915,8 @@ function exportHdReport(){
  const metadata={schema:1,version,serial:Mist.serial,
    requested:{preset:targets[quality][0],scale:selectedScale,aspect:aspects[aspect],
      filter:textureLabels[texture],output:screenNames[outputMode()],adaptive:adaptive&&selectedScale>=3,
-     pgxp:['Auto','Off','On','Precise'][geometry],smoothMovies:movies,hd,originalPreview:baseView},
-   savedPages:pages.length,installedPages:gameInfo.textures||0,rimElm4x:android.rimElmCount?.()||0,gallery:pages};
+     pgxp:['Auto','Off','On','Precise'][geometry],smoothMovies:movies,hd,automatic:canAuto&&autoHD,originalPreview:baseView},
+   automaticLibrary:canAuto?libraryInfo():undefined,savedPages:pages.length,installedPages:gameInfo.textures||0,rimElm4x:android.rimElmCount?.()||0,gallery:pages};
  reporting=true;
  $('hdReportButton').disabled=true;
  $('hdReportButton').textContent='Saving ZIP…';
@@ -1154,7 +1162,7 @@ function refreshScan(){
  $('scanDetails').textContent=active?`${(video.uploads||0).toLocaleString()} uploads · ${video.pages||0} pages · ${(video.draws||0).toLocaleString()} draws · ${(video.copies||0).toLocaleString()} copies`:'';
  $('matchStatus').textContent=gameInfo.textures?
    `Pack ${video?.hd?'on':baseView?'off in preview':'off'} · ${video?.hits||0} upload matches · ${(video?.indexedHits||0).toLocaleString()} indexed draws matched`:
-   'Scanning works without a pack.';
+   canAuto?'Automatic 4× works without a pack.':'Scanning works without a pack.';
  const phase=[state,pending,reported,n>0,n>=2048,!!video?.movieWrites,!!video?.draws,!!video?.copies,!!video?.masked].join('-');
  if(count.dataset.phase===phase)return;
  count.dataset.phase=phase;
@@ -1175,6 +1183,104 @@ function refreshScan(){
  else if(n)hint='Saved. Export this scan to share its texture IDs.';
  $('modalmsg').textContent=hint;
 }
+function libraryInfo(){
+ if(live&&video?.automatic?.library)return video.automatic.library;
+ try{return JSON.parse(android.automaticInfo())}catch{return {}}
+}
+function sizeText(bytes){
+ const mib=(bytes||0)/1048576;
+ return (mib>0&&mib<1?'<1':Math.round(mib))+' MiB';
+}
+function textureMode(panel=false){
+ const enabled=live?!!video?.gpu:quality!==3,available=enabled&&!baseView;
+ return `<div class="choice" role="group" aria-label="Game textures">
+ <button ${panel?'id="panelOriginal" ':''}data-hd="0" aria-pressed="${!hd||!available}" ${available?'':'disabled'}>Original</button>
+ <button ${panel?'id="panelHD" ':''}data-hd="1" aria-pressed="${hd&&available}" ${available?'':'disabled'}>HD</button></div>`;
+}
+function autoPanel(){
+ if(!canAuto)return '';
+ const lib=libraryInfo();
+ const stat=(id,name)=>`<div><b id="${id}">0</b>${name}</div>`;
+ return `<section class="autoPanel">
+ <div class="between flow"><strong>Game textures</strong>${textureMode(true)}</div>
+ <p class="quiet" id="autoNote" role="status"></p>
+ ${live?`<div class="autoNumbers">${stat('autoFound','Found')}${stat('autoBuilt','Built')}${stat('autoUsed','Active')}${stat('autoReused','Reused')}</div>
+ <p class="quiet" id="autoDetail"></p>`:''}
+ <div class="autoStorage"><div class="between flow"><b>Automatic 4× library</b><span id="autoSpace"></span></div>
+ <progress id="autoMeter" aria-label="Automatic library space used" max="536870912" value="0"></progress>
+ <div class="between flow"><span id="autoSaved"></span>
+ ${live?'':`<button class="plain" data-action="clearAutomatic" ${lib.saved&&!clearingAuto?'':'disabled'}>${clearingAuto?'Clearing…':'Clear library'}</button>`}</div></div>
+ ${gameInfo.textures?`<div class="between flow autoPolicy"><b>Unmatched textures in HD</b>
+ <div class="choice"><button data-auto-mode="0" aria-pressed="${!autoHD}" ${baseView?'disabled':''}>Keep original</button>
+ <button data-auto-mode="1" aria-pressed="${autoHD}" ${baseView?'disabled':''}>Auto 4×</button></div></div>`:''}
+ <p class="quiet">HD uses your installed pack first. Automatic 4× enhances eligible pages on this device.${live?' Found and Built count automatic pages this session.':''}</p>
+ </section>`;
+}
+function refreshAutomatic(){
+ const a=video?.automatic||{},lib=libraryInfo();
+ const gpu=live?!!video?.gpu:quality!==3;
+ const showing=hd&&gpu&&!baseView,active=showing?(a.active||0)+(a.packActive||0):0;
+ const update=(id,value)=>{const node=$(id),label=String(value);if(node.textContent!==label)node.textContent=label};
+ if(live){
+   const strip=$('textureStrip');
+   strip.dataset.busy=String(!!(showing&&a.busy));
+   update('stripTitle',!gpu?(video?'Software':'Starting'):baseView?'Preview':showing&&a.busy?'Building':'Textures');
+   update('seenNow',a.discovered||0);update('madeNow',a.generated||0);
+   update('activeNow',active);update('sizeNow',sizeText(lib.bytes));
+   $('normalTextures').setAttribute('aria-pressed',String(!showing));
+   $('hdTextures').setAttribute('aria-pressed',String(showing));
+   $('normalTextures').disabled=$('hdTextures').disabled=!gpu||baseView;
+ }
+ if(!$('modal').open||$('modaltitle').textContent!=='HD textures')return;
+ $('panelOriginal').disabled=$('panelHD').disabled=!gpu||baseView;
+ $('panelOriginal').setAttribute('aria-pressed',String(!showing));
+ $('panelHD').setAttribute('aria-pressed',String(showing));
+ let note=live&&!video?'Waiting for the renderer…':!gpu?'Choose a GPU preset to use HD textures.':baseView?'Return to Enhanced in Settings to compare textures at your saved resolution.':
+   !hd?'Original game textures. Your packs, library and resolution stay in place.':
+   !autoHD?'Using your installed pack only. Unmatched textures stay original.':
+   !live?'Automatic HD is ready. Press Play and explore any area. No scan needed.':
+   video?.rgb24?'Movies use original textures.':a.busy?'Building a 4× page in the background…':
+   active?'HD textures in use. Switch to Original to compare at the same resolution.':'Waiting for stable 3D textures. Walk through the area for a few seconds.';
+ if(lib.limited)note+=' Storage limited. Some pages may only last this session.';
+ if(a.errors)note+=' '+a.errors+' texture processing '+(a.errors===1?'error.':'errors.');
+ update('autoNote',note);
+ if(live){
+   update('autoFound',a.discovered||0);update('autoBuilt',a.generated||0);update('autoUsed',active);
+   update('autoReused',a.reused||0);
+   update('autoDetail',`Active in the last 90 frames · ${showing?a.active||0:0} automatic + ${showing?a.packActive||0:0} pack. ${a.skipped||0} skipped this session.`);
+ }
+ update('autoSpace',sizeText(lib.bytes)+' / 512 MiB');
+ update('autoSaved',(lib.saved||0)+' saved '+(lib.saved===1?'page':'pages'));
+ $('autoMeter').value=lib.bytes||0;
+}
+function clearAutomatic(){
+ if(!canAuto||live||launchPending||importing||reporting||clearingAuto||!libraryInfo().saved)return;
+ if(!confirm('Delete the automatic 4× library? It can rebuild during play. Your saved gallery, installed pack and memory card will stay in place.'))return;
+ clearingAuto=true;importing=7;drawLaunch();
+ $('progressLabel').textContent='Clearing texture library…';
+ $('modal').close();
+ try{android.clearAutomatic()}catch{window.mistfallCleared(false)}
+}
+window.mistfallCleared=ok=>{
+ if(!clearingAuto)return;
+ clearingAuto=false;importing=0;drawLaunch();hdPanel();
+ toast(ok?'Automatic library cleared.':'Could not clear the library. Quit the game and try again.');
+};
+function switchTextures(master,automatic){
+ if(!integrated||importing||launchPending||baseView||(live?!video?.gpu:quality===3))return;
+ if(!canAuto&&!gameInfo.textures)return;
+ const panel=$('modal').open&&$('modaltitle').textContent==='HD textures';
+ const scroll=$('modal').scrollTop;
+ hd=master;autoHD=gameInfo.textures?automatic:true;
+ keepOptions();syncPlayerOptions();
+ if(live){
+   if(canAuto)refreshAutomatic();
+   if(!split)return playSetting('textures');
+   control('textures');
+ }else drawVisuals();
+ if(panel){hdPanel();$('modal').scrollTop=scroll}
+ else if(live&&$('modal').open)liveSettings();
+}
 function hdPanel(){
  if(!integrated||importing||launchPending)return;
  const count=gameInfo.textures||0,enabled=live?video?.gpu:quality!==3;
@@ -1189,14 +1295,15 @@ function hdPanel(){
  ${!live&&activity?'<button class="ghost" data-action="exportActivity">Export last activity</button>':''}</div>
  <p id="modalmsg" class="quiet" role="status">The scan CSV contains only IDs, coordinates and counts.</p></section>`;
  const pack=`<section><div class="between flow"><strong>${count?count.toLocaleString()+' installed':'No pack installed'}</strong>
- ${count?`<div class="choice"><button data-hd="0" aria-pressed="${!hd}" ${live&&!enabled?'disabled':''}>Off</button><button data-hd="1" aria-pressed="${hd}" ${enabled?'':'disabled'}>On</button></div>`:'<span class="pill">SCUS-94254</span>'}</div>
+ ${count&&!canAuto?`<div class="choice"><button data-hd="0" aria-pressed="${!hd}" ${live&&!enabled?'disabled':''}>Off</button><button data-hd="1" aria-pressed="${hd}" ${enabled?'':'disabled'}>On</button></div>`:'<span class="pill">SCUS-94254</span>'}</div>
  ${live?`<p class="liveReadout" id="matchStatus"></p>
  <p class="quiet">${count?'Indexed pages change on the next draw. Re-enter the area to reload other textures.':'Import a pack from Visuals after quitting the game.'}</p>`:
  `<p class="quiet">Use a SwanStation VRAM replacement ZIP or a single PNG named with its texture ID. Each import replaces the pack.</p>
  <button class="outline" data-action="chooseTextures">${icon('upload')} ${count?'Replace':'Import'} pack</button>`}
  ${enabled?'':'<p class="quiet">Scanning works in software mode. Use a GPU preset to display replacements.</p>'}</section>`;
- modal('HD textures',`<div class="sessionPanel packSheet">${live&&count?pack:''}${scenePanel()}${live?(count?scan:scan+pack):pack+scan}
+ modal('HD textures',`<div class="sessionPanel packSheet">${autoPanel()}${live&&count?pack:''}${scenePanel()}${live?(count?scan:scan+pack):pack+scan}
  <button class="ghost wide" data-action="${live?'liveSettings':'close'}">${live?'Back to settings':'Done'}</button></div>`);
+ if(canAuto)refreshAutomatic();
  if(live){$('scanStatus').dataset.phase='';refreshScan()}
 }
 function toggleScan(){
@@ -1377,7 +1484,7 @@ window.mistfallStats=(raw,speed,info)=>{
  if(page==='party')drawParty();else {drawLaunch();if(changed)renderArts();else updateBudget()}
 };
 Object.assign(actions,{
- hdPanel,chooseTextures:()=>playerTransfer(5),toggleScan,exportScan:()=>exportReport(false),
+ hdPanel,clearAutomatic,chooseTextures:()=>playerTransfer(5),toggleScan,exportScan:()=>exportReport(false),
  exportActivity:()=>exportReport(true),armScan:()=>{armScan=!armScan;hdPanel()},
  gameSettings,playNow,bootMods:()=>boot(true),bootOriginal:()=>boot(false),patchEdit:()=>{$('modal').close();openEditor()},
  gameFile:()=>playerTransfer(1),biosFile:()=>playerTransfer(2),importSave:()=>playerTransfer(3),exportSave:()=>playerTransfer(4),
@@ -1402,7 +1509,7 @@ Object.assign(actions,{
 function drawVisuals(){
  if(integrated){
    $('visualAspect').hidden=false;
-   $('visualAspect').innerHTML=aspectControls()+(quality===3?'':textureControls());
+   $('visualAspect').innerHTML=(canAuto?`<div class="liveRow"><strong>Game textures</strong>${textureMode()}</div>`:'')+aspectControls()+(quality===3?'':textureControls());
  }
  const order=integrated?[6,0,1,4,2,5,3]:[0,1,2];
  $('visualPresets').innerHTML=order.map(i=>`<button data-quality="${i}" aria-pressed="${quality===i}"><b>${targets[i][1]}×</b>${targets[i][0]}</button>`).join('');
@@ -1434,7 +1541,7 @@ function writeOpt(){
 function visualHelp(){
  if(integrated)return modal('Rendering options',`<p>Start with 3× Balanced. Try 5× Clarity with Sharp and Smart. Compare Crisp and Smart under Screen filter while walking past a fence. If sound breaks up or speed falls below 100%, lower the scale. Choose Compatibility for software rendering.</p>
  <p>Compare <b>Original 1×</b> and <b>Enhanced</b> in Settings while walking in town. Your saved preset stays put. Check the first line for the active resolution.</p>
- <p>PGXP Auto follows the launch preset. Movies stay at native resolution. HD texture packs change matching artwork when the game loads it. Re-enter the area after switching packs.</p>
+ <p>PGXP Auto follows the launch preset. Movies stay at native resolution. Use Game textures → Original or HD to compare without changing resolution. Automatic 4× works in the background. Re-enter the area to reload imported VRAM textures.</p>
  <button class="gold" data-action="close">Done</button>`);
  modal('Graphics and speed',`<p><b>RetroArch</b> · Use the SwanStation core with a hardware renderer. Select a preset and save the game-specific file. Reload the CHD and check Quick Menu → Core Options → Internal Resolution Scale.</p>
  <p>To undo, close the game and remove the game-specific .opt file or restore your backup. These options do not carry over DuckStation patches.</p>
@@ -1649,12 +1756,8 @@ document.addEventListener('click',e=>{
    if(live&&video?.gpu&&d.preview){
      baseView=d.preview==='1';scaleChangedAt=Date.now();changeGraphics('effects',true);return;
    }
-   if(integrated&&gameInfo.textures&&d.hd){
-     hd=d.hd==='1';baseView=false;scaleChangedAt=Date.now();keepOptions();syncPlayerOptions();
-     if(live&&!split)return playSetting('effects');
-     if(live)control('effects');
-     hdPanel();return;
-   }
+   if(integrated&&d.hd){switchTextures(d.hd==='1',autoHD);return}
+   if(canAuto&&d.autoMode){switchTextures(hd,d.autoMode==='1');return}
    if(d.quality){quality=Number(d.quality);if(integrated){selectedScale=targets[quality][1];keepOptions();syncPlayerOptions()}drawVisuals();return}
    if(d.artsFor){hero=d.artsFor;seq='';if(pinnedOnly)pinned();actions.lower();return}
    if(d.hero){hero=d.hero;seq='';renderArts();return}

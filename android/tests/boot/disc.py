@@ -32,6 +32,28 @@ if '--indexed' in sys.argv[2:]:
     picture+=(0xa0000000, 0x00000280, 0x00020000|(1<<depth), *palette,
               0xa0000000, 0x00000200, 0x00080008, *([texels]*32), 0xe1000400|mode,
               *indexed_quad(160,0x28), *indexed_quad(172,0x68))
+    if '--auto' in sys.argv[2:]:
+        # Redraw from resident VRAM without new uploads. Only the two
+        # original quads qualify until the test requests the crowded view.
+        idle=(0xe1000400|mode, *indexed_quad(160,0x28), *indexed_quad(172,0x68))
+        crowded=idle
+        if depth==4:
+            for row in range(2,28):
+                picture+=(0xa0000000, 0x280|(row<<16), 0x00010010,
+                          row<<21, *([0]*7))
+                if row<26:
+                    q=indexed_quad(4+6*row,0x28+64*row)
+                    # Use the last polygon half as often, so the popular
+                    # palettes win the initial 24 slots deterministically.
+                    if row==25:
+                        cold=q
+                        crowded+=q
+                    else:
+                        crowded+=q+q
+            # Two additional palettes only used by a sprite and an effect.
+            transparent=indexed_quad(8,0x28+64*26)
+            idle+=(transparent[0]|0x02000000, *transparent[1:],
+                   0x65808080, 0x00780018, (0x28+64*27)<<16, 0x00080008)
     if '--rim' in sys.argv[2:]:
         # Exercise a 24-page pack without game data. Add distinct green
         # palettes to the left of the two quads used for pixel readback.
@@ -69,6 +91,15 @@ code += [
     0xad6d1814, # sw t5,0x1814(t3) - change display depth
     0xad000020, # sw zero,32(t0) - acknowledge
 ]
+if '--auto' in sys.argv[2:]:
+    code += [0x8d0e0024, 0]  # lw t6,36(t0); nop
+    views=[(1,idle),(2,crowded)]
+    if depth==4:
+        views.append((3,cold))
+    for selector, commands in views:
+        code += [0x240f0000 | selector, 0x15cf0000 | (3 * len(commands) + 3), 0]
+        gpu(0x1810, *commands)
+        code += [0x10000000 | ((loop - len(code) - 1) & 0xffff), 0]
 # A live resolution change preserves old pixels. Redraw the geometry only on
 # request so the tests can tell a genuine higher-resolution render from a zoom.
 if '--textures' in sys.argv[2:]:

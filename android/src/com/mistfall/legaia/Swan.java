@@ -32,6 +32,17 @@ final class Swan implements Runnable {
     private static native boolean adaptScale(int current,int next);
     private static native void watchPages(boolean capture,boolean installed);
     private static native byte[] scenePages();
+    private static native void autoToggle(boolean on);
+    private static native byte[] autoCandidate();
+    private static native boolean autoSubmit(String id,int[] rgba);
+    private static native int[] autoStats();
+    private static native boolean textureSwitch(boolean hd);
+    private static final AutoSession.Renderer AUTOMATIC=new AutoSession.Renderer() {
+        @Override public void enable(boolean on) { autoToggle(on); }
+        @Override public byte[] candidate() { return autoCandidate(); }
+        @Override public boolean submit(String id,int[] rgba) { return autoSubmit(id,rgba); }
+        @Override public int[] stats() { return autoStats(); }
+    };
     private static native void scan(boolean enabled);
     private static native String scanCsv();
     private static native boolean setAspect(int mode);
@@ -67,6 +78,7 @@ final class Swan implements Runnable {
     private final Playback clock = new Playback();
     private final FrameTiming timing = new FrameTiming();
     private boolean companionVisible;
+    private final AutoSession textures;
     private final AdaptiveScale resolution=new AdaptiveScale();
 
     Swan(PlayerFiles files, PlayerPad pad, int scale, String codes, Listener listener, int aspect,
@@ -74,6 +86,7 @@ final class Swan implements Runnable {
         this.capture=capture;
         this.scanAtBoot=scanAtBoot;
         this.files = files;
+        textures=new AutoSession(files.automatic,AUTOMATIC,AutoSession.DISK);
         this.pad = pad;
         this.scale = scale;
         initial=options;
@@ -136,6 +149,8 @@ final class Swan implements Runnable {
             ok = true;
             started = true;
             watchPages(capture,files.textureCount()>0);
+            // The actual renderer can be software even when a GPU preset was requested.
+            if (videoInfo().contains("\"gpu\":1")) textures.configure(initial.automatic);
             if (scanAtBoot) startScan();
             Retro.play(files.gamePath(),!codes.isEmpty());
         } finally {
@@ -169,12 +184,17 @@ final class Swan implements Runnable {
         }
     }
 
+    private String graphicsReport() {
+        String video=videoInfo();
+        return video.substring(0,video.length()-1)+",\"automatic\":"+textures.report()+"}";
+    }
+
     private void stats(boolean pause) {
         // Keep a short, frame-based history of renderer counters only. Pausing in Settings
         // or opening the Android picker must not overwrite the last few seconds of play.
         boolean sample=frameNumber-lastVideoSample>=60 || (recentVideo.isEmpty() && frameNumber>0);
         if (!companionVisible && !sample) return;
-        String video=videoInfo();
+        String video=graphicsReport();
         if (sample) {
             if (recentVideo.size()==10) recentVideo.removeFirst();
             recentVideo.addLast(videoSample(video));
@@ -207,6 +227,7 @@ final class Swan implements Runnable {
                 } catch (RuntimeException ex) { audioLost(); }
             }
             long now = SystemClock.elapsedRealtime();
+            textures.poll(now,clock.fast());
             if (speedStart == 0) speedStart = now;
             ++frames;
             ++frameNumber;
@@ -250,7 +271,7 @@ final class Swan implements Runnable {
                 String session, matches;
                 timing.breakSequence();
                 try {
-                    session="{\"frame\":"+frameNumber+",\"video\":"+videoInfo()+
+                    session="{\"frame\":"+frameNumber+",\"video\":"+graphicsReport()+
                             ",\"timing\":"+timing.report()+
                             ",\"recent\":["+String.join(",",recentVideo)+"]}";
                     matches=pageMatches();
@@ -296,13 +317,22 @@ final class Swan implements Runnable {
                             listener.sceneSaved("Could not save this scene. Check free space and try again.");
                         }
                         return;
+                    case "textures":
+                        // Texture comparisons preserve aspect, screen filters and current adaptive scale.
+                        if (textureSwitch(v.hd)) textures.configure(v.automatic);
+                        else listener.problem("Choose a GPU preset before launching to change textures.");
+                        lastStats=0;
+                        return;
                     case "scanOn": startScan(); stats(!playing); return;
                     case "scanOff":
                         // Let single-screen players export without leaving their paused menu.
                         stopScan(); stats(!playing); return;
                     default:
                         ok=applyVisuals(v.scale,v.texture,v.output,v.pgxp,v.movies,v.hd,v.preview);
-                        if (ok) resolution.configure(v.scale,v.adaptive && !v.preview);
+                        if (ok) {
+                            textures.configure(v.automatic);
+                            resolution.configure(v.scale,v.adaptive && !v.preview);
+                        }
                         clock.reset();
                 }
                 if (!ok) listener.problem("Choose a GPU preset before launching to change graphics live.");
@@ -386,6 +416,7 @@ final class Swan implements Runnable {
             if (speaker != null) speaker.release();
             if (recording) stopScan();
             Retro.stop();
+            textures.configure(false);
             close();
             started = false;
         }

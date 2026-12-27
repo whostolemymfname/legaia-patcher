@@ -250,6 +250,11 @@ bool setEffects(unsigned pgxp, bool movies, bool hd, bool baseline) {
     }
     return true;
 }
+// The Original / HD comparison must leave even a temporarily reduced adaptive scale alone.
+bool setHD(bool enabled) {
+    if (!s.loaded || !videoInfo().gpu) return false;
+    return setEffects(s.pgxp,s.movies,enabled,s.baseline);
+}
 bool setFilter(bool smooth) { return setTexture(smooth ? 1 : 0); }
 bool setFastBoot(bool enabled) {
     if (s.initialized) return false;

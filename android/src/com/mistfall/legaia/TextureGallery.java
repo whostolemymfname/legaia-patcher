@@ -164,7 +164,8 @@ final class TextureGallery {
                     "session.timing covers up to 300 normal-speed frame intervals since changing graphics. Times are microseconds.\n"+
                     "Work includes emulation, audio and display waits before pacing sleep. Slow intervals exceed 1.5 times the target.\n"+
                     "session.recent contains up to ten earlier renderer readings, spaced at least 60 game frames apart.\n"+
-                    "matches.json lists session totals by matching indexed page ID. Capture draws are separate from these totals.\n"+
+                    "session.video.automatic tracks automatic 4x activity and storage. Automatic library images stay on the device.\n"+
+                    "matches.json lists installed pack totals by indexed page ID. Capture draws are separate from these totals.\n"+
                     "Matches count PS1 draw commands that found a decoded replacement. Batches count OpenGL draws using it.\n"+
                     "Commands can be combined or split. Visible changes still need a visual check.\n";
             entry(zip,"README.txt",notes.getBytes(StandardCharsets.UTF_8));

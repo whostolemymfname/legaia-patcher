@@ -66,6 +66,7 @@ public final class MainActivity extends Activity {
         editor.setOverScrollMode(View.OVER_SCROLL_NEVER);
         editor.setBackgroundColor(0xff09131d);
         files=new PlayerFiles(this);
+        AutoSession.prepare(files.automatic);
         screen=new PlayerScreen(this,editor,files);
         updater=new PlayUpdate(this,editor,new PlayUpdate.Gate() {
             @Override public boolean allowed() { return !importing && !reporting && !screen.running(); }
@@ -165,17 +166,47 @@ public final class MainActivity extends Activity {
         @JavascriptInterface public void videoOptions(final int texture, final int output,
                                                       final boolean fastBoot, final boolean nativeGpu,
                                                       final int scale, final int pgxp, final boolean movies,
-                                                      final boolean adaptive, final boolean hd, final boolean preview) {
+                                                      final boolean adaptive, final boolean hd, final boolean preview,
+                                                      final boolean automatic) {
             if (output<0 || output>4 || texture<0 || texture>3 || scale<1 || scale>6 || pgxp<0 || pgxp>3) return;
             runOnUiThread(new Runnable() { @Override public void run() {
                 if (editor!=null) screen.videoOptions(new VisualOptions(texture,output,fastBoot,
-                        nativeGpu,scale,pgxp,movies,adaptive,hd,preview));
+                        nativeGpu,scale,pgxp,movies,adaptive,hd,preview,automatic));
             }});
         }
         @JavascriptInterface public String playerInfo() {
             return "{\"ready\":"+files.ready()+",\"name\":"+JSONObject.quote(files.gameName())+
                     ",\"bios\":"+files.hasBios()+",\"card\":"+files.hasCard()+
                     ",\"textures\":"+files.textureCount()+"}";
+        }
+        @JavascriptInterface public String automaticInfo() {
+            return AutoSession.inventory(files.automatic);
+        }
+        @JavascriptInterface public void clearAutomatic() {
+            runOnUiThread(new Runnable() {
+                @Override public void run() {
+                    if (editor==null) return;
+                    if (importing || reporting || screen.running() || updater.installing()) {
+                        editor.evaluateJavascript("window.mistfallCleared(false)",null);
+                        return;
+                    }
+                    importing=true;
+                    AutoSession.DISK.execute(new Runnable() {
+                        @Override public void run() {
+                            boolean ok=true;
+                            try { files.automatic.clear(); }
+                            catch (IOException | RuntimeException ex) { ok=false; }
+                            final boolean cleared=ok;
+                            runOnUiThread(new Runnable() {
+                                @Override public void run() {
+                                    importing=false;
+                                    if (editor!=null) editor.evaluateJavascript("window.mistfallCleared("+cleared+")",null);
+                                }
+                            });
+                        }
+                    });
+                }
+            });
         }
         @JavascriptInterface public String galleryInfo() { return files.gallery.info(); }
         @JavascriptInterface public int rimElmCount() { return files.gallery.rimElmCount(); }

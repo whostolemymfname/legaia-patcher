@@ -16,6 +16,7 @@ MistfallVideo videoInfo();
 bool setScale(unsigned scale);
 bool setTexture(unsigned mode); // 0 nearest, 1 bilinear, 2 xBR, 3 JINC2.
 bool setEffects(unsigned pgxp, bool movies, bool hd, bool baseline);
+bool setHD(bool enabled);
 bool setFilter(bool smooth);
 bool setFastBoot(bool enabled); // Before boot only. Defaults to skipping the BIOS intro.
 bool setAspect(unsigned mode);

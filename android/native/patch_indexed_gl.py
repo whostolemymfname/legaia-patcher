@@ -84,7 +84,7 @@ uint32_t mistfall_replacement_generation(void) { return s_mistfall_generation; }
          glActiveTexture(GL_TEXTURE1);
          gl_texture_bind(&s_indexed.batch->image);
          glActiveTexture(GL_TEXTURE0);
-         mistfall_indexed_batch(s_indexed.batch->hash);
+         mistfall_indexed_batch(s_indexed.batch->hash,s_indexed.batch->automatic);
       }
    }
    if (!program)
