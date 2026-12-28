@@ -11,11 +11,11 @@
 3. To continue an existing save, use **Import card** before starting a new game. See [memory card setup](https://github.com/whostolemymfname/mistfall-legaia-patcher/blob/thor-native/PLAY.md#first-launch).
 4. Tap **Play** for the original rules at 3× Balanced. To change the rules, choose **Patches → Back to Play → Play**, then review the selection. Mistfall applies enabled patches at launch. Your original CHD stays intact.
 
-**Updating from Alpha 10 through 14.2?** Back up your card and quit the game. From home, choose **Update → Download update → Install update**. From Alpha 9 or earlier, use the APK link above once because the repository moved. Install over the existing player to keep your saves and gallery.
+**Updating from Alpha 10 through 14.3?** Back up your card and quit the game. From home, choose **Update → Download update → Install update**. From Alpha 9 or earlier, use the APK link above once because the repository moved. Install over the existing player to keep your saves and gallery.
 
-## Alpha 14.3 · Larger solo portraits and adaptive idle loops
+## Alpha 14.4 · Steadier enemy portraits
 
-A lone enemy’s model fills more of its card while leaving room for the HP bar and Arts. **Idle loop** waits for the opening menu, then looks for a natural place to repeat the movement. Playback targets 30 steps per second and keeps held poses in time. If the camera keeps moving, Mistfall can play a short section forward and back. The game camera can still affect the portrait.
+A solo enemy’s idle loop now lasts one to two seconds. Mistfall checks how smoothly the model moves throughout the sequence and softens tiny jumps between poses. Playback stays at 30 steps per second. The game camera can still affect the portrait. When it keeps moving, Mistfall may play a short section forward and back.
 
 ### Combat controls
 
