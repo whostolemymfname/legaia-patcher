@@ -29,6 +29,22 @@ final class LiveParty {
         catch (BadData ex) { return "loading"; }
     }
 
+    // A full snapshot starts each burst. Between snapshots only recheck that
+    // the same living actor still has the wide Begin/Run view. No dashboard
+    // serialization, mesh traversal or retained references to emulated RAM.
+    static boolean idleActor(ByteBuffer memory,int owner) {
+        if (owner<=0 || !inBattle(memory) || memory.capacity()!=2097152 ||
+                (memory.get(0x7bd71)&255)!=255) return false;
+        try {
+            LiveParty live=new LiveParty(memory.duplicate());
+            int ctx=heap(live.read(0x7bd24,4),0);
+            if (memory.get(ctx+1)!=1 || (memory.get(ctx+6)&255)!=0x1e) return false;
+            int enemy=heap(live.read(ACTORS+12,4),0);
+            return enemy/4==owner && (memory.get(enemy+0x14c)!=0 || memory.get(enemy+0x14d)!=0)
+                    && (memory.get(enemy+0x16e)&4)==0;
+        } catch (BadData ex) { return false; }
+    }
+
     // After a fight, battle actors are being released but the field roster
     // receives its rewards in place. This phase alone does not prove a win.
     static String results(ByteBuffer memory) {

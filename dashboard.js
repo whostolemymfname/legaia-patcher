@@ -29,15 +29,18 @@ globalThis.MistDashboard=(()=>{
      experience:xp&&m.levelExp!=null?width(m.exp-m.levelExp,m.nextExp-m.levelExp):null};
  }
  // Match verified species only. Slots and max HP can be shared by different foes.
+ // Match the 5-frame capture stride on the US (60 Hz) game. The battle
+ // recorder and HP updates keep their separate quarter-second cadence.
+ const portraitFPS=12, maxPoses=18, maxPoseChars=900000;
  let faces=Object.create(null),revision=0;
  function setPortraits(images){
    if(!images&&!Object.keys(faces).length)return;
    faces=Object.create(null);
    if(images)for(const [slot,value] of Object.entries(images)){
      const frames=Array.isArray(value)?value:[value];
-     if(!/^[0-7]$/.test(slot)||!frames.length||frames.length>6)continue;
+     if(!/^[0-7]$/.test(slot)||!frames.length||frames.length===2||frames.length>maxPoses)continue;
      if(frames.every(png=>typeof png==='string'&&png.length<=100000&&/^iVBORw0KGgo[A-Za-z0-9+/]*={0,2}$/.test(png))
-        &&frames.reduce((sum,png)=>sum+png.length,0)<=300000)faces[slot]=frames;
+        &&frames.reduce((sum,png)=>sum+png.length,0)<=maxPoseChars)faces[slot]=frames;
    }
    revision++;
  }
@@ -50,7 +53,7 @@ globalThis.MistDashboard=(()=>{
    if(!kind)return '';
    const poses=faces[m.modelSlot]||[],n=poses.length;
    const img=poses.map(png=>`<img alt="" src="data:image/png;base64,${png}">`).join('');
-   const strip=n>1?`<span class="poseStrip" style="--poses:${n};--cycle:${n*250}ms">${img}</span>`:img;
+   const strip=n>1?`<span class="poseStrip" style="--poses:${n};--cycle:${n*1000/portraitFPS}ms">${img}</span>`:img;
    return `<span class="foePortrait ${kind}" aria-hidden="true">${strip}</span>`;
  }
  function foe(m,i,show){
@@ -131,5 +134,5 @@ globalThis.MistDashboard=(()=>{
      }
    };
  }
- return Object.freeze({create,conditions,portrait,portraitHTML,setPortraits,poseCount:m=>faces[m.modelSlot]?.length||0});
+ return Object.freeze({create,conditions,portrait,portraitHTML,setPortraits,portraitFPS,poseCount:m=>faces[m.modelSlot]?.length||0});
 })();

@@ -509,7 +509,7 @@ function boardSettings(){
   `<div class="liveRow"><strong>${label}</strong><div class="choice" role="group" aria-label="${label}">${list.map((name,i)=>`<button data-board="${key}" data-choice="${i}" aria-pressed="${board[key]===i}">${name}</button>`).join('')}</div></div>`).join('');
  modal('Companion layout',`<div class="sessionPanel boardOptions">${rows}
  <p class="quiet">Live Arts follows the fighter choosing a command. It checks AP and the full attack bar, including Spirit. Enemy HP keeps the classic layout. Party first puts your heroes on top. The full Arts guide stays open until you leave it.</p>
- <p class="quiet">For an idle loop, wait on Begin / Run for a few seconds at normal speed against one enemy. Groups, short turns and reduced motion use a still. Tap the enemy for a larger view.</p>
+ <p class="quiet">For a 12 FPS idle loop, wait on Begin / Run for about two seconds at normal speed against one enemy. Groups, short turns and reduced motion use a still. Tap the enemy for a larger view.</p>
  <p class="quiet">Automatic texture stats show the full row in the field and a short row during battle. Tap the arrow on the row to change it.</p>
  <div class="between flow">${live||example?'':'<button class="outline" data-action="tryParty">Preview battle</button>'}
  <button class="gold" data-action="close">Done</button></div></div>`);
@@ -1787,6 +1787,7 @@ window.mistfallBattle=s=>{
  const event=s.event;
  if(['started','stopped','cleared','marked','failed','unavailable'].includes(event))battleCommand='';
  reportBattle=s;
+ if(!s.running||event==='started')poseProbe=null;
  if(event==='started'){
    pictureChoice=false;
    if(inBattlePanel())$('modal').close();
@@ -1811,6 +1812,37 @@ window.mistfallBattleSaved=result=>{
  }
  refreshBattle();
 };
+// Record a short sample of the WebView's animation timeline while a report
+// is running. The ordinary 250 ms samples skip roughly two poses per tick.
+// No continuous polling during normal play and no image data in the report.
+let poseProbe=null;
+function poseStep(animation,n){
+ const progress=animation?.effect?.getComputedTiming?.().progress;
+ return Number.isFinite(progress)?Math.min(n-1,Math.round(progress*n)):null;
+}
+function probePlayback(strip,animation){
+ if(!reportBattle.running||typeof requestAnimationFrame!=='function')return;
+ if(poseProbe?.animation===animation)return poseProbe.data;
+ const n=strip.children.length,seen=new Set();
+ const data={target:MistDashboard.portraitFPS,ms:0,changes:0,distinct:0};
+ const probe=poseProbe={animation,data};
+ let start,previous;
+ function sample(now){
+   if(poseProbe!==probe)return;
+   if(!reportBattle.running||!live||page!=='party'||document.hidden||!strip.isConnected||
+      animation.playState!=='running'){poseProbe=null;return}
+   const step=poseStep(animation,n);
+   if(step==null){poseProbe=null;return}
+   if(start===undefined)start=now;
+   data.ms=Math.round(now-start);
+   if(previous!==undefined&&previous!==step)data.changes++;
+   previous=step;
+   data.distinct=seen.add(step).size;
+   if(data.ms<2000)requestAnimationFrame(sample);
+ }
+ requestAnimationFrame(sample);
+ return data;
+}
 // Report the dashboard's rendered text, independently of the original native
 // values. Only known numeric, status and game label elements are included.
 function recordView(id){
@@ -1824,8 +1856,13 @@ function recordView(id){
      if(result.portrait==='model'&&!$('encounter').hidden){
        const strip=node.querySelector?.('.poseStrip');
        const animation=strip?.getAnimations?.().find(a=>a.animationName==='battleIdle'&&a.playState==='running');
-       const progress=animation?.effect?.getComputedTiming?.().progress;
-       if(Number.isFinite(progress))result.poseStep=Math.min(strip.children.length-1,Math.round(progress*strip.children.length));
+       if(animation){
+         const step=poseStep(animation,strip.children.length);
+         if(step!=null){
+           result.poseStep=step;
+           result.playback=probePlayback(strip,animation);
+         }
+       }
      }
      for(const el of node.querySelectorAll('[data-read]'))result[el.dataset.read]=el.textContent;
      return result;
@@ -1934,6 +1971,7 @@ window.mistfallProgress=percent=>{
 };
 window.mistfallHome=(message,newPack=false)=>{
  const packImport=importing===5||importing===6;
+ poseProbe=null;
  ledger.reset();battleInfo=ledger.update(null,0);onResults=false;demoVictory=null;
  clearTimeout(noticeTimer);$('artNotice').hidden=true;pendingArts=[];
  tracker.reset();MistDashboard.setPortraits(null);clearTimeout(deltaTimer);demoFrame=inspected=null;
@@ -1970,7 +2008,10 @@ window.mistfallStats=(raw,speed,info,sampleId=0,images=null)=>{
  try{if(raw.startsWith('{'))parsed=JSON.parse(raw)}catch{}
  observeBattle(parsed,true);
  frame=tracker.update(parsed?.result?null:parsed,globalThis.performance?.now()??Date.now());
- if(!frame?.battle||images)MistDashboard.setPortraits(frame?.battle?images:null);
+ if(!frame?.battle||images){
+    poseProbe=null;
+    MistDashboard.setPortraits(frame?.battle?images:null);
+ }
  turnHero=MistCombat.fighter(frame,turnHero)?.hero||'';
  expireChanges();
  const roster=frame?.party?.map(m=>m.hero).filter(n=>Object.prototype.hasOwnProperty.call(Arts,n))||[];

@@ -1,5 +1,11 @@
 # Mistfall releases
 
+## 0.5.0-alpha.14.2 · Smoother idle loops
+
+- Lone enemies can now show 18 different poses at 12 FPS. A full loop takes the same 1.5 seconds as before.
+- At normal speed, leave **Begin / Run** visible for about two seconds. The portrait samples the model every five emulated frames, independently of the HP and Arts refresh. Short prompts can produce a shorter loop or a still.
+- Battle reports include capture duration and a two-second WebView playback check. The ZIP still excludes portrait images.
+
 ## 0.5.0-alpha.14.1 · Combat controls and portrait timing
 
 - The idle loop now samples the wide **Begin / Run** prompt against a lone enemy. Selecting an individual attack can move the enemy off camera. The still remains available if the game supplies too few frames.

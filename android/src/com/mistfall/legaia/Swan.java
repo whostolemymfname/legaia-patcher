@@ -269,7 +269,8 @@ final class Swan implements Runnable {
         }
         String images;
         try {
-            images=portraits.update(models,companionVisible,pause,motion && !clock.fast() && idle[0]);
+            images=portraits.update(models,companionVisible,pause,motion && !clock.fast() && idle[0],
+                    frameNumber,SystemClock.elapsedRealtime());
         } catch (RuntimeException | OutOfMemoryError error) {
             portraits.clear();
             images="{}";
@@ -328,6 +329,17 @@ final class Swan implements Runnable {
                 frames = 0;
                 speedStart = now;
                 lastStats = 0;
+            }
+            // Poll the portrait renderer only during a short Begin/Run burst.
+            // A completed loop is delivered once on the next normal UI tick.
+            if (portraits.due(frameNumber)) {
+                try {
+                    boolean ready=motion && companionVisible && !clock.fast()
+                            && LiveParty.idleActor(memory(false),portraits.owner());
+                    portraits.sample(frameNumber,now,ready);
+                } catch (RuntimeException | OutOfMemoryError failure) {
+                    portraits.cancelMotion();
+                }
             }
             if (now-lastStats >= 250) { stats(false); lastStats = now; }
             if (now-lastCheck >= 250) { save(now,false); lastCheck = now; }
