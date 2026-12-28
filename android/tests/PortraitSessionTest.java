@@ -65,9 +65,10 @@ public final class PortraitSessionTest implements PortraitSession.Renderer {
                 burst[i]=pose("sample"+i,x);
             }
             IdleLoop loop=IdleLoop.choose(burst,burst.length);
-            check(!loop.returnTrip && loop.steps.length==period);
-            for (int i=1;i<period;++i)
-                check(loop.steps[i].equals("sample"+(i+1)));
+            check(!loop.returnTrip && loop.steps.length==57/period*period);
+            int first=Integer.parseInt(loop.steps[0].substring(6));
+            for (int i=1;i<loop.steps.length;++i)
+                check(loop.steps[i].equals("sample"+(i+first)));
         }
         for(int i=0;i<60;++i) burst[i]=pose("s"+i,i+1);
         // A camera tracking in just one direction must not snap back.
@@ -78,11 +79,34 @@ public final class PortraitSessionTest implements PortraitSession.Renderer {
             int b=Integer.parseInt(loop.steps[(i+1)%loop.steps.length].substring(1));
             check(Math.abs(a-b)==1);
         }
-        check(IdleLoop.choose(burst,5)==null);
+        check(IdleLoop.choose(burst,15)==null);
+        check(loop.adjusted==2 && loop.joinQ==4 && loop.peakQ==4);
+        for(int i=1;i<30;++i) check(loop.offsets[2*i]==0 && loop.offsets[2*i+1]==0);
         // A late clean cycle wins over an opening pan.
         for (int i=9;i<60;++i) burst[i]=pose("x"+i,20+(i-9)%16);
         loop=IdleLoop.choose(burst,60);
-        check(!loop.returnTrip && loop.steps.length==16 && loop.steps[0].startsWith("x"));
+        check(!loop.returnTrip && loop.steps.length>=32 && loop.steps.length%16==0 && loop.steps[0].startsWith("x"));
+    }
+    private static void stability() {
+        // All 60 PNGs differ. One early 12-step match tempts a short cut
+        // during a pan. Keep a longer section, away from the outlier.
+        IdleLoop.Pose[] burst=new IdleLoop.Pose[60];
+        for(int i=0;i<60;++i) burst[i]=pose("u"+i,6+(i<15?i%12:i));
+        IdleLoop loop=IdleLoop.choose(burst,60);
+        check(loop.steps.length>=30 && loop.peakQ<=4);
+
+        // A two-pixel alternating shift cancels. Do not change pose order,
+        // exceed the alpha margin or change the height of the model.
+        for(int i=0;i<60;++i) burst[i]=pose("p"+i,30+2*(i%2));
+        loop=IdleLoop.choose(burst,60);
+        check(loop.adjusted==loop.steps.length && loop.peakQ==8 && loop.joinQ==8);
+        for(int i=0;i<loop.steps.length;++i) {
+            int j=Integer.parseInt(loop.steps[i].substring(1));
+            check(loop.offsets[2*i]+8*(j%2)==4 && loop.offsets[2*i+1]==0);
+        }
+        for(int i=0;i<60;++i) burst[i]=pose("p"+i,30+15*(i%2));
+        loop=IdleLoop.choose(burst,60);
+        for(int q:loop.offsets) check(Math.abs(q)<=6);
     }
     private void loops() {
         start();
@@ -96,10 +120,11 @@ public final class PortraitSessionTest implements PortraitSession.Renderer {
         }
         check(calls-spent==60 && watched==0 && poses.owner()==0);
         String packet=poll(true,false,true);
-        check(packet.equals("{\"2\":[\"b\",\"c\",\"c\",\"d\",\"e\",\"f\",\"f\",\"e\",\"d\",\"c\",\"b\",\"a\"]}"));
+        check(packet.startsWith("{\"2\":[\"b\",\"c\",\"c\",\"d\",\"e\",\"f\",\"f\""));
+        check(packet.contains("\"offsets\":"));
         String diag=poses.diagnostics();
         check(diag.contains("\"attempts\":60,\"empty\":0,\"repeats\":54,\"best\":6,\"target\":60,\"stride\":2"));
-        check(diag.contains("\"loopSteps\":12,\"loopMs\":400,\"returnTrip\":false,\"holds\":2"));
+        check(diag.contains("\"loopSteps\":48,\"loopMs\":1600,\"returnTrip\":false,\"holds\":8"));
         for(int i=0;i<120;i++) {
             check(!poses.due(++frame));
             check(poll(true,false,true)==null);
@@ -119,16 +144,16 @@ public final class PortraitSessionTest implements PortraitSession.Renderer {
         check(watched==0 && spent==calls);
         check(poll(true,false,false)==null);
         resume();
-        for(int i=0;i<12;i++)sample(""+(char)(65+i));
+        for(int i=0;i<16;i++)sample(""+(char)(65+i));
         check(poll(true,false,false).startsWith("{\"2\":[\"A\",\"B\",\"C\""));
-        check(watched==0 && poses.diagnostics().contains("\"loopMs\":733,\"returnTrip\":true"));
+        check(watched==0 && poses.diagnostics().contains("\"loopMs\":1000,\"returnTrip\":true"));
 
         // A 15 Hz source at 30 Hz retains its timing. Empty slots hold
         // the previous pose, even across the selected loop boundary.
         start();
         for(int i=0;i<60;i++)sample(i%2==0?""+(char)(65+(i/2)%12):null);
         check(poll(true,false,true)!=null);
-        check(poses.diagnostics().contains("\"loopSteps\":24,\"loopMs\":800,\"returnTrip\":false,\"holds\":12"));
+        check(poses.diagnostics().contains("\"loopSteps\":48,\"loopMs\":1600,\"returnTrip\":false,\"holds\":24"));
 
         // Static images and empty captures must stop. Never bridge a long gap.
         start();
@@ -150,11 +175,11 @@ public final class PortraitSessionTest implements PortraitSession.Renderer {
         sample("first");
         start(); // New actor discards all poses from the prior lineup.
         sample(new String(new char[100001]));
-        String padding=new String(new char[59999]).replace('\0','x');
-        for(int i=0;i<15;i++)sample((char)('a'+i)+padding);
+        String padding=new String(new char[29999]).replace('\0','x');
+        for(int i=0;i<30;i++)sample((char)('a'+i)+padding);
         sample("overflow");
         String bounded=poll(true,false,true);
-        check(bounded.startsWith("{\"2\":[\"hx") && bounded.length()==840049 && watched==0);
+        check(bounded.startsWith("{\"2\":[\"ox") && bounded.length()>900000 && bounded.length()<901000 && watched==0);
         start();
         ++single[2];
         check(poll(false,false,true)==null);
@@ -189,7 +214,8 @@ public final class PortraitSessionTest implements PortraitSession.Renderer {
         session.clear();
         check(source.watched==0);
         boundaries();
+        stability();
         new PortraitSessionTest().loops();
-        System.out.println("PASS portrait stills, adaptive 30 Hz loops, holds, camera sweeps, payload limit with independent status polls, bounded retries, interrupted bursts, hidden companion and reset.");
+        System.out.println("PASS portrait stills, 1–2 s loops, stabilized centroids, holds, camera sweeps, payload limit with independent status polls, bounded retries, interrupted bursts, hidden companion and reset.");
     }
 }

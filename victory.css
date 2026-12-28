@@ -24,7 +24,7 @@
 /* Give a solo model the full row height, including the old tile margins.
    Keep the PNG's transparent guard pixels on all sides, even for a still.
    The strip and each step stay the same width so a neighbor can't peek in. */
-#opponents[data-count="1"] .foe[data-portrait=model]{border-radius:min(14px,calc(var(--side)*.12))}
+#opponents[data-count="1"] .foe[data-portrait=model]{border-radius:min(12px,calc(var(--side)*.08))}
 #opponents[data-count="1"] .foePortrait.model{
  left:0;width:calc(var(--side) + 12px);height:calc(var(--side) + 8px);max-height:none;
  border:0;border-radius:0;box-shadow:1px 0 #d29f7694;

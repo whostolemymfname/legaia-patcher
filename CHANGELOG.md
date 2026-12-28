@@ -1,5 +1,11 @@
 # Mistfall releases
 
+## 0.5.0-alpha.14.4 · Steadier enemy portraits
+
+- Enemy portraits repeat one to two seconds of movement. Mistfall considers the whole sequence when choosing a loop and avoids cuts that replay a fraction of a second.
+- Small, single-frame position changes get a limited correction on the companion. This keeps the same model size, playback speed and capture budget.
+- Battle reports include the largest shift of the model’s center, the shift where the loop repeats and the number of adjusted steps.
+
 ## 0.5.0-alpha.14.3 · Larger solo portraits and adaptive idle loops
 
 - A solo enemy uses more of its portrait area. The still and animated views share the same scale. Group cards keep their existing size.

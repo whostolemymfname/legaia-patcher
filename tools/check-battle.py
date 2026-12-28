@@ -13,6 +13,7 @@ VITALS = {"hp": "current", "maxHp": "maximum", "mp": "magic", "maxMp": "cap", "a
 LIMIT = 20 * 1024 * 1024
 MIN_PROBE_MS = 1000
 IDLE_FPS = 30
+SHIFT_KEYS = ("adjusted", "peakQ", "joinQ")
 
 
 def require(ok):
@@ -71,10 +72,11 @@ def review(report, files):
     old_loop = version in ("0.5.0-alpha.14", "0.5.0-alpha.14.1")
     # Alpha 14.3 keeps holds and can replay steps in reverse. Earlier
     # strips stored one step per unique image.
-    adaptive = version == "0.5.0-alpha.14.3" or any(
-        "loopSteps" in ((s.get("view") or {}).get("capture") or {}) for s in report["samples"])
+    captures = [(s.get("view") or {}).get("capture") or {} for s in report["samples"]]
+    stabilized = version == "0.5.0-alpha.14.4" or any("peakQ" in c for c in captures)
+    adaptive = stabilized or version == "0.5.0-alpha.14.3" or any("loopSteps" in c for c in captures)
     if adaptive:
-        min_steps, pose_limit, attempt_limit = 12, 60, 60
+        min_steps, pose_limit, attempt_limit = (30 if stabilized else 12), 60, 60
     else:
         min_steps, pose_limit, attempt_limit = (3, 6, 12) if old_loop else (3, 18, 30)
     loops = set()
@@ -154,6 +156,18 @@ def review(report, files):
                     issue("Invalid idle capture settings")
                 elif capture["best"] and (best_capture is None or capture["best"] > best_capture[0]):
                     best_capture = (capture["best"], target, stride, span)
+            shifts = ()
+            if any(k in capture for k in SHIFT_KEYS):
+                adjusted, peak, join = (capture.get(k) for k in SHIFT_KEYS)
+                # The peak includes the wrap. A 128 x 128 tile spans at most
+                # 719 quarter pixels diagonally, before any correction.
+                if ("loopSteps" not in capture or
+                        not all(type(v) is int and v >= 0 for v in (adjusted, peak, join)) or
+                        adjusted > number(capture["loopSteps"]) or not join <= peak <= 719 or
+                        (not capture["loopSteps"] and peak)):
+                    issue("Invalid idle portrait shift counters")
+                else:
+                    shifts = (adjusted, peak, join)
             if adaptive and "loopSteps" in capture:
                 length, duration, holds = (number(capture[k]) for k in ("loopSteps", "loopMs", "holds"))
                 returning = capture["returnTrip"]
@@ -162,7 +176,7 @@ def review(report, files):
                         or duration != expected_ms or holds > length or (not length and returning)):
                     issue("Invalid idle loop timing")
                 elif length:
-                    loops.add((battle, length, duration, returning, holds))
+                    loops.add((battle, length, duration, returning, holds, shifts))
                     if poses is not None and length not in poses:
                         issue("Selected idle loop differs from the displayed step count")
         for group in ("party", "enemies"):
@@ -235,9 +249,13 @@ def review(report, files):
         best, target, stride, span = best_capture
         result = f"{best} distinct poses" if adaptive else f"{best}/{target} poses"
         print(f"Best burst reached {result} in {span} ms, sampling every {stride} emulated frames.")
-    for battle, length, duration, returning, holds in sorted(loops)[:16]:
+    for battle, length, duration, returning, holds, shifts in sorted(loops)[:16]:
         mode = "forward and back" if returning else "forward"
         print(f"Battle {battle} idle loop — {length} steps in {duration} ms, {mode}, {holds} held step{'s' if holds != 1 else ''}.")
+        if shifts:
+            adjusted, peak, join = shifts
+            print(f"Portrait center before correction moved up to {peak / 4:.2f} px per step "
+                  f"and {join / 4:.2f} px at the wrap. Adjusted {adjusted}/{length} steps.")
     if counts["pose_views"] or counts["victory"]:
         unit = "animation steps" if adaptive else "model poses"
         print(f"Up to {counts['max_poses']} {unit}, {len(steps)} distinct idle step{'s' if len(steps) != 1 else ''} observed in report samples, "

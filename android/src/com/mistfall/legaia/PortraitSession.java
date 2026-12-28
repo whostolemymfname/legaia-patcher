@@ -124,7 +124,9 @@ final class PortraitSession {
         return "{\"attempts\":"+arms+",\"empty\":"+empty+",\"repeats\":"+repeats+
                 ",\"best\":"+best+",\"target\":"+MAX_ARMS+",\"stride\":"+STRIDE+
                 ",\"spanMs\":"+spanMs+",\"loopSteps\":"+steps+",\"loopMs\":"+((steps*1000+15)/30)+
-                ",\"returnTrip\":"+(loop!=null && loop.returnTrip)+",\"holds\":"+(loop==null?0:loop.holds)+"}";
+                ",\"returnTrip\":"+(loop!=null && loop.returnTrip)+",\"holds\":"+(loop==null?0:loop.holds)+
+                ",\"adjusted\":"+(loop==null?0:loop.adjusted)+",\"peakQ\":"+(loop==null?0:loop.peakQ)+
+                ",\"joinQ\":"+(loop==null?0:loop.joinQ)+"}";
     }
 
     // Each slot holds the owning actor's word index or zero. Read only from a
@@ -184,6 +186,8 @@ final class PortraitSession {
                     out.append('"').append(loop.steps[j]).append('"');
                 }
                 out.append(']');
+                if (loop.adjusted>0)
+                    out.append(",\"offsets\":").append(Arrays.toString(loop.offsets));
             } else out.append('"').append(images[i]).append('"');
         }
         dirty=false;

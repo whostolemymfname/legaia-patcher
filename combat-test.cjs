@@ -98,6 +98,18 @@ assert.match(portraitHTML(foe),/--poses:60;--cycle:2000ms/);
 assert.equal(portraitHTML(foe).match(/<img/g).length,60);
 setPortraits({0:Array(12).fill(pose)});
 assert.match(portraitHTML(foe),/--poses:12;--cycle:400ms/);
+const shifted=Array(30).fill(pose),q=Array(60).fill(0);
+q[2]=6;q[3]=-6;
+setPortraits({0:shifted,offsets:q});
+assert.match(portraitHTML(foe),/left:1.171875%;top:-1.171875%/);
+for(const invalid of [q.slice(1),[7,...q.slice(1)],['1" onload="bad',...q.slice(1)],null]){
+ setPortraits({0:shifted,offsets:invalid});
+ assert.equal(MistDashboard.poseCount(foe),30);
+ assert.doesNotMatch(portraitHTML(foe),/position:relative|onload/);
+}
+setPortraits({0:shifted,offsets:q});
+setPortraits({0:pose});
+assert.doesNotMatch(portraitHTML(foe),/position:relative/);
 setPortraits({0:Array(61).fill(pose)});
 assert.equal(MistDashboard.poseCount(foe),0);
 setPortraits(null);

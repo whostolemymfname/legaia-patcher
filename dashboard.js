@@ -32,16 +32,22 @@ globalThis.MistDashboard=(()=>{
  // Match the 2-frame capture stride on the US (60 Hz) game. The battle
  // recorder and HP updates keep their separate quarter-second cadence.
  const portraitFPS=30, maxPoses=60, maxPoseChars=900000;
- let faces=Object.create(null),revision=0;
+ let faces=Object.create(null),offsets=null,revision=0;
  function setPortraits(images){
    if(!images&&!Object.keys(faces).length)return;
    faces=Object.create(null);
+   offsets=null;
    if(images)for(const [slot,value] of Object.entries(images)){
      const frames=Array.isArray(value)?value:[value];
      if(!/^[0-7]$/.test(slot)||!frames.length||frames.length===2||frames.length>maxPoses)continue;
      if(frames.every(png=>typeof png==='string'&&png.length<=100000&&/^iVBORw0KGgo[A-Za-z0-9+/]*={0,2}$/.test(png))
         &&frames.reduce((sum,png)=>sum+png.length,0)<=maxPoseChars)faces[slot]=frames;
    }
+   // Only a solo animation can have offsets, in quarter pixels. Keep
+   // legacy strips and stills usable if this optional metadata is invalid.
+   const values=Object.values(faces),q=images?.offsets;
+   if(values.length===1&&values[0].length>1&&Array.isArray(q)&&q.length===values[0].length*2
+      &&q.every(v=>Number.isInteger(v)&&Math.abs(v)<=6))offsets=q;
    revision++;
  }
  function portrait(m){
@@ -52,7 +58,11 @@ globalThis.MistDashboard=(()=>{
    const kind=portrait(m);
    if(!kind)return '';
    const poses=faces[m.modelSlot]||[],n=poses.length;
-   const img=poses.map(png=>`<img alt="" src="data:image/png;base64,${png}">`).join('');
+   const img=poses.map((png,i)=>{
+     const x=offsets?.[2*i],y=offsets?.[2*i+1];
+     const style=x||y?` style="position:relative;left:${100*x/512}%;top:${100*y/512}%"`:'';
+     return `<img alt=""${style} src="data:image/png;base64,${png}">`;
+   }).join('');
    const strip=n>1?`<span class="poseStrip" style="--poses:${n};--cycle:${n*1000/portraitFPS}ms">${img}</span>`:img;
    return `<span class="foePortrait ${kind}" aria-hidden="true">${strip}</span>`;
  }
