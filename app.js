@@ -459,7 +459,7 @@ function updateUnit(data){
  const markup=`${picture}<div class="unitDetails"><h3>${esc(title)}${unit.hero?' · Lv '+unit.level:''}</h3>
  ${row('HP',fmt(unit.hp)+' / '+fmt(unit.maxHp)+(unit.pct==null?'':' · '+unit.pct+'%'))}
  ${portrait?row('Portrait',portrait==='model'?'In-game model':'Illustration'):''}
- ${count>1&&document.body.dataset.motion==='true'?row('Idle poses',count):''}
+ ${count>1&&document.body.dataset.motion==='true'?row('Idle loop',(count/MistDashboard.portraitFPS).toFixed(2)+' s · '+count+' steps'):''}
  ${entry?row('Seen',entry.seen)+row('Battles won',entry.wins):''}
  ${!enemy?row('MP',fmt(unit.mp)+' / '+fmt(unit.maxMp)):''}
  ${unit.ap!=null?row('AP',unit.ap):''}
@@ -469,6 +469,7 @@ function updateUnit(data){
  ${tags.length?row('Status',tags.join(' · ')):''}</div>`;
  const target=$('unitStats');
  target.innerHTML=markup;
+ MistDashboard.preparePortrait(target);
 }
 actions.poseZoom=()=>{
  if(!inspected)return;
@@ -509,7 +510,7 @@ function boardSettings(){
   `<div class="liveRow"><strong>${label}</strong><div class="choice" role="group" aria-label="${label}">${list.map((name,i)=>`<button data-board="${key}" data-choice="${i}" aria-pressed="${board[key]===i}">${name}</button>`).join('')}</div></div>`).join('');
  modal('Companion layout',`<div class="sessionPanel boardOptions">${rows}
  <p class="quiet">Live Arts follows the fighter choosing a command. It checks AP and the full attack bar, including Spirit. Enemy HP keeps the classic layout. Party first puts your heroes on top. The full Arts guide stays open until you leave it.</p>
- <p class="quiet">For a 12 FPS idle loop, wait on Begin / Run for about two seconds at normal speed against one enemy. Groups, short turns and reduced motion use a still. Tap the enemy for a larger view.</p>
+ <p class="quiet">For a larger view, tap the enemy. To capture an idle loop against one enemy, wait about four seconds on Begin / Run at normal speed. Groups, very short turns and reduced motion use a still.</p>
  <p class="quiet">Automatic texture stats show the full row in the field and a short row during battle. Tap the arrow on the row to change it.</p>
  <div class="between flow">${live||example?'':'<button class="outline" data-action="tryParty">Preview battle</button>'}
  <button class="gold" data-action="close">Done</button></div></div>`);
@@ -1813,30 +1814,37 @@ window.mistfallBattleSaved=result=>{
  refreshBattle();
 };
 // Record a short sample of the WebView's animation timeline while a report
-// is running. The ordinary 250 ms samples skip roughly two poses per tick.
+// is running. The 250 ms status timer cannot measure individual steps.
 // No continuous polling during normal play and no image data in the report.
 let poseProbe=null;
 function poseStep(animation,n){
  const progress=animation?.effect?.getComputedTiming?.().progress;
- return Number.isFinite(progress)?Math.min(n-1,Math.round(progress*n)):null;
+ return Number.isFinite(progress)?Math.min(n-1,Math.floor(progress*n+1e-8)):null;
 }
 function probePlayback(strip,animation){
  if(!reportBattle.running||typeof requestAnimationFrame!=='function')return;
  if(poseProbe?.animation===animation)return poseProbe.data;
  const n=strip.children.length,seen=new Set();
- const data={target:MistDashboard.portraitFPS,ms:0,changes:0,distinct:0};
+ const data={target:MistDashboard.portraitFPS,ms:0,changes:0,distinct:0,maxGapMs:0,skipped:0};
  const probe=poseProbe={animation,data};
- let start,previous;
+ let start,previous,lastChange;
  function sample(now){
    if(poseProbe!==probe)return;
    if(!reportBattle.running||!live||page!=='party'||document.hidden||!strip.isConnected||
       animation.playState!=='running'){poseProbe=null;return}
+   if(animation.pending){requestAnimationFrame(sample);return}
    const step=poseStep(animation,n);
    if(step==null){poseProbe=null;return}
-   if(start===undefined)start=now;
+   const absolute=(animation.effect.getComputedTiming().currentIteration||0)*n+step;
+   if(start===undefined)start=lastChange=now;
    data.ms=Math.round(now-start);
-   if(previous!==undefined&&previous!==step)data.changes++;
-   previous=step;
+   data.maxGapMs=Math.max(data.maxGapMs,Math.round(now-lastChange));
+   if(previous!==undefined&&absolute>previous){
+     data.changes++;
+     data.skipped+=absolute-previous-1;
+     lastChange=now;
+   }
+   previous=absolute;
    data.distinct=seen.add(step).size;
    if(data.ms<2000)requestAnimationFrame(sample);
  }

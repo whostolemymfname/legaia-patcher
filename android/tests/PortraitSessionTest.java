@@ -4,13 +4,14 @@ public final class PortraitSessionTest implements PortraitSession.Renderer {
     int watched, available, calls;
     String image;
     public void watch(int slots) { watched=slots; }
-    public String capture(int slot) {
+    public IdleLoop.Pose capture(int slot) {
         calls++;
         int bit=1<<slot;
         if ((available&bit)==0) return null;
         check((watched&bit)!=0);
         watched&=~bit;
-        return image==null?"png"+slot:image;
+        String name=image==null?"png"+slot:image;
+        return pose(name,name.charAt(0)%64);
     }
     private static void check(boolean b) { if (!b) throw new AssertionError(); }
 
@@ -21,6 +22,14 @@ public final class PortraitSessionTest implements PortraitSession.Renderer {
     private String poll(boolean visible,boolean pause,boolean wide) {
         return poses.update(single,visible,pause,wide,frame,Math.round(frame*1000.0/60));
     }
+    // A black silhouette crossing a transparent tile. The name stands in
+    // for encoded PNG bytes, so near-matches need not have equal strings.
+    private static IdleLoop.Pose pose(String name,int x) {
+        int[] tile=new int[128*128];
+        for(int y=25;y<103;++y)
+            java.util.Arrays.fill(tile,128*y+x,128*y+x+24,0xff000000);
+        return new IdleLoop.Pose(name,tile);
+    }
     private void start() {
         frame=0;
         ++single[2];
@@ -28,77 +37,124 @@ public final class PortraitSessionTest implements PortraitSession.Renderer {
         available=4;
         image="still";
         frame=15;
-        check("{\"2\":\"still\"}".equals(poll(true,false,true)) && watched==4);
+        check("{\"2\":\"still\"}".equals(poll(true,false,true)) && watched==0);
+        frame=44;
+        check(poll(true,false,true)==null && watched==0);
+        frame=45;
+        check(poll(true,false,true)==null && watched==4);
         check(poses.owner()==single[2]);
+    }
+    private void resume() {
+        check(poll(true,false,true)==null && watched==0);
+        frame+=45;
+        check(poll(true,false,true)==null && watched==4);
     }
     private void sample(String value) {
         image=value;
         available=value==null?0:4;
-        for (int i=0;i<4;++i) check(!poses.due(++frame));
+        check(!poses.due(++frame));
         check(poses.due(++frame));
         poses.sample(frame,Math.round(frame*1000.0/60),true);
     }
+    private static void boundaries() {
+        IdleLoop.Pose[] burst=new IdleLoop.Pose[60];
+        for (int period:new int[]{12,17,24,30,42,57}) {
+            // A repeated swing, with equal positions on opposite strokes.
+            for (int i=0;i<burst.length;++i) {
+                int x=Math.min(i%period,period-i%period)*2+7;
+                burst[i]=pose("sample"+i,x);
+            }
+            IdleLoop loop=IdleLoop.choose(burst,burst.length);
+            check(!loop.returnTrip && loop.steps.length==period);
+            for (int i=1;i<period;++i)
+                check(loop.steps[i].equals("sample"+(i+1)));
+        }
+        for(int i=0;i<60;++i) burst[i]=pose("s"+i,i+1);
+        // A camera tracking in just one direction must not snap back.
+        IdleLoop loop=IdleLoop.choose(burst,60);
+        check(loop.returnTrip && loop.steps.length==60 && loop.holds==0);
+        for(int i=0;i<loop.steps.length;++i) {
+            int a=Integer.parseInt(loop.steps[i].substring(1));
+            int b=Integer.parseInt(loop.steps[(i+1)%loop.steps.length].substring(1));
+            check(Math.abs(a-b)==1);
+        }
+        check(IdleLoop.choose(burst,5)==null);
+        // A late clean cycle wins over an opening pan.
+        for (int i=9;i<60;++i) burst[i]=pose("x"+i,20+(i-9)%16);
+        loop=IdleLoop.choose(burst,60);
+        check(!loop.returnTrip && loop.steps.length==16 && loop.steps[0].startsWith("x"));
+    }
     private void loops() {
         start();
-        // 90 emulated frames at 60 Hz, 18 motion samples, six UI polls.
-        // Extra report marks, even on the same frame, never take more poses.
+        // 120 emulated frames, independently of eight normal status polls.
         int spent=calls;
-        StringBuilder packet=new StringBuilder("{\"2\":[");
-        for(int i=0;i<18;++i) {
+        for(int i=0;i<60;++i) {
             check(poll(true,false,true)==null);
             check(calls==spent+i);
-            sample("p"+i);
-            if(i>0) packet.append(',');
-            packet.append("\"p").append(i).append('"');
-            if(i%3==2 && i<17) check(poll(true,false,true)==null);
+            sample("abccdeffedcb".substring(i%12,i%12+1));
+            if(i%15==14 && i<59) check(poll(true,false,true)==null);
         }
-        check(calls-spent==18 && watched==0 && poses.owner()==0);
-        check(packet.append("]}").toString().equals(poll(true,false,true)));
-        check(poses.diagnostics().equals("{\"attempts\":18,\"empty\":0,\"repeats\":0,\"best\":18,\"target\":18,\"stride\":5,\"spanMs\":1500}"));
+        check(calls-spent==60 && watched==0 && poses.owner()==0);
+        String packet=poll(true,false,true);
+        check(packet.equals("{\"2\":[\"b\",\"c\",\"c\",\"d\",\"e\",\"f\",\"f\",\"e\",\"d\",\"c\",\"b\",\"a\"]}"));
+        String diag=poses.diagnostics();
+        check(diag.contains("\"attempts\":60,\"empty\":0,\"repeats\":54,\"best\":6,\"target\":60,\"stride\":2"));
+        check(diag.contains("\"loopSteps\":12,\"loopMs\":400,\"returnTrip\":false,\"holds\":2"));
         for(int i=0;i<120;i++) {
             check(!poses.due(++frame));
             check(poll(true,false,true)==null);
         }
-        check(calls-spent==18);
+        check(calls-spent==60);
 
-        // Pause, concealment and a close-up between status ticks end the
-        // current burst. Never combine poses from different turns.
         start();
         sample("opening");
         check(poll(true,true,true)==null && watched==0);
-        check(poll(true,false,true)==null && watched==4);
+        resume();
         sample("hidden");
         check(poll(false,false,true)==null && watched==0);
-        check(poll(true,false,true)==null && watched==4);
+        resume();
         sample("attack");
         spent=calls;
         poses.sample(frame+5,600,false);
         check(watched==0 && spent==calls);
         check(poll(true,false,false)==null);
-        check(poll(true,false,true)==null && watched==4);
-        for(int i=0;i<6;i++)sample("new"+i);
-        check("{\"2\":[\"new0\",\"new1\",\"new2\",\"new3\",\"new4\",\"new5\"]}".equals(poll(true,false,false)));
-        check(watched==0);
+        resume();
+        for(int i=0;i<12;i++)sample(""+(char)(65+i));
+        check(poll(true,false,false).startsWith("{\"2\":[\"A\",\"B\",\"C\""));
+        check(watched==0 && poses.diagnostics().contains("\"loopMs\":733,\"returnTrip\":true"));
 
-        // Unchanging models, missed frames and errors cannot keep capturing.
+        // A 15 Hz source at 30 Hz retains its timing. Empty slots hold
+        // the previous pose, even across the selected loop boundary.
+        start();
+        for(int i=0;i<60;i++)sample(i%2==0?""+(char)(65+(i/2)%12):null);
+        check(poll(true,false,true)!=null);
+        check(poses.diagnostics().contains("\"loopSteps\":24,\"loopMs\":800,\"returnTrip\":false,\"holds\":12"));
+
+        // Static images and empty captures must stop. Never bridge a long gap.
         start();
         spent=calls;
-        for(int i=0;i<30;i++)sample(i%2==0?"same":null);
-        check(calls-spent==30 && watched==0 && poll(true,false,true)==null);
-        check(poses.diagnostics().contains("\"empty\":15,\"repeats\":14,\"best\":1"));
+        for(int i=0;i<60;i++)sample(i<15?null:"same");
+        check(calls-spent==60 && watched==0 && poll(true,false,true)==null);
+        check(poses.diagnostics().contains("\"empty\":15,\"repeats\":44,\"best\":1"));
         start();
         sample("one");
+        sample(null);
+        sample(null);
+        sample(null);
+        check(watched==0);
+        resume();
+        sample("two");
         poses.cancelMotion();
         check(poll(true,false,true)==null && watched==0);
         start();
         sample("first");
         start(); // New actor discards all poses from the prior lineup.
         sample(new String(new char[100001]));
-        String padding=new String(new char[99999]).replace('\0','x');
-        for(int i=0;i<9;i++)sample((char)('a'+i)+padding);
+        String padding=new String(new char[59999]).replace('\0','x');
+        for(int i=0;i<15;i++)sample((char)('a'+i)+padding);
         sample("overflow");
         String bounded=poll(true,false,true);
-        check(bounded.startsWith("{\"2\":[\"ax") && bounded.length()==900034 && watched==0);
+        check(bounded.startsWith("{\"2\":[\"hx") && bounded.length()==840049 && watched==0);
         start();
         ++single[2];
         check(poll(false,false,true)==null);
@@ -132,7 +188,8 @@ public final class PortraitSessionTest implements PortraitSession.Renderer {
         check("{}".equals(session.update(models,true,true)));
         session.clear();
         check(source.watched==0);
+        boundaries();
         new PortraitSessionTest().loops();
-        System.out.println("PASS portrait stills, 18 poses at 12 Hz with independent status polls, bounded retries, interrupted bursts, hidden companion and reset.");
+        System.out.println("PASS portrait stills, adaptive 30 Hz loops, holds, camera sweeps, payload limit with independent status polls, bounded retries, interrupted bursts, hidden companion and reset.");
     }
 }

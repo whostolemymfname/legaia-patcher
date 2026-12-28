@@ -29,9 +29,9 @@ globalThis.MistDashboard=(()=>{
      experience:xp&&m.levelExp!=null?width(m.exp-m.levelExp,m.nextExp-m.levelExp):null};
  }
  // Match verified species only. Slots and max HP can be shared by different foes.
- // Match the 5-frame capture stride on the US (60 Hz) game. The battle
+ // Match the 2-frame capture stride on the US (60 Hz) game. The battle
  // recorder and HP updates keep their separate quarter-second cadence.
- const portraitFPS=12, maxPoses=18, maxPoseChars=900000;
+ const portraitFPS=30, maxPoses=60, maxPoseChars=900000;
  let faces=Object.create(null),revision=0;
  function setPortraits(images){
    if(!images&&!Object.keys(faces).length)return;
@@ -55,6 +55,15 @@ globalThis.MistDashboard=(()=>{
    const img=poses.map(png=>`<img alt="" src="data:image/png;base64,${png}">`).join('');
    const strip=n>1?`<span class="poseStrip" style="--poses:${n};--cycle:${n*1000/portraitFPS}ms">${img}</span>`:img;
    return `<span class="foePortrait ${kind}" aria-hidden="true">${strip}</span>`;
+ }
+ // Decode once on roster changes. Keep the first image visible while
+ // preparing the rest, and never start a detached or broken strip.
+ function preparePortrait(root){
+   const strip=root.querySelector?.('.poseStrip');
+   if(!strip)return;
+   Promise.all(Array.from(strip.children,img=>img.decode?.())).then(()=>{
+     if(strip.isConnected)strip.classList.add('ready');
+   }).catch(()=>{}); // A failed decode leaves the still visible.
  }
  function foe(m,i,show){
    return {...vitals(m,show),name:m.name||'Foe '+(i+1)};
@@ -98,6 +107,7 @@ globalThis.MistDashboard=(()=>{
          key=shape;
          root.dataset.count=String(rows.length);
          root.innerHTML=rows.map((m,i)=>markup(m,values[i],i)).join('');
+         if(root===group)preparePortrait(root);
          return;
        }
        values.forEach((v,i)=>{
@@ -134,5 +144,5 @@ globalThis.MistDashboard=(()=>{
      }
    };
  }
- return Object.freeze({create,conditions,portrait,portraitHTML,setPortraits,portraitFPS,poseCount:m=>faces[m.modelSlot]?.length||0});
+ return Object.freeze({create,conditions,portrait,portraitHTML,setPortraits,preparePortrait,portraitFPS,poseCount:m=>faces[m.modelSlot]?.length||0});
 })();

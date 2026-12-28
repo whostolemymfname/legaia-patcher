@@ -1,5 +1,12 @@
 # Mistfall releases
 
+## 0.5.0-alpha.14.3 · Larger solo portraits and adaptive idle loops
+
+- A solo enemy uses more of its portrait area. The still and animated views share the same scale. Group cards keep their existing size.
+- The companion targets 30 playback steps per second, keeps held poses and prepares the images before playback. Leave **Begin / Run** open for about four seconds at normal speed.
+- Mistfall waits through the opening camera move and looks for matching poses to repeat. A continuous pan can produce a forward and reverse loop. Tap an enemy to see the duration.
+- Battle reports include the selected duration, playback direction, held steps, longest observed gap and skipped steps during the timing check.
+
 ## 0.5.0-alpha.14.2 · Smoother idle loops
 
 - Lone enemies can now show 18 different poses at 12 FPS. A full loop takes the same 1.5 seconds as before.

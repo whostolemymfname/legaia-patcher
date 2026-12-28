@@ -1,11 +1,11 @@
-/* Each step is a separate pose captured by the emulator. No interpolation. */
+/* Keep the first image visible while decoding. Held frames keep their time. */
 .poseStrip{display:flex;height:100%;width:100%}
 .foePortrait.model .poseStrip img{flex:0 0 100%;min-width:0;transform:none}
 @keyframes battleIdle{to{transform:translateX(calc(-100% * var(--poses)))}}
 @media(prefers-reduced-motion:no-preference){
- body[data-motion=true][data-freeze-pose=false] .foe:not([data-health=out]) .poseStrip,
- body[data-motion=true][data-freeze-pose=false] #unitStats .poseStrip{
-  animation:battleIdle var(--cycle) steps(var(--poses),end) infinite}
+ body[data-motion=true][data-freeze-pose=false] .foe:not([data-health=out]) .poseStrip.ready,
+ body[data-motion=true][data-freeze-pose=false] #unitStats .poseStrip.ready{
+  will-change:transform;animation:battleIdle var(--cycle) steps(var(--poses),end) infinite}
 }
 #unitStats .foePortrait{width:100%;margin:0}
 #unitStats .zoomPose{display:block;width:min(74vw,50vh,300px);position:relative;overflow:hidden;margin:0 auto 12px;padding:0}
@@ -21,9 +21,15 @@
 #opponents[data-count="1"] .foe:not([data-portrait=""]){
  --side:clamp(78px,20vh,148px);padding-left:calc(var(--side) + 20px)}
 #opponents[data-count="1"] .foe>.foePortrait{border-radius:13px}
+/* Give a solo model the full row height, including the old tile margins.
+   Keep the PNG's transparent guard pixels on all sides, even for a still.
+   The strip and each step stay the same width so a neighbor can't peek in. */
+#opponents[data-count="1"] .foe[data-portrait=model]{border-radius:min(14px,calc(var(--side)*.12))}
 #opponents[data-count="1"] .foePortrait.model{
- background:radial-gradient(ellipse at 50% 78%,#a9685159 0%,#352332 50%,#140e1e 95%);border-color:#d29f7694}
-#opponents[data-count="1"] .foePortrait.model img{filter:brightness(1.12)}
+ left:0;width:calc(var(--side) + 12px);height:calc(var(--side) + 8px);max-height:none;
+ border:0;border-radius:0;box-shadow:1px 0 #d29f7694;
+ background:radial-gradient(ellipse at 50% 78%,#a9685159 0%,#352332 50%,#140e1e 95%)}
+#opponents[data-count="1"] .foePortrait.model img{filter:brightness(1.12);transform:none}
 #battleTools #fightClock,#battleTools #lastWin{color:var(--mint);font-variant-numeric:tabular-nums;background:#0b242cde}
 #battleTools #fightClock{min-width:52px}
 #battleTools #fightClock:before{content:"";border:1.5px solid currentColor;border-radius:50%;width:10px;height:10px;

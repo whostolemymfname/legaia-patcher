@@ -11,11 +11,11 @@
 3. To continue an existing save, use **Import card** before starting a new game. See [memory card setup](PLAY.md#first-launch).
 4. Tap **Play** for the original rules at 3× Balanced. To change the rules, choose **Patches → Back to Play → Play**, then review the selection. Mistfall applies enabled patches at launch. Your original CHD stays intact.
 
-**Updating from Alpha 10 through 14.1?** Back up your card and quit the game. From home, choose **Update → Download update → Install update**. From Alpha 9 or earlier, use the APK link above once because the repository moved. Install over the existing player to keep your saves and gallery.
+**Updating from Alpha 10 through 14.2?** Back up your card and quit the game. From home, choose **Update → Download update → Install update**. From Alpha 9 or earlier, use the APK link above once because the repository moved. Install over the existing player to keep your saves and gallery.
 
-## Alpha 14.2 · Smoother enemy portraits
+## Alpha 14.3 · Larger solo portraits and adaptive idle loops
 
-**Idle loop** now targets 12 frames per second. A full loop plays 18 poses in 1.5 seconds, three times as many as Alpha 14.1 in the same time. Mistfall collects them once while the enemy is in view. The regular battle readings keep their usual pace.
+A lone enemy’s model fills more of its card while leaving room for the HP bar and Arts. **Idle loop** waits for the opening menu, then looks for a natural place to repeat the movement. Playback targets 30 steps per second and keeps held poses in time. If the camera keeps moving, Mistfall can play a short section forward and back. The game camera can still affect the portrait.
 
 ### Combat controls
 
@@ -37,7 +37,7 @@ Keep **Party** open on the lower screen. **Live Arts** shows moves that fit the 
 
 Look for **✓ Learned** or **Unlearned** alongside the arrows. A new regular Art can still fit the bar. Open **All Arts** to check how many of that hero’s 15 tracked Arts you know. Super Arts have no badge.
 
-Tap an enemy, then tap its picture to zoom. Against a lone enemy on the Thor, wait on **Begin / Run** at normal speed for about two seconds. This is the wide view before the camera moves to the hero. Tap the enemy to check **Idle poses**. A shorter wait can give you a shorter loop. When there aren’t enough, Mistfall keeps a still, the Gimard illustration or a generic icon. Choose **Settings → Companion layout → Enemy portraits → Still** to turn off the loop.
+Tap an enemy, then tap its picture to zoom. On the Thor, wait on **Begin / Run** for about four seconds at normal speed against one enemy. Tap the enemy to check the **Idle loop** duration. Short turns and groups can show a still, an illustration or a generic icon. Choose **Settings → Companion layout → Enemy portraits → Still** to turn off the loop.
 
 ![Vahn beside the move list with a Learned badge for Hyper Elbow](docs/companion-solo.jpg)
 

@@ -5,23 +5,24 @@ import java.util.Arrays;
 /** Runs on the core thread. Capture stills first, then at most one short
  * Begin/Run loop. No image bytes are added to the battle report. */
 final class PortraitSession {
-    // US release runs at ~60 emulated frames/sec. 18 captures span 1.5 s.
+    // Let the Begin/Run menu open before watching the projected model.
     // Keep these limits in sync with dashboard.js, including the encoded size.
-    private static final int STRIDE=5, TARGET=18, MAX_ARMS=30, MIN_POSES=6;
-    private static final int MAX_PNG=100000, MAX_LOOP=900000;
+    private static final int STRIDE=2, SETTLE=45, MAX_ARMS=IdleLoop.LIMIT;
+    private static final int MAX_PNG=100000;
     interface Renderer {
         void watch(int slots);
-        String capture(int slot);
+        IdleLoop.Pose capture(int slot);
     }
     private final Renderer renderer;
     private final int[] owners = new int[8];
     private final String[] images = new String[8];
     private int pending, polls;
     private boolean dirty;
-    private final String[] poses = new String[TARGET];
-    private int solo=-1, arms, poseCount, chars;
-    private int empty, repeats, best;
-    private long nextFrame, startMs, spanMs;
+    private final IdleLoop.Pose[] poses = new IdleLoop.Pose[IdleLoop.LIMIT];
+    private IdleLoop loop;
+    private int solo=-1, arms, poseCount, unique, chars;
+    private int empty, repeats, best, gap;
+    private long readyAt=-1, nextFrame, startMs, spanMs;
     private boolean armed, finished;
 
     PortraitSession(Renderer renderer) { this.renderer=renderer; }
@@ -32,7 +33,9 @@ final class PortraitSession {
         Arrays.fill(images,null);
         Arrays.fill(poses,null);
         solo=-1;
-        pending=polls=arms=poseCount=chars=empty=repeats=best=0;
+        pending=polls=arms=poseCount=unique=chars=empty=repeats=best=gap=0;
+        loop=null;
+        readyAt=-1;
         nextFrame=startMs=spanMs=0;
         armed=finished=false;
         dirty=true;
@@ -45,15 +48,13 @@ final class PortraitSession {
     private void endBurst() {
         renderer.watch(0);
         armed=false;
-        if (poseCount>=MIN_POSES) {
-            finished=dirty=true;
-        } else {
-            // Never splice poses across two prompts. A short prompt may
-            // retry later, but all attempts share one budget per lineup.
-            Arrays.fill(poses,null);
-            poseCount=chars=0;
-            finished=arms>=MAX_ARMS;
-        }
+        readyAt=-1;
+        if (unique>=3) loop=IdleLoop.choose(poses,poseCount);
+        if (loop!=null) dirty=true;
+        // Never splice poses across prompts. Retries share one lineup budget.
+        Arrays.fill(poses,null);
+        poseCount=unique=chars=gap=0;
+        finished=loop!=null || arms>=MAX_ARMS;
     }
 
     private void arm(long frame) {
@@ -73,21 +74,35 @@ final class PortraitSession {
         if (!armed) return;
         if (!eligible) { endBurst(); return; }
         if (!due(frame)) return;
-        String image=renderer.capture(solo);
-        if (valid(image)) {
-            if (chars+image.length()>MAX_LOOP) { endBurst(); return; }
+        IdleLoop.Pose pose=renderer.capture(solo);
+        boolean missing=pose==null || !valid(pose.png);
+        if (missing) {
+            ++empty;
+            // The game need not redraw the actor every two emulated frames.
+            // Retain its last pose for short gaps. Never compress lost time.
+            if (poseCount>0 && ++gap>2) { endBurst(); return; }
+            pose=poseCount>0?poses[poseCount-1]:null;
+        }
+        if (pose!=null && chars+pose.png.length()>IdleLoop.MAX_CHARS) { endBurst(); return; }
+        if (!missing) {
+            gap=0;
             int i=0;
-            while (i<poseCount && !image.equals(poses[i])) ++i;
+            while (i<poseCount && !pose.png.equals(poses[i].png)) ++i;
             if (i==poseCount) {
-                poses[poseCount++]=image;
-                chars+=image.length();
-                if (poseCount>=best) {
-                    best=poseCount;
+                if (++unique>=best) {
+                    best=unique;
                     spanMs=Math.max(0,nowMs-startMs);
                 }
-            } else ++repeats;
-        } else ++empty;
-        if (poseCount==TARGET || arms>=MAX_ARMS) endBurst();
+            } else {
+                ++repeats;
+                pose=poses[i]; // Preserve held frames at the sampled cadence.
+            }
+        }
+        if (pose!=null) {
+            poses[poseCount++]=pose;
+            chars+=pose.png.length();
+        }
+        if (arms>=MAX_ARMS) endBurst();
         else arm(frame);
     }
 
@@ -95,7 +110,9 @@ final class PortraitSession {
     void cancelMotion() {
         renderer.watch(0);
         Arrays.fill(poses,null);
-        poseCount=chars=0;
+        poseCount=unique=chars=gap=0;
+        loop=null;
+        readyAt=-1;
         armed=false;
         finished=true;
     }
@@ -103,9 +120,11 @@ final class PortraitSession {
     // Only aggregate counts go to an explicitly started report. A transition
     // can interrupt an armed request before the renderer is polled.
     String diagnostics() {
+        int steps=loop==null?0:loop.steps.length;
         return "{\"attempts\":"+arms+",\"empty\":"+empty+",\"repeats\":"+repeats+
-                ",\"best\":"+best+",\"target\":"+TARGET+",\"stride\":"+STRIDE+
-                ",\"spanMs\":"+spanMs+"}";
+                ",\"best\":"+best+",\"target\":"+MAX_ARMS+",\"stride\":"+STRIDE+
+                ",\"spanMs\":"+spanMs+",\"loopSteps\":"+steps+",\"loopMs\":"+((steps*1000+15)/30)+
+                ",\"returnTrip\":"+(loop!=null && loop.returnTrip)+",\"holds\":"+(loop==null?0:loop.holds)+"}";
     }
 
     // Each slot holds the owning actor's word index or zero. Read only from a
@@ -126,10 +145,10 @@ final class PortraitSession {
         } else if (pending!=0) {
             for (int i=0; i<owners.length; ++i) {
                 if ((pending & (1<<i))==0) continue;
-                String image=renderer.capture(i);
-                if (image==null) continue;
-                if (valid(image)) {
-                    images[i]=image;
+                IdleLoop.Pose pose=renderer.capture(i);
+                if (pose==null) continue;
+                if (valid(pose.png)) {
+                    images[i]=pose.png;
                     dirty=true;
                 }
                 pending&=~(1<<i);
@@ -140,12 +159,16 @@ final class PortraitSession {
                 pending=0;
             }
         }
-        if (!finished && solo>=0 && images[solo]!=null) {
+        if (!finished && solo>=0) {
             if (!visible || paused || !idle) {
+                readyAt=-1;
                 if (armed) endBurst();
             } else if (!armed) {
-                startMs=nowMs;
-                arm(frame);
+                if (readyAt<0) readyAt=frame+SETTLE;
+                if (images[solo]!=null && frame>=readyAt) {
+                    startMs=nowMs;
+                    arm(frame);
+                }
             }
         }
         if (!visible || !dirty) return null;
@@ -154,11 +177,11 @@ final class PortraitSession {
             if (images[i]==null) continue;
             if (out.length()>1) out.append(',');
             out.append('"').append(i).append("\":");
-            if (i==solo && finished && poseCount>=MIN_POSES) {
+            if (i==solo && loop!=null) {
                 out.append('[');
-                for (int j=0; j<poseCount; ++j) {
+                for (int j=0; j<loop.steps.length; ++j) {
                     if (j>0) out.append(',');
-                    out.append('"').append(poses[j]).append('"');
+                    out.append('"').append(loop.steps[j]).append('"');
                 }
                 out.append(']');
             } else out.append('"').append(images[i]).append('"');

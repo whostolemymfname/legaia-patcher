@@ -45,14 +45,14 @@ final class Swan implements Runnable {
     void portraitMotion(boolean enabled) { motion=enabled; }
     private final PortraitSession portraits=new PortraitSession(new PortraitSession.Renderer() {
         @Override public void watch(int slots) { portraitWatch(slots); }
-        @Override public String capture(int slot) {
+        @Override public IdleLoop.Pose capture(int slot) {
             int[] pixels=portraitPixels(slot);
             if (pixels==null || pixels.length!=128*128) return null;
             Bitmap bitmap=Bitmap.createBitmap(pixels,128,128,Bitmap.Config.ARGB_8888);
             try {
                 ByteArrayOutputStream output=new ByteArrayOutputStream();
                 return bitmap.compress(Bitmap.CompressFormat.PNG,100,output)
-                        ? Base64.encodeToString(output.toByteArray(),Base64.NO_WRAP) : null;
+                        ? new IdleLoop.Pose(Base64.encodeToString(output.toByteArray(),Base64.NO_WRAP),pixels) : null;
             } finally { bitmap.recycle(); }
         }
     });

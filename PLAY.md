@@ -2,11 +2,11 @@
 
 [Download Mistfall.apk](https://github.com/whostolemymfname/mistfall-legaia-patcher/raw/refs/heads/thor-native/dist/Mistfall.apk) · [Changes](CHANGELOG.md) · [Device checks](TESTING.md)
 
-This is **0.5.0-alpha.14.2** for ARM64 Android. The integrated player updates in place. Mistfall includes SwanStation, the PS1 emulator, and OpenBIOS. Supply your own US Legend of Legaia disc image. No separate emulator, network commands, folder link or cheat import is needed.
+This is **0.5.0-alpha.14.3** for ARM64 Android. The integrated player updates in place. Mistfall includes SwanStation, the PS1 emulator, and OpenBIOS. Supply your own US Legend of Legaia disc image. No separate emulator, network commands, folder link or cheat import is needed.
 
 **Updating from Alpha 10 through 14.1** — Back up your memory card, quit the game and tap **Update → Download update → Install update** on Play. Android handles the final install.
 
-**Updating from Alpha 9 or earlier** — Back up your card and quit the game. Your updater uses the previous repository name. Install the APK linked above over the built-in player so Android keeps your saves and gallery. Confirm **v0.5.0-alpha.14.2** on Play. Future checks use **Update → Download update → Install update** at the new repository.
+**Updating from Alpha 9 or earlier** — Back up your card and quit the game. Your updater uses the previous repository name. Install the APK linked above over the built-in player so Android keeps your saves and gallery. Confirm **v0.5.0-alpha.14.3** on Play. Future checks use **Update → Download update → Install update** at the new repository.
 
 ## First launch
 
@@ -45,7 +45,7 @@ On **Party**, the lower screen follows the fight. The top screen stays clear. On
 - Look for **New Art learned** when the game adds a tracked Art. **Victory** shows the new moves and their directions alongside your rewards and level changes. A dash means the gain is unknown or pending. **Last win** on Party keeps the recap until the next fight or the end of the session. To see a sample from home, use **Settings → Preview battle → Victory**.
 - Open **Settings → Bestiary** for local counts across saves. Seen counts individuals and Wins counts victorious battles per species. Two identical enemies in one win add two sightings and one win. The HP range covers observed maximums. Preview battles never count.
 - Tap an enemy, then tap the picture to zoom. **In-game model** uses temporary poses drawn during combat. **Illustration** is the Gimard fallback. An icon means no picture was available. Duplicates can share a picture. Names, model matching and attack-bar readings are experimental on the US disc.
-- For movement, keep **Party** open on the Thor, stop fast-forward and wait about two seconds on **Begin / Run** against a lone enemy. Tap the enemy to check **Idle poses**. A full loop shows 18 poses at 12 FPS. If you move on early, you may get a shorter loop or a still. **Settings → Companion layout → Enemy portraits** switches between **Idle loop** and **Still**. The paused single-screen companion uses a still.
+- For movement, keep **Party** open on the Thor, stop fast-forward and wait about four seconds on **Begin / Run** against a lone enemy. Tap the enemy for the **Idle loop** duration, then tap the picture to zoom. The companion repeats a segment with matching movement or plays it forward and back if the camera is panning. Some poses last several steps. Short turns may leave a still. **Settings → Companion layout → Enemy portraits** switches between **Idle loop** and **Still**. The paused single-screen companion uses a still.
 - Tap an enemy or a hero's portrait to see their full readings. In dual mode the details follow changes while the game runs. Tap **Done** to go back. Tap **Arts** on a hero for their moves.
 - Red and green numbers show the net HP lost or gained in about 1.6 seconds. Several attacks can add up, especially during fast-forward. The gold outline shows command selection or action when recognized.
 - **Settings → Companion layout → Combat opacity** changes panel backgrounds without dimming labels or portraits. Choose **85%**, **92%** (default) or **100%**.

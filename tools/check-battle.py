@@ -12,6 +12,7 @@ HEROES = ("Vahn", "Noa", "Gala")
 VITALS = {"hp": "current", "maxHp": "maximum", "mp": "magic", "maxMp": "cap", "ap": "ap"}
 LIMIT = 20 * 1024 * 1024
 MIN_PROBE_MS = 1000
+IDLE_FPS = 30
 
 
 def require(ok):
@@ -66,8 +67,17 @@ def review(report, files):
     counts = Counter()
     examples, moments = [], []
     steps = set()
-    old_loop = report.get("version") in ("0.5.0-alpha.14", "0.5.0-alpha.14.1")
-    pose_limit = 6 if old_loop else 18
+    version = report.get("version")
+    old_loop = version in ("0.5.0-alpha.14", "0.5.0-alpha.14.1")
+    # Alpha 14.3 keeps holds and can replay steps in reverse. Earlier
+    # strips stored one step per unique image.
+    adaptive = version == "0.5.0-alpha.14.3" or any(
+        "loopSteps" in ((s.get("view") or {}).get("capture") or {}) for s in report["samples"])
+    if adaptive:
+        min_steps, pose_limit, attempt_limit = 12, 60, 60
+    else:
+        min_steps, pose_limit, attempt_limit = (3, 6, 12) if old_loop else (3, 18, 30)
+    loops = set()
     best_capture = longest_probe = None
     previous = 0
     for sample in report["samples"]:
@@ -135,14 +145,26 @@ def review(report, files):
             counts["capture_views"] += 1
             for key in ("attempts", "empty", "repeats", "best"):
                 counts[key] = max(counts[key], number(capture[key]))
-            if capture["best"] > pose_limit or capture["attempts"] > (12 if old_loop else 30):
+            if capture["best"] > pose_limit or capture["attempts"] > attempt_limit:
                 issue("Idle capture exceeds the lineup budget")
             if all(k in capture for k in ("target", "stride", "spanMs")):
                 target, stride, span = (number(capture[k]) for k in ("target", "stride", "spanMs"))
-                if not 1 <= target <= pose_limit or not stride or capture["best"] > target:
+                if (not 1 <= target <= pose_limit or not stride or capture["best"] > target
+                        or (adaptive and (target, stride) != (attempt_limit, 2))):
                     issue("Invalid idle capture settings")
                 elif capture["best"] and (best_capture is None or capture["best"] > best_capture[0]):
                     best_capture = (capture["best"], target, stride, span)
+            if adaptive and "loopSteps" in capture:
+                length, duration, holds = (number(capture[k]) for k in ("loopSteps", "loopMs", "holds"))
+                returning = capture["returnTrip"]
+                expected_ms = (length * 1000 + IDLE_FPS // 2) // IDLE_FPS
+                if (type(returning) is not bool or (length and not min_steps <= length <= pose_limit)
+                        or duration != expected_ms or holds > length or (not length and returning)):
+                    issue("Invalid idle loop timing")
+                elif length:
+                    loops.add((battle, length, duration, returning, holds))
+                    if poses is not None and length not in poses:
+                        issue("Selected idle loop differs from the displayed step count")
         for group in ("party", "enemies"):
             units = rows(decoded, group)
             shown = rows(view, group) if visible else []
@@ -164,25 +186,28 @@ def review(report, files):
                     counts[card["portrait"]] += 1
                     if poses is not None:
                         n = poses[i] if i < len(poses) else 0
-                        if (n > 0) != (card["portrait"] == "model") or n == 2 or n > pose_limit:
+                        if (n > 0) != (card["portrait"] == "model") or 1 < n < min_steps or n > pose_limit:
                             issue(f"{label} inconsistent portrait and pose count")
                         if card.get("poseStep") is not None:
                             step = number(card["poseStep"])
-                            if step >= n or n < 3 or view.get("motion") is not True:
+                            if step >= n or n < min_steps or view.get("motion") is not True:
                                 issue(f"{label} invalid idle step")
                             else:
                                 steps.add(step)
-                        # A 4 Hz report can sample every third pose of a 12 Hz loop.
+                        # The 4 Hz report samples only a fraction of the animation.
                         # Use one continuous WebView probe, never add repeated counters.
                         probe = card.get("playback")
-                        if (isinstance(probe, dict) and 3 <= n <= pose_limit and view.get("motion")
+                        if (isinstance(probe, dict) and min_steps <= n <= pose_limit and view.get("motion")
                                 and not (sample.get("paused") or view.get("paused") or unit.get("hp") == 0)):
                             elapsed, changes, distinct, target = (
                                 number(probe[k]) for k in ("ms", "changes", "distinct", "target"))
-                            if not target or distinct > min(n, changes + 1):
+                            gap = number(probe["maxGapMs"]) if "maxGapMs" in probe else None
+                            skipped = number(probe["skipped"]) if "skipped" in probe else None
+                            if (not target or (adaptive and target != IDLE_FPS) or distinct > min(n, changes + 1)
+                                    or (gap is not None and gap > elapsed + 1)):
                                 issue(f"{label} invalid idle playback counters")
                             elif longest_probe is None or elapsed > longest_probe[0]:
-                                longest_probe = (elapsed, changes, distinct, target, n)
+                                longest_probe = (elapsed, changes, distinct, target, n, gap, skipped)
                     if card["portrait"] == "model" and unit.get("modelSlot") not in range(8):
                         issue(f"{label} model portrait without a texture slot")
                 for key, display in VITALS.items():
@@ -208,14 +233,25 @@ def review(report, files):
               f"{counts['repeats']} repeated, {counts['best']} distinct in a burst.")
     if best_capture:
         best, target, stride, span = best_capture
-        print(f"Best burst reached {best}/{target} poses in {span} ms, sampling every {stride} emulated frames.")
+        result = f"{best} distinct poses" if adaptive else f"{best}/{target} poses"
+        print(f"Best burst reached {result} in {span} ms, sampling every {stride} emulated frames.")
+    for battle, length, duration, returning, holds in sorted(loops)[:16]:
+        mode = "forward and back" if returning else "forward"
+        print(f"Battle {battle} idle loop — {length} steps in {duration} ms, {mode}, {holds} held step{'s' if holds != 1 else ''}.")
     if counts["pose_views"] or counts["victory"]:
-        print(f"Up to {counts['max_poses']} model poses, {len(steps)} distinct idle steps observed in report samples, "
+        unit = "animation steps" if adaptive else "model poses"
+        print(f"Up to {counts['max_poses']} {unit}, {len(steps)} distinct idle step{'s' if len(steps) != 1 else ''} observed in report samples, "
               f"{counts['victory']} victory views.")
     if longest_probe and longest_probe[0] >= MIN_PROBE_MS:
-        elapsed, changes, distinct, target, n = longest_probe
-        print(f"WebView timing probe saw {1000 * changes / elapsed:.1f} pose changes/s "
-              f"(target {target}/s), {distinct}/{n} distinct poses over {elapsed} ms. "
+        elapsed, changes, distinct, target, n, gap, skipped = longest_probe
+        rate, unit = ("steps/s", "steps") if adaptive else ("pose changes/s", "poses")
+        detail = ""
+        if gap is not None:
+            detail += f" Longest gap {gap} ms."
+        if skipped is not None:
+            detail += f" Probe skipped {skipped} timeline step{'s' if skipped != 1 else ''}."
+        print(f"WebView timing probe saw {1000 * changes / elapsed:.1f} {rate} "
+              f"(target {target}/s), {distinct}/{n} distinct {unit} over {elapsed} ms.{detail} "
               "Display FPS is unmeasured.")
     elif counts["max_poses"] >= 3:
         print("Playback rate unmeasured. At least one second of WebView timing is needed.")
