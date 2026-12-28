@@ -11,9 +11,13 @@
 3. To continue an existing save, use **Import card** before starting a new game. See [memory card setup](https://github.com/whostolemymfname/mistfall-legaia-patcher/blob/thor-native/PLAY.md#first-launch).
 4. Tap **Play** for the original rules at 3× Balanced. To change the rules, choose **Patches → Back to Play → Play**, then review the selection. Mistfall applies enabled patches at launch. Your original CHD stays intact.
 
-**Updating from Alpha 10 through 13.1?** Back up your card and quit the game. From home, choose **Update → Download update → Install update**. From Alpha 9 or earlier, use the APK link above once because the repository moved. Install over the existing player to keep your saves and gallery.
+**Updating from Alpha 10 through 14?** Back up your card and quit the game. From home, choose **Update → Download update → Install update**. From Alpha 9 or earlier, use the APK link above once because the repository moved. Install over the existing player to keep your saves and gallery.
 
-## Alpha 14 · Victory and the bestiary
+## Alpha 14.1 · Combat controls
+
+The speed selector is larger, and the battery icon stays beside the percentage on small landscape screens. Under **Settings → Companion layout → Combat opacity**, choose **85%**, **92%** (default) or **100%**. The text and portraits stay sharp at each setting.
+
+### Victory and the bestiary
 
 Tap the battle timer for damage dealt and taken. Watch for a **New Art learned** alert, then check the arrows again on **Victory**. The recap shows EXP, gold, level changes and battle time. Missed it during fast-forward? Tap **Last win** on Party before the next battle.
 
@@ -29,11 +33,11 @@ Keep **Party** open on the lower screen. **Live Arts** shows moves that fit the 
 
 Look for **✓ Learned** or **Unlearned** alongside the arrows. A new regular Art can still fit the bar. Open **All Arts** to check how many of that hero’s 15 tracked Arts you know. Super Arts have no badge.
 
-Tap an enemy, then tap its picture to zoom. Against a lone enemy on the Thor, leave the command menu open for a few seconds at normal speed. **Idle loop** tries to capture 3–6 different poses from your running game. When there aren’t enough, Mistfall keeps a still, the Gimard illustration or a generic icon. Choose **Settings → Companion layout → Enemy portraits → Still** to turn off the loop.
+Tap an enemy, then tap its picture to zoom. Against a lone enemy on the Thor, wait on **Begin / Run** at normal speed for about three seconds. This is the wide view before the camera moves to the hero. **Idle loop** tries to capture 3–6 different poses from your running game. When there aren’t enough, Mistfall keeps a still, the Gimard illustration or a generic icon. Choose **Settings → Companion layout → Enemy portraits → Still** to turn off the loop.
 
 ![Vahn beside the move list with a Learned badge for Hyper Elbow](https://raw.githubusercontent.com/whostolemymfname/mistfall-legaia-patcher/thor-native/docs/companion-solo.jpg)
 
-*Simulated 540 × 405 landscape view with the Gimard illustration. Choose Settings → Preview battle to try it without loading a save.*
+*Simulated 538 × 469 landscape view with the Gimard illustration. Choose Settings → Preview battle to try it without loading a save.*
 
 ## Battle reports
 
