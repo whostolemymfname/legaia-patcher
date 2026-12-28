@@ -64,22 +64,12 @@ def rows(source, key):
     return items
 
 
-def lock_summary(lock, length):
-    """Return paired measurements from one strip, or None for malformed data."""
-    if not isinstance(lock, dict) or type(length) is not int:
-        return None
-    state = lock.get("state")
-    if state in ("pending", "failed"):
-        if any(key in lock for key in ("steps", "scaleMilli", "before", "after")):
-            return None
-        return f"Portrait lock {state}."
-    steps, scale = lock.get("steps"), lock.get("scaleMilli")
-    if (state != "locked" or type(steps) is not int or steps != length or not steps
-            or type(scale) is not int or not 1 <= scale <= 22000):
+def shift_pair(values):
+    if not isinstance(values, dict):
         return None
     shifts = []
     for phase in ("before", "after"):
-        data = lock.get(phase)
+        data = values.get(phase)
         if not isinstance(data, dict):
             return None
         mean, peak, join = (data.get(key) for key in ("mean", "peak", "join"))
@@ -89,10 +79,34 @@ def lock_summary(lock, length):
                 or max(mean, join) > peak or peak > 17961):
             return None
         shifts.append((mean, peak, join))
-    changes = ", ".join(f"{key} {a / 100:.2f} → {b / 100:.2f} px"
-                        for key, a, b in zip(("mean", "peak", "wrap"), *shifts))
-    return (f"Portrait locked at {scale / 1000:.3f}× for {steps} steps. "
-            f"Center shift before → after on the 128 px tile — {changes}.")
+    return ", ".join(f"{key} {a / 100:.2f} → {b / 100:.2f} px"
+                     for key, a, b in zip(("mean", "peak", "wrap"), *shifts))
+
+
+def lock_summary(lock, length, edges=False):
+    """Return paired measurements from one strip, or None for malformed data."""
+    if not isinstance(lock, dict) or type(length) is not int:
+        return None
+    state = lock.get("state")
+    if state in ("pending", "failed"):
+        if any(key in lock for key in ("steps", "scaleMilli", "before", "after", "edges")):
+            return None
+        return f"Portrait lock {state}."
+    steps, scale = lock.get("steps"), lock.get("scaleMilli")
+    if (state != "locked" or type(steps) is not int or steps != length or not steps
+            or type(scale) is not int or not 1 <= scale <= 22000):
+        return None
+    center = shift_pair(lock)
+    if center is None:
+        return None
+    result = (f"Portrait locked at {scale / 1000:.3f}× for {steps} steps. "
+              f"Center shift before → after on the 128 px tile — {center}.")
+    if edges:
+        edge = shift_pair(lock.get("edges"))
+        if edge is None:
+            return None
+        result += f"\n  Edge shift before → after on the same tile — {edge}."
+    return result
 
 
 def review(report, files):
@@ -104,13 +118,19 @@ def review(report, files):
     # Alpha 14.3 keeps holds and can replay steps in reverse. Earlier
     # strips stored one step per unique image.
     captures = [(s.get("view") or {}).get("capture") or {} for s in report["samples"]]
-    lock_reports = version == "0.5.0-alpha.14.5" or any("lock" in c for c in captures)
+    forward_only = version == "0.5.0-alpha.14.6" or any(
+        "pgxpSteps" in c or "subpixelSteps" in c for c in captures)
+    lock_reports = forward_only or version == "0.5.0-alpha.14.5" or any("lock" in c for c in captures)
     stabilized = lock_reports or version == "0.5.0-alpha.14.4" or any("peakQ" in c for c in captures)
     adaptive = stabilized or version == "0.5.0-alpha.14.3" or any("loopSteps" in c for c in captures)
-    if adaptive:
+    if forward_only:
+        min_steps, pose_limit, attempt_limit = 30, 90, 120
+    elif adaptive:
         min_steps, pose_limit, attempt_limit = (30 if stabilized else 12), 60, 60
     else:
         min_steps, pose_limit, attempt_limit = (3, 6, 12) if old_loop else (3, 18, 30)
+    # Starting with 14.6, capture a larger burst than the strip sent to the UI.
+    burst_limit = attempt_limit if forward_only else pose_limit
     loops, locks = set(), {}
     best_capture = longest_probe = None
     previous = 0
@@ -179,15 +199,17 @@ def review(report, files):
             counts["capture_views"] += 1
             for key in ("attempts", "empty", "repeats", "best"):
                 counts[key] = max(counts[key], number(capture[key]))
-            if capture["best"] > pose_limit or capture["attempts"] > attempt_limit:
+            if capture["best"] > burst_limit or capture["attempts"] > attempt_limit:
                 issue("Idle capture exceeds the lineup budget")
             if all(k in capture for k in ("target", "stride", "spanMs")):
                 target, stride, span = (number(capture[k]) for k in ("target", "stride", "spanMs"))
-                if (not 1 <= target <= pose_limit or not stride or capture["best"] > target
+                if (not 1 <= target <= burst_limit or not stride or capture["best"] > target
                         or (adaptive and (target, stride) != (attempt_limit, 2))):
                     issue("Invalid idle capture settings")
                 elif capture["best"] and (best_capture is None or capture["best"] > best_capture[0]):
                     best_capture = (capture["best"], target, stride, span)
+            elif forward_only:
+                issue("Missing idle capture settings")
             shifts = ()
             if any(k in capture for k in SHIFT_KEYS):
                 adjusted, peak, join = (capture.get(k) for k in SHIFT_KEYS)
@@ -202,15 +224,23 @@ def review(report, files):
                     shifts = (adjusted, peak, join)
             lock_line = None
             if "lock" in capture or (lock_reports and capture.get("loopSteps")):
-                lock_line = lock_summary(capture.get("lock"), capture.get("loopSteps"))
+                lock_line = lock_summary(capture.get("lock"), capture.get("loopSteps"), forward_only)
                 if lock_line is None:
                     issue("Invalid idle portrait lock counters")
+            if forward_only:
+                length, pgxp, subpixel = (capture.get(key) for key in ("loopSteps", "pgxpSteps", "subpixelSteps"))
+                if (not all(type(v) is int for v in (length, pgxp, subpixel))
+                        or not 0 <= subpixel <= pgxp <= length):
+                    issue("Invalid idle portrait PGXP counters")
+                elif length and lock_line:
+                    lock_line += (f"\n  PGXP enabled on {pgxp}/{length} steps. "
+                                  f"Subpixel coordinates used on {subpixel}/{length} steps.")
             if adaptive and "loopSteps" in capture:
                 length, duration, holds = (number(capture[k]) for k in ("loopSteps", "loopMs", "holds"))
-                returning = capture["returnTrip"]
+                returning = capture.get("returnTrip")
                 expected_ms = (length * 1000 + IDLE_FPS // 2) // IDLE_FPS
                 if (type(returning) is not bool or (length and not min_steps <= length <= pose_limit)
-                        or duration != expected_ms or holds > length or (not length and returning)):
+                        or duration != expected_ms or holds > length or (returning and (not length or forward_only))):
                     issue("Invalid idle loop timing")
                 else:
                     if lock_line:

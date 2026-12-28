@@ -453,6 +453,7 @@ function updateUnit(data){
  const entry=live&&enemy?bestiary.lookup(unit.name):null;
  const count=enemy?MistDashboard.poseCount(unit):0;
  const lock=count>1?MistDashboard.portraitLock():null;
+ const comparison=m=>(m.before.peak/100).toFixed(2)+' → '+(m.after.peak/100).toFixed(2)+' px';
  const detailKey=JSON.stringify([unit,portrait,count,entry?.seen,document.body.dataset.motion,lock]);
  if(inspected.signature===detailKey)return;
  inspected.signature=detailKey;
@@ -461,7 +462,7 @@ function updateUnit(data){
  ${row('HP',fmt(unit.hp)+' / '+fmt(unit.maxHp)+(unit.pct==null?'':' · '+unit.pct+'%'))}
  ${portrait?row('Portrait',portrait==='model'?'In-game model':'Illustration'):''}
  ${count>1&&document.body.dataset.motion==='true'?row('Idle loop',(count/MistDashboard.portraitFPS).toFixed(2)+' s · '+count+' steps'):''}
- ${lock?.state==='locked'?row('Peak shift',(lock.before.peak/100).toFixed(2)+' → '+(lock.after.peak/100).toFixed(2)+' px'):''}
+ ${lock?.state==='locked'?row('Peak shift',comparison(lock))+row('Edge shift',comparison(lock.edges)):''}
  ${entry?row('Seen',entry.seen)+row('Battles won',entry.wins):''}
  ${!enemy?row('MP',fmt(unit.mp)+' / '+fmt(unit.maxMp)):''}
  ${unit.ap!=null?row('AP',unit.ap):''}
@@ -512,7 +513,7 @@ function boardSettings(){
   `<div class="liveRow"><strong>${label}</strong><div class="choice" role="group" aria-label="${label}">${list.map((name,i)=>`<button data-board="${key}" data-choice="${i}" aria-pressed="${board[key]===i}">${name}</button>`).join('')}</div></div>`).join('');
  modal('Companion layout',`<div class="sessionPanel boardOptions">${rows}
  <p class="quiet">Live Arts follows the fighter choosing a command. It checks AP and the full attack bar, including Spirit. Enemy HP keeps the classic layout. Party first puts your heroes on top. The full Arts guide stays open until you leave it.</p>
- <p class="quiet">For a larger view, tap the enemy. To capture an idle loop against one enemy, wait about four seconds on Begin / Run at normal speed. Groups, very short turns and reduced motion use a still.</p>
+ <p class="quiet">For a larger view, tap the enemy. To capture an idle loop against one enemy, wait about six seconds on Begin / Run at normal speed. Groups, very short turns and reduced motion use a still.</p>
  <p class="quiet">Automatic texture stats show the full row in the field and a short row during battle. Tap the arrow on the row to change it.</p>
  <div class="between flow">${live||example?'':'<button class="outline" data-action="tryParty">Preview battle</button>'}
  <button class="gold" data-action="close">Done</button></div></div>`);
@@ -1848,7 +1849,7 @@ function probePlayback(strip,animation){
    }
    previous=absolute;
    data.distinct=seen.add(step).size;
-   if(data.ms<2000)requestAnimationFrame(sample);
+   if(data.ms<Math.max(2000,n*1000/data.target))requestAnimationFrame(sample);
  }
  requestAnimationFrame(sample);
  return data;

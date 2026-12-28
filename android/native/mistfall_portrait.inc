@@ -3,10 +3,10 @@
  * in GPU submission order, into a small transparent tile. No framebuffer
  * reads, changes to the FIFO, persistent cache, or host access to model data. */
 enum { MF_FACE_LIMIT = 768 };
-typedef struct { int16_t x,y; uint8_t u,v; uint32_t color; } mf_corner;
+typedef struct { float x,y; uint8_t u,v; uint32_t color; } mf_corner;
 typedef struct { mf_corner vertex[4]; uint8_t count, clut; } mf_polygon;
 typedef struct {
-   unsigned frame, count;
+   unsigned frame, count, flags;
    mf_polygon polys[MF_FACE_LIMIT];
 } mf_pose;
 static unsigned mf_wanted;
@@ -50,18 +50,38 @@ static void mf_portrait_draw(uint32_t rc)
       pose->frame=g_system.frame_number;
    }
    if (pose->count>=MF_FACE_LIMIT) { pose->count=MF_FACE_LIMIT+1; return; }
+   if (!pose->count) pose->flags=g_settings.gpu_pgxp_enable ? MIST_POSE_PGXP : 0;
    poly=&pose->polys[pose->count++];
    poly->count=(rc & GPU_RC_QUAD)?4:3;
    poly->clut=(uint8_t)cx;
    for (i=0; i<poly->count; ++i)
    {
+      uint64_t word;
       uint32_t xy,uv;
       mf_corner *v=&poly->vertex[i];
       if (i && (rc & GPU_RC_SHADED)) { color=GPU_FIFO_PEEK(index); ++index; }
-      xy=GPU_FIFO_PEEK(index); ++index;
+      /* The high word carries the vertex source address. Peek only,
+       * while the renderer still owns the full packet. */
+      word=FIFO_PEEK(g_gpu.fifo,index); ++index;
+      xy=(uint32_t)word;
       uv=GPU_FIFO_PEEK(index); ++index;
-      v->x=(int16_t)mf_signed_xy(xy);
-      v->y=(int16_t)mf_signed_xy(xy>>16);
+      v->x=(float)mf_signed_xy(xy);
+      v->y=(float)mf_signed_xy(xy>>16);
+      if (pose->flags & MIST_POSE_PGXP)
+      {
+         const int x=(int)v->x+g_gpu.drawing_offset_x, y=(int)v->y+g_gpu.drawing_offset_y;
+         float px,py,w;
+         /* Same XY lookup as gpu_hw.c. The return value describes W only.
+          * Missing XY already yields the original integer pair. Ignore
+          * outliers from stale PGXP entries and undo the framebuffer offset. */
+         pgxp_get_precise_vertex((uint32_t)(word>>32),xy,x,y,&px,&py,&w);
+         if (px>=x-2 && px<=x+2 && py>=y-2 && py<=y+2)
+         {
+            v->x=px-g_gpu.drawing_offset_x;
+            v->y=py-g_gpu.drawing_offset_y;
+            if (v->x!=(int)v->x || v->y!=(int)v->y) pose->flags|=MIST_POSE_SUBPIXEL;
+         }
+      }
       v->u=(uint8_t)uv;
       v->v=(uint8_t)(uv>>8);
       v->color=(rc & GPU_RC_RAW_TEXTURE)?0x808080u:color;
@@ -82,10 +102,10 @@ static int mf_pose_triangle(const mf_corner *p, unsigned slot, unsigned clut,
                             uint32_t *pixels, int *budget)
 {
    int x,y,j,left=p[0].x,right=left,top=p[0].y,bottom=top;
-   const int dx=p[1].x-left,dy=p[1].y-top,ex=p[2].x-left,ey=p[2].y-top;
-   const int area=dx*ey-dy*ex;
+   const float dx=p[1].x-p[0].x,dy=p[1].y-p[0].y,ex=p[2].x-p[0].x,ey=p[2].y-p[0].y;
+   const float area=dx*ey-dy*ex;
    float inv;
-   if (!area) return 1;
+   if (area>-0.00001f && area<0.00001f) return 1;
    inv=1.0f/area;
    for (j=1;j<=2;++j)
    {
@@ -99,10 +119,11 @@ static int mf_pose_triangle(const mf_corner *p, unsigned slot, unsigned clut,
    for (y=top;y<=bottom;++y)
       for (x=left;x<=right;++x)
       {
-         const int rx=x-p[0].x, ry=y-p[0].y;
+         /* Evaluate coverage at the center of each output pixel. */
+         const float rx=x+0.5f-p[0].x, ry=y+0.5f-p[0].y;
          const float b=(rx*ey-ry*ex)*inv, c=(dx*ry-dy*rx)*inv, a=1.0f-b-c;
          unsigned u,v,tx,ty,pal,color,r,g,blue;
-         if (a < -0.00001f || b<0 || c<0) continue;
+         if (a < -0.00001f || b < -0.00001f || c < -0.00001f) continue;
          u=(unsigned)(a*p[0].u+b*p[1].u+c*p[2].u+0.5f);
          v=(unsigned)(a*p[0].v+b*p[1].v+c*p[2].v+0.5f);
          if (u>255 || v>255) return 0;
@@ -121,12 +142,14 @@ static int mf_pose_triangle(const mf_corner *p, unsigned slot, unsigned clut,
    return 1;
 }
 
-RETRO_API int mistfall_portrait(unsigned slot, uint32_t *pixels, size_t count)
+RETRO_API int mistfall_portrait(unsigned slot, uint32_t *pixels, size_t count, uint32_t *flags)
 {
-   int left=1024,top=1024,right=-1024,bottom=-1024,budget=250000,span;
+   float left=2048,top=2048,right=-2048,bottom=-2048,span;
+   int budget=250000;
    unsigned i,j,n,opaque=0,lit=0;
    float scale;
    mf_pose *pose;
+   if (flags) *flags=0;
    if (!mf || slot>=8 || !(mf_wanted & (1u<<slot)) || !pixels ||
        count!=MIST_FACE_SIZE*MIST_FACE_SIZE) return 0;
    pose=&mf_poses[slot];
@@ -153,8 +176,8 @@ RETRO_API int mistfall_portrait(unsigned slot, uint32_t *pixels, size_t count)
       for (j=0;j<poly->count;++j)
       {
          p[j]=poly->vertex[j];
-         p[j].x=(int16_t)((p[j].x-0.5f*(left+right))*scale+0.5f*MIST_FACE_SIZE);
-         p[j].y=(int16_t)((p[j].y-0.5f*(top+bottom))*scale+0.5f*MIST_FACE_SIZE);
+         p[j].x=(p[j].x-0.5f*(left+right))*scale+0.5f*MIST_FACE_SIZE;
+         p[j].y=(p[j].y-0.5f*(top+bottom))*scale+0.5f*MIST_FACE_SIZE;
       }
       if (!mf_pose_triangle(p,slot,poly->clut,pixels,&budget) ||
           (poly->count==4 && !mf_pose_triangle(p+1,slot,poly->clut,pixels,&budget))) return 0;
@@ -166,5 +189,6 @@ RETRO_API int mistfall_portrait(unsigned slot, uint32_t *pixels, size_t count)
    }
    if (opaque<320 || lit<160) return 0;
    mf_wanted&=~(1u<<slot);
-   return span;
+   if (flags) *flags=pose->flags;
+   return (int)(span*256.0f+0.5f);
 }

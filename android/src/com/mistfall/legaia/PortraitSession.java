@@ -7,8 +7,9 @@ import java.util.Arrays;
 final class PortraitSession {
     // Let the Begin/Run menu open before watching the projected model.
     // Keep these limits in sync with dashboard.js, including the encoded size.
-    private static final int STRIDE=2, SETTLE=45, MAX_ARMS=IdleLoop.LIMIT;
-    private static final int MAX_PNG=100000;
+    private static final int STRIDE=2, SETTLE=45, MAX_ARMS=IdleLoop.CAPTURE;
+    // Search a wider burst without increasing the cap on the WebView packet.
+    private static final int MAX_PNG=100000, MAX_CAPTURE_CHARS=2*IdleLoop.MAX_CHARS;
     interface Renderer {
         void watch(int slots);
         IdleLoop.Pose capture(int slot);
@@ -18,7 +19,7 @@ final class PortraitSession {
     private final String[] images = new String[8];
     private int pending, polls;
     private boolean dirty;
-    private final IdleLoop.Pose[] poses = new IdleLoop.Pose[IdleLoop.LIMIT];
+    private final IdleLoop.Pose[] poses = new IdleLoop.Pose[IdleLoop.CAPTURE];
     private IdleLoop loop;
     private int solo=-1, arms, poseCount, unique, chars;
     private int empty, repeats, best, gap;
@@ -83,7 +84,7 @@ final class PortraitSession {
             if (poseCount>0 && ++gap>2) { endBurst(); return; }
             pose=poseCount>0?poses[poseCount-1]:null;
         }
-        if (pose!=null && chars+pose.png.length()>IdleLoop.MAX_CHARS) { endBurst(); return; }
+        if (pose!=null && chars+pose.png.length()>MAX_CAPTURE_CHARS) { endBurst(); return; }
         if (!missing) {
             gap=0;
             int i=0;
@@ -95,8 +96,10 @@ final class PortraitSession {
                 }
             } else {
                 ++repeats;
-                // Identical normalized PNGs can have different projected extents.
-                if (pose.span==poses[i].span) pose=poses[i];
+                // Identical PNGs can have different source scale or precision.
+                IdleLoop.Pose earlier=poses[i];
+                if (pose.spanQ8==earlier.spanQ8 && pose.pgxp==earlier.pgxp &&
+                        pose.subpixel==earlier.subpixel) pose=earlier;
             }
         }
         if (pose!=null) {
@@ -125,7 +128,9 @@ final class PortraitSession {
         return "{\"attempts\":"+arms+",\"empty\":"+empty+",\"repeats\":"+repeats+
                 ",\"best\":"+best+",\"target\":"+MAX_ARMS+",\"stride\":"+STRIDE+
                 ",\"spanMs\":"+spanMs+",\"loopSteps\":"+steps+",\"loopMs\":"+((steps*1000+15)/30)+
-                ",\"returnTrip\":"+(loop!=null && loop.returnTrip)+",\"holds\":"+(loop==null?0:loop.holds)+"}";
+                ",\"returnTrip\":false,\"holds\":"+(loop==null?0:loop.holds)+
+                ",\"pgxpSteps\":"+(loop==null?0:loop.pgxpSteps)+
+                ",\"subpixelSteps\":"+(loop==null?0:loop.subpixelSteps)+"}";
     }
 
     // Each slot holds the owning actor's word index or zero. Read only from a

@@ -28,8 +28,9 @@
 #opponents[data-count="1"] .foePortrait.model{
  left:0;width:calc(var(--side) + 12px);height:calc(var(--side) + 8px);max-height:none;
  border:0;border-radius:0;box-shadow:1px 0 #d29f7694;
- background:radial-gradient(ellipse at 50% 78%,#a9685159 0%,#352332 50%,#140e1e 95%)}
-#opponents[data-count="1"] .foePortrait.model :is(img,canvas){filter:brightness(1.12);transform:none}
+ /* Brighten the one visible crop instead of filtering up to 90 canvases. */
+ filter:brightness(1.12);background:radial-gradient(ellipse at 50% 78%,#975d4859 0%,#2f1f2d 50%,#120d1b 95%)}
+#opponents[data-count="1"] .foePortrait.model :is(img,canvas){transform:none}
 #battleTools #fightClock,#battleTools #lastWin{color:var(--mint);font-variant-numeric:tabular-nums;background:#0b242cde}
 #battleTools #fightClock{min-width:52px}
 #battleTools #fightClock:before{content:"";border:1.5px solid currentColor;border-radius:50%;width:10px;height:10px;

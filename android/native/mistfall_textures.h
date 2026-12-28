@@ -13,10 +13,11 @@ typedef struct MistfallScanStats {
 } MistfallScanStats;
 
 void mistfall_textures_reset(void);
-enum { MIST_FACE_SIZE = 128 };
+enum { MIST_FACE_SIZE = 128, MIST_POSE_PGXP = 1, MIST_POSE_SUBPIXEL = 2 };
 void mistfall_portrait_watch(unsigned slots);
-/* Projected longest side before fitting into the thumbnail, or 0 on failure. */
-int mistfall_portrait(unsigned slot, uint32_t *argb, size_t count);
+/* Projected longest side in 1/256 game pixels, or 0 on failure.
+ * Flags distinguish an enabled PGXP setting from observed fractional XY. */
+int mistfall_portrait(unsigned slot, uint32_t *argb, size_t count, uint32_t *flags);
 void mistfall_indexed_watch(int capture, int installed);
 unsigned mistfall_indexed_hits(void);
 /* Indexed draw commands matched and GL batches bound, per ID since launch.

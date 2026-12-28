@@ -482,13 +482,25 @@ public final class MainActivity extends Activity {
     }
 
     private static final BattleLog.PortraitReader PORTRAIT_READER=new BattleLog.PortraitReader() {
-        @Override public int[] shifts(String view) {
+        private BattleLog.Shift pair(JSONObject group) throws JSONException {
+            JSONObject a=group.getJSONObject("before"),b=group.getJSONObject("after");
+            return new BattleLog.Shift(a.getInt("mean"),b.getInt("mean"),a.getInt("peak"),
+                    b.getInt("peak"),a.getInt("join"),b.getInt("join"));
+        }
+
+        @Override public BattleLog.PortraitStats shifts(String view) {
             try {
-                JSONObject lock=new JSONObject(view).getJSONObject("capture").getJSONObject("lock");
-                if (!"locked".equals(lock.getString("state"))) return null;
-                JSONObject a=lock.getJSONObject("before"),b=lock.getJSONObject("after");
-                return new int[]{a.getInt("mean"),b.getInt("mean"),a.getInt("peak"),
-                        b.getInt("peak"),a.getInt("join"),b.getInt("join")};
+                JSONObject capture=new JSONObject(view).getJSONObject("capture");
+                JSONObject lock=capture.getJSONObject("lock");
+                String state=lock.getString("state");
+                boolean locked="locked".equals(state);
+                if (!locked && !"pending".equals(state) && !"failed".equals(state)) return null;
+                int steps=capture.getInt("loopSteps"),pgxp=capture.getInt("pgxpSteps");
+                int subpixel=capture.getInt("subpixelSteps");
+                if (subpixel<0 || subpixel>pgxp || pgxp>steps || steps>90 ||
+                        (locked && (steps<30 || lock.getInt("steps")!=steps))) return null;
+                return new BattleLog.PortraitStats(state,steps,pgxp,subpixel,
+                        locked?pair(lock):null,locked?pair(lock.getJSONObject("edges")):null);
             } catch (JSONException | RuntimeException ignored) { return null; }
         }
     };

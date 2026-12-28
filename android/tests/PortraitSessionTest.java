@@ -11,7 +11,7 @@ public final class PortraitSessionTest implements PortraitSession.Renderer {
         check((watched&bit)!=0);
         watched&=~bit;
         String name=image==null?"png"+slot:image;
-        return pose(name,name.charAt(0)%64,60+calls%2);
+        return pose(name,name.charAt(0)%64,60*256+128*(calls%2),calls%7!=0,calls%7==1);
     }
     private static void check(boolean b) { if (!b) throw new AssertionError(); }
 
@@ -25,13 +25,13 @@ public final class PortraitSessionTest implements PortraitSession.Renderer {
     // A black silhouette crossing a transparent tile. The name stands in
     // for encoded PNG bytes, so near-matches need not have equal strings.
     private static IdleLoop.Pose pose(String name,int x) {
-        return pose(name,x,100+x);
+        return pose(name,x,100*256,false,false);
     }
-    private static IdleLoop.Pose pose(String name,int x,int span) {
+    private static IdleLoop.Pose pose(String name,int x,int spanQ8,boolean pgxp,boolean subpixel) {
         int[] tile=new int[128*128];
         for(int y=25;y<103;++y)
             java.util.Arrays.fill(tile,128*y+x,128*y+x+24,0xff000000);
-        return new IdleLoop.Pose(name,tile,span);
+        return new IdleLoop.Pose(name,tile,spanQ8,pgxp,subpixel);
     }
     private void start() {
         frame=0;
@@ -59,71 +59,84 @@ public final class PortraitSessionTest implements PortraitSession.Renderer {
         check(poses.due(++frame));
         poses.sample(frame,Math.round(frame*1000.0/60),true);
     }
+    private static void ordered(IdleLoop loop,IdleLoop.Pose[] burst) {
+        check(loop!=null && loop.steps.length>=30 && loop.steps.length<=90);
+        int first=0;
+        while (!burst[first].png.equals(loop.steps[0])) ++first;
+        for (int i=0;i<loop.steps.length;++i) {
+            IdleLoop.Pose source=burst[first+i];
+            check(loop.steps[i].equals(source.png) && loop.spans[i]==source.spanQ8/256.0);
+        }
+    }
     private static void boundaries() {
-        IdleLoop.Pose[] burst=new IdleLoop.Pose[60];
-        for (int period:new int[]{12,17,24,30,42,57}) {
+        IdleLoop.Pose[] burst=new IdleLoop.Pose[120];
+        for (int period:new int[]{12,17,24,30,42,57,72,90}) {
             // A repeated swing, with equal positions on opposite strokes.
             for (int i=0;i<burst.length;++i) {
                 int x=Math.min(i%period,period-i%period)*2+7;
-                burst[i]=pose("sample"+i,x);
+                burst[i]=pose("sample"+i,x,100*256+x,i%2==0,i%4==0);
             }
             IdleLoop loop=IdleLoop.choose(burst,burst.length);
-            check(!loop.returnTrip && loop.steps.length==57/period*period);
-            int first=Integer.parseInt(loop.steps[0].substring(6));
-            for (int i=1;i<loop.steps.length;++i)
-                check(loop.steps[i].equals("sample"+(i+first)));
+            ordered(loop,burst);
+            check(loop.steps.length==90/period*period);
         }
-        for(int i=0;i<60;++i) burst[i]=pose("s"+i,i+1);
-        // A camera tracking in just one direction must not snap back.
-        IdleLoop loop=IdleLoop.choose(burst,60);
-        check(loop.returnTrip && loop.steps.length==60 && loop.holds==0);
-        for(int i=0;i<loop.steps.length;++i) {
-            int a=Integer.parseInt(loop.steps[i].substring(1));
-            int b=Integer.parseInt(loop.steps[(i+1)%loop.steps.length].substring(1));
-            check(Math.abs(a-b)==1 && loop.spans[i]==101+a);
+        check(IdleLoop.choose(burst,29)==null);
+        // A camera tracking in a single direction must not snap back.
+        for(int i=0;i<90;++i) burst[i]=pose("s"+i,1+i);
+        check(IdleLoop.choose(burst,90)==null);
+        // A long swing after that pan first repeats outside the old window.
+        for (int i=30;i<120;++i) {
+            int k=(i-30)%68;
+            burst[i]=pose("late"+i,6+Math.min(k,68-k)*2);
         }
-        check(IdleLoop.choose(burst,15)==null);
-        // A late clean cycle wins over an opening pan.
-        for (int i=9;i<60;++i) burst[i]=pose("x"+i,20+(i-9)%16);
-        loop=IdleLoop.choose(burst,60);
-        check(!loop.returnTrip && loop.steps.length>=32 && loop.steps.length%16==0 && loop.steps[0].startsWith("x"));
+        IdleLoop loop=IdleLoop.choose(burst,120);
+        ordered(loop,burst);
+        check(loop.steps.length==68 && loop.steps[0].startsWith("late"));
     }
     private static void stability() {
-        // All 60 PNGs differ. One early 12-step match tempts a short cut
-        // during a pan. Keep a longer section, away from the outlier.
         IdleLoop.Pose[] burst=new IdleLoop.Pose[60];
+        // One early 12-step match during a pan cannot justify a short replay.
         for(int i=0;i<60;++i) burst[i]=pose("u"+i,6+(i<15?i%12:i));
-        IdleLoop loop=IdleLoop.choose(burst,60);
-        check(loop.steps.length>=30);
-        for(int i=0;i<loop.steps.length;++i) {
-            int j=Integer.parseInt(loop.steps[i].substring(1));
-            check(j>=15 && loop.spans[i]==106+j);
+        check(IdleLoop.choose(burst,60)==null);
+
+        // Permit a near-match when the second pass drifts a pixel.
+        for(int i=0;i<49;++i) {
+            int k=i%43;
+            burst[i]=pose("p"+i,6+Math.min(k,43-k)*2+i/43,70*256+i,true,true);
         }
+        IdleLoop loop=IdleLoop.choose(burst,49);
+        ordered(loop,burst);
+        check(loop.steps.length>=41 && loop.steps.length<=45 && loop.subpixelSteps==loop.steps.length);
+        // A matching normalized pose still makes a bad cut across a zoom.
+        for(int i=0;i<30;++i)
+            burst[i]=pose("z"+i,30+Math.min(i,30-i), (50+i)*256,false,false);
+        check(IdleLoop.choose(burst,30)==null);
     }
     private void loops() {
         start();
-        // 120 emulated frames, independently of eight normal status polls.
+        // Four seconds of game time independent of status polls.
         int spent=calls;
-        for(int i=0;i<60;++i) {
+        for(int i=0;i<120;++i) {
             check(poll(true,false,true)==null);
             check(calls==spent+i);
             sample("abccdeffedcb".substring(i%12,i%12+1));
-            if(i%15==14 && i<59) check(poll(true,false,true)==null);
+            if(i%15==14 && i<119) check(poll(true,false,true)==null);
         }
-        check(calls-spent==60 && watched==0 && poses.owner()==0);
+        check(calls-spent==120 && watched==0 && poses.owner()==0);
         String packet=poll(true,false,true);
-        check(packet.startsWith("{\"2\":[\"b\",\"c\",\"c\",\"d\",\"e\",\"f\",\"f\""));
-        // Repeated "c" poses are identical PNGs with different source scales.
-        check(packet.contains("\"spans\":[61, 60, 61, 60, 61, 60, 61"));
+        check(packet.startsWith("{\"2\":[") && packet.contains("\"b\",\"c\",\"c\",\"d\",\"e\",\"f\",\"f\""));
+        // Repeated PNGs retain their own scale, PGXP and subpixel metadata.
+        check(packet.contains("\"spans\":[") && packet.contains("60.5, 60.0, 60.5, 60.0, 60.5, 60.0, 60.5"));
         check(!packet.contains("offsets"));
         String diag=poses.diagnostics();
-        check(diag.contains("\"attempts\":60,\"empty\":0,\"repeats\":54,\"best\":6,\"target\":60,\"stride\":2"));
-        check(diag.contains("\"loopSteps\":48,\"loopMs\":1600,\"returnTrip\":false,\"holds\":0"));
+        check(diag.contains("\"attempts\":120,\"empty\":0,\"repeats\":114,\"best\":6,\"target\":120,\"stride\":2"));
+        check(diag.contains("\"loopSteps\":84,\"loopMs\":2800,\"returnTrip\":false,\"holds\":0"));
+        check(diag.contains("\"pgxpSteps\":72,\"subpixelSteps\":12"));
         for(int i=0;i<120;i++) {
             check(!poses.due(++frame));
             check(poll(true,false,true)==null);
         }
-        check(calls-spent==60);
+        check(calls-spent==120);
 
         start();
         sample("opening");
@@ -138,23 +151,27 @@ public final class PortraitSessionTest implements PortraitSession.Renderer {
         check(watched==0 && spent==calls);
         check(poll(true,false,false)==null);
         resume();
-        for(int i=0;i<16;i++)sample(""+(char)(65+i));
+        for (int i=0;i<29;i++)sample(""+(char)(65+Math.min(i,30-i)));
+        check(poll(true,false,false)==null && watched==0);
+        check(poses.diagnostics().contains("\"pgxpSteps\":0,\"subpixelSteps\":0"));
+        resume();
+        for (int i=0;i<30;i++)sample(""+(char)(65+Math.min(i,30-i)));
         check(poll(true,false,false).startsWith("{\"2\":[\"A\",\"B\",\"C\""));
-        check(watched==0 && poses.diagnostics().contains("\"loopMs\":1000,\"returnTrip\":true"));
+        check(watched==0 && poses.diagnostics().contains("\"loopMs\":1000,\"returnTrip\":false"));
 
         // A 15 Hz source at 30 Hz retains its timing. Empty slots hold
         // the previous pose, even across the selected loop boundary.
         start();
-        for(int i=0;i<60;i++)sample(i%2==0?""+(char)(65+(i/2)%12):null);
+        for(int i=0;i<120;i++)sample(i%2==0?""+"abcdefedcb".charAt((i/2)%10):null);
         check(poll(true,false,true)!=null);
-        check(poses.diagnostics().contains("\"loopSteps\":48,\"loopMs\":1600,\"returnTrip\":false,\"holds\":24"));
+        check(poses.diagnostics().contains("\"loopSteps\":80,\"loopMs\":2667,\"returnTrip\":false,\"holds\":40"));
 
         // Static images and empty captures must stop. Never bridge a long gap.
         start();
         spent=calls;
-        for(int i=0;i<60;i++)sample(i<15?null:"same");
-        check(calls-spent==60 && watched==0 && poll(true,false,true)==null);
-        check(poses.diagnostics().contains("\"empty\":15,\"repeats\":44,\"best\":1"));
+        for(int i=0;i<120;i++)sample(i<15?null:"same");
+        check(calls-spent==120 && watched==0 && poll(true,false,true)==null);
+        check(poses.diagnostics().contains("\"empty\":15,\"repeats\":104,\"best\":1"));
         start();
         sample("one");
         sample(null);
@@ -170,10 +187,12 @@ public final class PortraitSessionTest implements PortraitSession.Renderer {
         start(); // New actor discards all poses from the prior lineup.
         sample(new String(new char[100001]));
         String padding=new String(new char[29999]).replace('\0','x');
-        for(int i=0;i<30;i++)sample((char)('a'+i)+padding);
+        for(int i=0;i<60;i++)sample((char)('a'+Math.min(i%30,30-i%30))+padding);
+        check(poll(true,false,true)==null);
         sample("overflow");
         String bounded=poll(true,false,true);
-        check(bounded.startsWith("{\"2\":[\"ox") && bounded.length()>900000 && bounded.length()<901000 && watched==0);
+        check(bounded.startsWith("{\"2\":[") && bounded.length()>900000 && bounded.length()<901500 && watched==0);
+        check(poses.diagnostics().contains("\"loopSteps\":30,"));
         start();
         ++single[2];
         check(poll(false,false,true)==null);
@@ -210,6 +229,6 @@ public final class PortraitSessionTest implements PortraitSession.Renderer {
         boundaries();
         stability();
         new PortraitSessionTest().loops();
-        System.out.println("PASS portrait stills, 1–2 s loops, projected spans, holds, camera sweeps, payload limit with independent status polls, bounded retries, interrupted bursts, hidden companion and reset.");
+        System.out.println("PASS portrait stills, 1–3 s forward loops, fractional projected spans, PGXP coverage, holds, camera sweeps, payload limit with independent status polls, bounded retries, interrupted bursts, hidden companion and reset.");
     }
 }

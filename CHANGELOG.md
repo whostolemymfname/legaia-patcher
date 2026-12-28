@@ -1,5 +1,11 @@
 # Mistfall releases
 
+## 0.5.0-alpha.14.6 · Forward-only enemy portraits
+
+- Portrait capture now reads SwanStation’s PGXP vertex positions when available. It preserves fractional positions through drawing and falls back to ordinary coordinates when needed. Existing graphics settings stay in effect.
+- A solo portrait samples up to four seconds of movement and plays a continuous one to three second section forward at 30 steps per second. If repeating would cause a large jump, the companion keeps a still.
+- Tap the enemy for **Edge shift** alongside the center measurement. Both battle recording modes include mean, peak and wrap movement for each, plus the number of steps with PGXP enabled and the number using fractional coordinates. The timing probe now covers the longest loops.
+
 ## 0.5.0-alpha.14.5 · Fixed framing for enemy portraits
 
 - Solo enemy portraits keep a common zoom and center across the loop, including held poses and the return trip. The frame leaves room for the widest and tallest poses. The card and expanded view share the same result.

@@ -22,9 +22,15 @@ public final class BattleLogTest {
     private static Map<String,byte[]> unzip(BattleLog.Snapshot snapshot,String version) throws IOException {
         ByteArrayOutputStream out=new ByteArrayOutputStream();
         snapshot.write(out,version,new BattleLog.PortraitReader() {
-            @Override public int[] shifts(String view) {
+            @Override public BattleLog.PortraitStats shifts(String view) {
+                if (view.contains("\"state\":\"pending\""))
+                    return new BattleLog.PortraitStats("pending",60,0,0,null,null);
+                if (view.contains("\"state\":\"failed\""))
+                    return new BattleLog.PortraitStats("failed",0,0,0,null,null);
                 check(view.contains("\"state\":\"locked\""));
-                return new int[]{363,6,382,12,382,6};
+                return new BattleLog.PortraitStats("locked",90,83,73,
+                        new BattleLog.Shift(363,6,382,12,382,6),
+                        new BattleLog.Shift(425,310,780,920,506,411));
             }
         });
         Map<String,byte[]> files=new HashMap<>();
@@ -150,9 +156,15 @@ public final class BattleLogTest {
         for(int i=0;i<3;i++) log.view(add(log,i*250,FIGHT,false),lock);
         add(log,800,FIELD,false);
         log.view(add(log,1000,FIGHT,false),"{\"capture\":{\"lock\":{\"state\":\"pending\"}}}");
-        String summary=text(unzip(log.snapshot(),VERSION),"SUMMARY.txt");
-        check(summary.contains("Battle 1    Mean 3.63 → 0.06    Peak 3.82 → 0.12    Wrap 3.82 → 0.06"));
-        check(summary.indexOf("Peak ")==summary.lastIndexOf("Peak ") && !summary.contains("Battle 2 "));
+        add(log,1250,FIELD,false);
+        log.view(add(log,1500,FIGHT,false),"{\"capture\":{\"lock\":{\"state\":\"failed\"}}}");
+        String summary=text(unzip(log.snapshot(),"0.5.0-alpha.14.6"),"SUMMARY.txt");
+        check(summary.contains("Battle 1    PGXP enabled on 83/90 steps    Subpixel coordinates used on 73/90 steps"));
+        check(summary.contains("Center    Mean 3.63 → 0.06    Peak 3.82 → 0.12    Wrap 3.82 → 0.06"));
+        check(summary.contains("Edge      Mean 4.25 → 3.10    Peak 7.80 → 9.20    Wrap 5.06 → 4.11"));
+        check(summary.split("Peak ").length==3);
+        check(summary.contains("Battle 2    PGXP enabled on 0/60 steps") && summary.contains("Portrait lock pending."));
+        check(summary.contains("Battle 3\n  Portrait lock failed.") && !summary.contains("0/0 steps"));
         System.out.println("PASS battle ZIP, timelines, marks, retained views, late pictures, rolling bounds and write failure");
     }
 }

@@ -173,9 +173,60 @@ final class BattleLog {
     }
 
     // Android supplies a JSON reader on the file worker. Keep the recorder
-    // independent of the platform and format only numbers in the summary.
+    // independent of the platform and format only known fields in the summary.
     interface PortraitReader {
-        int[] shifts(String view);
+        PortraitStats shifts(String view);
+    }
+
+    static final class Shift {
+        final int meanBefore,meanAfter,peakBefore,peakAfter,wrapBefore,wrapAfter;
+
+        Shift(int meanBefore,int meanAfter,int peakBefore,int peakAfter,int wrapBefore,int wrapAfter) {
+            this.meanBefore=meanBefore;
+            this.meanAfter=meanAfter;
+            this.peakBefore=peakBefore;
+            this.peakAfter=peakAfter;
+            this.wrapBefore=wrapBefore;
+            this.wrapAfter=wrapAfter;
+        }
+
+        String line(String name) {
+            return String.format(Locale.US,
+                    "  %-6s    Mean %.2f → %.2f    Peak %.2f → %.2f    Wrap %.2f → %.2f\n",
+                    name,meanBefore/100.,meanAfter/100.,peakBefore/100.,peakAfter/100.,
+                    wrapBefore/100.,wrapAfter/100.);
+        }
+    }
+
+    static final class PortraitStats {
+        final String state;
+        final int steps,pgxpSteps,subpixelSteps;
+        final Shift center,edges;
+
+        PortraitStats(String state,int steps,int pgxpSteps,int subpixelSteps,Shift center,Shift edges) {
+            this.state=state;
+            this.steps=steps;
+            this.pgxpSteps=pgxpSteps;
+            this.subpixelSteps=subpixelSteps;
+            this.center=center;
+            this.edges=edges;
+        }
+
+        void append(StringBuilder out,int battle) {
+            out.append("Battle ").append(battle);
+            if (steps>0) {
+                out.append("    PGXP enabled on ").append(pgxpSteps).append('/').append(steps)
+                        .append(" steps    Subpixel coordinates used on ").append(subpixelSteps)
+                        .append('/').append(steps).append(" steps");
+            }
+            out.append('\n');
+            if (center!=null && edges!=null) {
+                out.append(center.line("Center")).append(edges.line("Edge"));
+            } else {
+                out.append("  Portrait lock ").append("pending".equals(state)?"pending":"failed")
+                        .append(". No shift measurements.\n");
+            }
+        }
     }
 
     static final class Snapshot {
@@ -197,7 +248,7 @@ final class BattleLog {
         int shots() { return pictures.size(); }
 
         private String summary(String version,PortraitReader reader) {
-            TreeMap<Integer,String> locked=new TreeMap<>();
+            TreeMap<Integer,String> portraits=new TreeMap<>();
             int marks=0,combat=0,missing=0,views=0;
             for (Sample sample:samples) {
                 if (sample.mark) ++marks;
@@ -205,19 +256,17 @@ final class BattleLog {
                 if (sample.readings==null) ++missing;
                 if (sample.view==null) continue;
                 ++views;
-                if (reader!=null && sample.battle>0 && sample.view.contains("\"state\":\"locked\""))
-                    locked.put(sample.battle,sample.view);
+                // Only parse the most recent lock per battle, on export.
+                if (reader!=null && sample.battle>0 && sample.view.contains("\"lock\":"))
+                    portraits.put(sample.battle,sample.view);
             }
             StringBuilder movement=new StringBuilder();
-            for (int battle:locked.keySet()) {
-                int[] values=reader.shifts(locked.get(battle));
-                if (values==null || values.length!=6) continue;
+            for (int battle:portraits.keySet()) {
+                PortraitStats stats=reader.shifts(portraits.get(battle));
+                if (stats==null) continue;
                 if (movement.length()==0)
-                    movement.append("Portrait center shift in pixels, before → after (128 px tile)\n");
-                movement.append(String.format(Locale.US,
-                        "Battle %d    Mean %.2f → %.2f    Peak %.2f → %.2f    Wrap %.2f → %.2f\n",
-                        battle,values[0]/100.,values[1]/100.,values[2]/100.,values[3]/100.,
-                        values[4]/100.,values[5]/100.));
+                    movement.append("Portrait shift in pixels, before → after framing (128 px tile)\n");
+                stats.append(movement,battle);
             }
             return "Mistfall "+version+"   Legend of Legaia USA (SCUS-94254)\n\n"+
                     "Battles detected       "+battles+"\n"+
@@ -232,8 +281,10 @@ final class BattleLog {
                     (movement.length()>0 ? movement+"\n" : "")+
                     "Open timeline.csv to find MARK rows and compare HP in slot order.\n"+
                     "Match a row ID to report.json for readings, raw counters and the displayed view when available.\n"+
-                    "For animated portraits, view.capture.lock compares center shift before and after framing.\n"+
-                    "Mean, peak and wrap (join) use hundredths of a pixel on the 128 px tile. Divide scaleMilli by 1000 for zoom.\n"+
+                    "Both measurements use the same poses, including any PGXP correction.\n"+
+                    "Edge shift tracks the furthest silhouette change at each step, including natural motion.\n"+
+                    "Wrap compares the last pose to the first. In report.json, view.capture.lock and its edges group\n"+
+                    "store mean, peak and wrap (join) in hundredths of a pixel. Divide scaleMilli by 1000 for zoom.\n"+
                     "Times are milliseconds since the first sample. Frame is the emulator frame number.\n"+
                     "A null reading means the companion could not identify a valid party.\n"+
                     "Battle counts are estimates. A field reading or over 3 seconds of loading separates fights.\n"+

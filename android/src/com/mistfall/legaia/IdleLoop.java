@@ -2,52 +2,64 @@ package com.mistfall.legaia;
 
 import java.util.Arrays;
 
-/** Picks a contiguous idle sequence from one wide camera shot. No emulated
- * memory, bitmap or persistent per-species data is needed for playback. */
+/** Picks a contiguous, forward-only idle sequence from one wide camera shot. */
 final class IdleLoop {
-    static final int LIMIT=60, MIN=30, MAX_CHARS=900000;
+    static final int CAPTURE=120, MIN=30, MAX=90, MAX_CHARS=900000;
     private static final int SIDE=128, CELL=8, GRID=SIDE/CELL;
 
     static final class Pose {
         final String png;
         private final int[] shape=new int[GRID*GRID];
-        final int span; // Longest side in projected game pixels before fitting the PNG.
+        private final int mass;
+        final int spanQ8; // Longest side in 1/256 game pixels before fitting the PNG.
+        final boolean pgxp,subpixel;
 
-        Pose(String png,int[] argb,int span) {
+        Pose(String png,int[] argb,int spanQ8,boolean pgxp,boolean subpixel) {
             this.png=png;
-            this.span=span;
+            this.spanQ8=spanQ8;
+            this.pgxp=pgxp;
+            this.subpixel=pgxp && subpixel;
+            int total=0;
             for (int y=0;y<SIDE;++y) {
                 int row=y/CELL*GRID;
                 for (int x=0;x<SIDE;++x) {
                     int p=argb[y*SIDE+x];
                     if ((p>>>24)==0) continue;
-                    shape[row+x/CELL]+=256+(((p>>16&255)+2*(p>>8&255)+(p&255))>>2);
+                    int value=256+(((p>>16&255)+2*(p>>8&255)+(p&255))>>2);
+                    shape[row+x/CELL]+=value;
+                    total+=value;
                 }
             }
+            mass=total;
         }
 
+        // Compare both the normalized image and the projected size the
+        // player will see once the common scale is applied. Units are 1/10000.
         int distance(Pose other) {
             int sum=0;
             for (int i=0;i<shape.length;++i) sum+=Math.abs(shape[i]-other.shape[i]);
-            return sum;
+            return (int)(10000L*sum/Math.max(1,mass+other.mass))+
+                    10000*Math.abs(spanQ8-other.spanQ8)/Math.max(spanQ8,other.spanQ8);
         }
     }
 
     final String[] steps;
-    final boolean returnTrip;
-    final int holds;
-    final int[] spans;
+    final int holds,pgxpSteps,subpixelSteps;
+    final double[] spans;
 
-    private IdleLoop(Pose[] poses,int start,int length,boolean back) {
-        returnTrip=back;
-        int n=back?2*length-2:length;
+    private IdleLoop(Pose[] poses,int start,int n) {
         steps=new String[n];
-        spans=new int[n];
+        spans=new double[n];
+        int enabled=0,precise=0;
         for (int i=0;i<n;++i) {
-            Pose pose=poses[start+(i<length?i:n-i)];
+            Pose pose=poses[start+i];
             steps[i]=pose.png;
-            spans[i]=pose.span;
+            spans[i]=pose.spanQ8/256.0;
+            if (pose.pgxp) ++enabled;
+            if (pose.subpixel) ++precise;
         }
+        pgxpSteps=enabled;
+        subpixelSteps=precise;
         int same=0;
         for (int i=0;i<n;++i) {
             int next=(i+1)%n;
@@ -56,27 +68,25 @@ final class IdleLoop {
         holds=same;
     }
 
-    // Score the whole candidate. A large change immediately undone by the
-    // next frame travels far but ends near its starting point. Also penalize
-    // isolated jumps. Typical step size is fixed for the entire burst so
-    // shaking inside a candidate cannot make its own seam look better.
-    private static double roughness(int[][] d,int a,int b,boolean back,double typical) {
-        long path=0,net=0;
-        int peak=0;
+    // A change immediately undone by the next frame travels far but ends
+    // near its starting point. Check the whole clip and the cut in particular.
+    private static double roughness(int[][] d,int a,int b,double typical) {
+        int path=0,net=0,peak=0,turn=0;
         for (int i=a;i<b;++i) {
-            int prev=i>a?i-1:back?a:b-1;
-            int next=i+1<b?i+1:back?b-1:a;
-            int step=d[i][next];
+            int prev=i>a?i-1:b-1;
+            int next=i+1<b?i+1:a;
+            int step=d[i][next],travel=d[prev][i]+step;
             peak=Math.max(peak,step);
-            path+=d[prev][i]+step;
+            path+=travel;
             net+=d[prev][next];
+            if (i==a || i==b-1) turn+=travel-d[prev][next];
         }
         if (path==0) return Double.POSITIVE_INFINITY;
-        return 1.0-(double)net/path+0.05*Math.max(0,peak/typical-2);
+        return 1.0-(double)net/path+0.05*Math.max(0,peak/typical-2)+0.15*turn/typical;
     }
 
     static IdleLoop choose(Pose[] poses,int count) {
-        if (count<MIN/2+1) return null;
+        if (count<MIN) return null;
         int[] adjacent=new int[count-1],bytes=new int[count+1];
         int[][] d=new int[count][count];
         int moving=0;
@@ -91,14 +101,23 @@ final class IdleLoop {
         double typical=adjacent[moving/2];
         int start=0,length=0;
         double best=Double.POSITIVE_INFINITY;
-        // Match both sides of the cut. Give a slight preference to longer
-        // real sequences and require a full second of playback in both modes.
-        for (int n=count-3;n>=MIN;--n) {
-            for (int a=1,b=a+n;b+1<count;++a,++b) {
-                if (bytes[b]-bytes[a]>MAX_CHARS || d[a][b-1]>typical*2) continue;
-                double error=(d[a-1][b-1]+2*d[a][b]+d[a+1][b+1])/(4*typical);
-                if (error>0.8) continue;
-                double score=error+roughness(d,a,b,false,typical)+0.2*(LIMIT-n)/LIMIT;
+        // Accept some camera drift, but don't cut across a hard change of
+        // pose or magnification. A one-way pan can leave only the still.
+        for (int n=Math.min(count,MAX);n>=MIN;--n) {
+            for (int a=0,b=n;b<=count;++a,++b) {
+                int jump=d[b-1][a];
+                if (bytes[b]-bytes[a]>MAX_CHARS || jump>Math.min(3000,3*typical+150)) continue;
+                int first=poses[a].spanQ8,last=poses[b-1].spanQ8;
+                if (Math.abs(first-last)*10>Math.max(first,last)) continue;
+                // Match the motion on both sides, since a single silhouette
+                // can occur on opposite strokes. At a capture boundary use
+                // a neutral one-step cost for each missing observation.
+                double before=a>0?d[a-1][b-1]:typical;
+                double at=b<count?d[a][b]:typical;
+                double after=b+1<count?d[a+1][b+1]:typical;
+                double error=(before+2*at+after)/(4*typical);
+                double score=error+roughness(d,a,b,typical)+0.2*Math.max(0,jump/typical-1)+
+                        0.3*(MAX-n)/MAX;
                 if (score<best) {
                     best=score;
                     start=a;
@@ -106,22 +125,6 @@ final class IdleLoop {
                 }
             }
         }
-        if (length!=0) return new IdleLoop(poses,start,length,false);
-
-        // A moving camera may never return to the same view. Turn around
-        // near slow poses without doubling the endpoints or exceeding budget.
-        for (int n=Math.min(count,LIMIT/2+1);n>=MIN/2+1;--n) {
-            for (int a=count-n,b=count-1;a>=0;--a,--b) {
-                if (bytes[b+1]-bytes[a]+bytes[b]-bytes[a+1]>MAX_CHARS) continue;
-                double edge=(d[a+1][a]+d[b][b-1])/(2*typical);
-                double score=edge+roughness(d,a,b+1,true,typical)+0.2*(LIMIT-2*n+2)/LIMIT;
-                if (score<best) {
-                    best=score;
-                    start=a;
-                    length=n;
-                }
-            }
-        }
-        return length==0?null:new IdleLoop(poses,start,length,true);
+        return length==0?null:new IdleLoop(poses,start,length);
     }
 }

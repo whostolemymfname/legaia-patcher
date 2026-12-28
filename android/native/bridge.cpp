@@ -113,12 +113,12 @@ extern "C" JNIEXPORT void JNICALL JNI(portraitWatch)(JNIEnv*,jclass,jint slots) 
 }
 extern "C" JNIEXPORT jintArray JNICALL JNI(portraitPixels)(JNIEnv* env,jclass,jint slot) {
     constexpr auto count=MIST_FACE_SIZE*MIST_FACE_SIZE;
-    // One worker. Keep the original projected extent paired with its pixels.
-    static uint32_t pixels[count+1];
-    pixels[count]=mistfall_portrait(slot,pixels,count);
+    // One worker. Pair each pose with its projected span (Q8) and PGXP flags.
+    static uint32_t pixels[count+2];
+    pixels[count]=mistfall_portrait(slot,pixels,count,&pixels[count+1]);
     if (!pixels[count]) return nullptr;
-    auto result=env->NewIntArray(count+1);
-    if (result) env->SetIntArrayRegion(result,0,count+1,reinterpret_cast<const jint*>(pixels));
+    auto result=env->NewIntArray(count+2);
+    if (result) env->SetIntArrayRegion(result,0,count+2,reinterpret_cast<const jint*>(pixels));
     std::memset(pixels,0,sizeof(pixels));
     return result;
 }

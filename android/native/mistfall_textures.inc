@@ -5,6 +5,7 @@
 #include <encodings/xxh3.h>
 #include <libretro.h>
 #include "mistfall_textures.h"
+#include "pgxp.h"
 
 enum { MIST_MAX_WRITES = 2048, MIST_SLOTS = 2 * MIST_MAX_WRITES, MIST_PAGES = 32 * 3 };
 typedef struct {

@@ -21,16 +21,35 @@
 #define GPU_DRAW_MODE_TEXTURE_PAGE_MASK 31u
 #define GPU_PALETTE_X(p) (((p)&63u)*16u)
 #define GPU_PALETTE_Y(p) (((p)>>6)&511u)
-static struct { struct { unsigned mode,palette; } draw_mode; } g_gpu;
+static struct { struct { unsigned mode,palette; } draw_mode; int drawing_offset_x,drawing_offset_y; } g_gpu;
+static struct { unsigned gpu_pgxp_enable; } g_settings;
 static struct { unsigned frame_number; } g_system;
 static struct { uint16_t ram[512][1024]; uint8_t valid[512][1024]; } mirror,*mf=&mirror;
 static uint32_t packet[12];
 static unsigned length;
 #define GPU_FIFO_PEEK(i) (assert((i)<length),packet[i])
+#define FIFO_PEEK(fifo,i) (((uint64_t)(0x80001200u+4*(i))<<32) | GPU_FIFO_PEEK(i))
+static int lookups,precision;
+static float source_x[12],source_y[12];
+static int pgxp_get_precise_vertex(uint32_t address,uint32_t value,int x,int y,float *px,float *py,float *w)
+{
+    unsigned i=(address-0x80001200u)/4;
+    assert(i<length && packet[i]==value);
+    assert(x==(int16_t)value+g_gpu.drawing_offset_x && y==(int16_t)(value>>16)+g_gpu.drawing_offset_y);
+    ++lookups;
+    *px=(float)x; *py=(float)y; *w=1;
+    if (precision==1 && x-g_gpu.drawing_offset_x==32) *px+=0.375f;
+    if (precision==2) *py+=1000; /* Stale match. */
+    if (precision==3) {
+        *px=source_x[i]+g_gpu.drawing_offset_x;
+        *py=source_y[i]+g_gpu.drawing_offset_y;
+    }
+    return 0; /* Valid XY can lack a depth value. */
+}
 #include "../native/mistfall_portrait.inc"
 
 enum { SIZE=MIST_FACE_SIZE*MIST_FACE_SIZE };
-static uint32_t pixels[SIZE];
+static uint32_t pixels[SIZE],flags;
 
 static void select_slot(unsigned slot)
 {
@@ -63,7 +82,23 @@ static void strips(unsigned count,unsigned command)
 static int read_pose(unsigned slot)
 {
     ++g_system.frame_number;
-    return mistfall_portrait(slot,pixels,SIZE);
+    return mistfall_portrait(slot,pixels,SIZE,&flags);
+}
+
+/* A rigid strip array moving by a fraction of a game pixel. The PS1
+ * rounds different edges at different times. PGXP tracks the true XY. */
+static void rigid(float offset)
+{
+    for (int i=0;i<8;i++) {
+        packet[0]=0x2d000000; length=1;
+        for (int j=0;j<4;j++) {
+            float x=50.25f+(i+(j&1))*5.4375f+offset, y=(j>>1)*50+60.25f;
+            source_x[length]=x; source_y[length]=y;
+            packet[length++]=(unsigned)x|((unsigned)y<<16);
+            packet[length++]=0x0302;
+        }
+        mf_portrait_draw(packet[0]);
+    }
 }
 
 int main(void)
@@ -116,18 +151,18 @@ int main(void)
 
     mistfall_portrait_watch(0x81);
     strips(8,quad);
-    assert(!mistfall_portrait(0,pixels,SIZE)); /* Still submitting this frame. */
+    assert(!mistfall_portrait(0,pixels,SIZE,&flags)); /* Still submitting this frame. */
     select_slot(7);
     strips(8,shaded);
     ++g_system.frame_number;
-    assert(!mistfall_portrait(8,pixels,SIZE));
-    assert(!mistfall_portrait(0,NULL,SIZE));
-    assert(!mistfall_portrait(0,pixels,SIZE-1));
-    assert(mistfall_portrait(0,pixels,SIZE));
+    assert(!mistfall_portrait(8,pixels,SIZE,&flags));
+    assert(!mistfall_portrait(0,NULL,SIZE,&flags));
+    assert(!mistfall_portrait(0,pixels,SIZE-1,&flags));
+    assert(mistfall_portrait(0,pixels,SIZE,&flags));
     assert(!pixels[0] && !pixels[SIZE-1]);
     assert(pixels[64*128+64]==0xffff0000);
-    assert(!mistfall_portrait(0,pixels,SIZE));
-    assert(mistfall_portrait(7,pixels,SIZE));
+    assert(!mistfall_portrait(0,pixels,SIZE,&flags));
+    assert(mistfall_portrait(7,pixels,SIZE,&flags));
     assert(pixels[15*128+10]==0xff0000ff);
     assert(!pixels[112*128+14]); /* Triangles cover only half of each strip. */
     strips(8,quad);
@@ -138,15 +173,37 @@ int main(void)
         mistfall_portrait_watch(1u<<7);
         assert(!read_pose(7));
         strips(8,i%2 ? shaded : quad);
-        assert(read_pose(7)==64);
+        assert(read_pose(7)==64*256);
         assert((pixels[112*128+14]!=0)==(i%2==0));
     }
     mistfall_portrait_watch(1u<<7);
     strips(8,quad);
     for (unsigned i=0;i<8;++i)
         for (unsigned j=0;j<4;++j) mf_poses[7].polys[i].vertex[j].x*=2;
-    assert(read_pose(7)==128); /* Both normalize to a 128px tile. */
-    assert(!mf_wanted);
-    puts("Portrait pass OK: packet filtering, frame boundaries, reset, VRAM validity, independent poses and repeated capture.");
+    assert(read_pose(7)==128*256); /* Both normalize to a 128px tile. */
+    assert(!mf_wanted && !flags && !lookups);
+
+    g_gpu.drawing_offset_x=19; g_gpu.drawing_offset_y=-43;
+    g_settings.gpu_pgxp_enable=1;
+    for (precision=0;precision<=2;precision++) {
+        mistfall_portrait_watch(1u<<7);
+        strips(8,quad);
+        assert(read_pose(7)==64*256+(precision==1?96:0));
+        assert(lookups==(precision+1)*32);
+        assert(flags==(precision==1?MIST_POSE_PGXP|MIST_POSE_SUBPIXEL:MIST_POSE_PGXP));
+    }
+    uint32_t baseline[SIZE];
+    for (int enabled=0;enabled<=1;enabled++) {
+        g_settings.gpu_pgxp_enable=enabled;
+        mistfall_portrait_watch(1u<<7); rigid(0);
+        assert(read_pose(7)==50*256);
+        memcpy(baseline,pixels,sizeof(pixels));
+        mistfall_portrait_watch(1u<<7); rigid(0.625f);
+        assert(read_pose(7)==50*256);
+        assert((memcmp(baseline,pixels,sizeof(pixels))==0)==enabled);
+        assert(flags==(enabled?MIST_POSE_PGXP|MIST_POSE_SUBPIXEL:0));
+    }
+    assert(!read_pose(7) && !flags);
+    puts("Portrait pass OK: capture, PGXP address and offsets, fractional XY without depth, fallback and rigid translation.");
     return 0;
 }

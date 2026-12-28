@@ -102,7 +102,7 @@ const shifted=Array(30).fill(pose),spans=Array(30).fill(64);
 setPortraits({0:shifted,spans});
 assert.deepEqual(MistDashboard.portraitLock(),{state:'pending'});
 assert.equal(MistDashboard.poseCount(foe),30);
-for(const invalid of [spans.slice(1),...[5,385,6.5,'1" onload="bad'].map(x=>[x,...spans.slice(1)]),null]){
+for(const invalid of [spans.slice(1),...[5,385,6.1,NaN,Infinity,'1" onload="bad'].map(x=>[x,...spans.slice(1)]),null]){
  setPortraits({0:shifted,spans:invalid});
  assert.equal(MistDashboard.poseCount(foe),1);
  assert.equal(MistDashboard.portraitLock().state,'failed');
@@ -115,7 +115,7 @@ setPortraits({0:pose});
 assert.equal(MistDashboard.portraitLock(),undefined);
 // A changing arm span must not rescale the body. Check every side of
 // the union, including asymmetric poses and the extreme legal spans.
-const {framing,movement,silhouette}=require('./dashboard.js');
+const {framing,movement,silhouette,edgeProbe}=require('./dashboard.js');
 const rgba=new Uint8ClampedArray(128*128*4);
 assert.throws(()=>silhouette(rgba));
 rgba[3]=255;rgba[4*3+3]=85;
@@ -133,7 +133,27 @@ for(const extents of [[64,90,80,73],[6,288,384,6],[65,65,65,65]]){
  });
  assert.deepEqual(movement(locked),{mean:0,peak:0,join:0});
 }
-setPortraits({0:Array(61).fill(pose)});
+// Center and outer bounds can stay fixed while a thin feature shifts.
+function edgeRun(...frames){
+ const e=edgeProbe();
+ for(const points of frames){
+   const data=new Uint8Array(128*128*4);
+   for(const [x,y,a=255] of points)data[(y*128+x)*4+3]=a;
+   e.add(data);
+ }
+ return e.finish();
+}
+const fixed=[[0,0],[127,127]],x=[...fixed,[20,50],[80,50]],y=[...fixed,[23,54],[77,46]];
+assert.deepEqual(edgeRun(x,y,x),{mean:333,peak:500,join:0});
+assert.deepEqual(edgeRun(x,x,y),{mean:333,peak:500,join:500});
+assert.deepEqual(edgeRun([[0,0]],[[127,127]]),{mean:17961,peak:17961,join:17961});
+assert.deepEqual(edgeRun([[2,2],[4,2,127]],[[2,2,128]]),{mean:0,peak:0,join:0});
+assert.throws(()=>edgeRun([]));
+setPortraits({0:Array(90).fill(pose),spans:Array(90).fill(64.25)});
+assert.equal(MistDashboard.poseCount(foe),90);
+assert.equal(MistDashboard.portraitLock().state,'pending');
+assert.match(portraitHTML(foe),/--poses:90;--cycle:3000ms/);
+setPortraits({0:Array(91).fill(pose)});
 assert.equal(MistDashboard.poseCount(foe),0);
 setPortraits(null);
 assert.equal(portrait(foe),'gimard');

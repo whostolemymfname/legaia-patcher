@@ -31,7 +31,7 @@ globalThis.MistDashboard=(()=>{
  // Match verified species only. Slots and max HP can be shared by different foes.
  // Match the 2-frame capture stride on the US (60 Hz) game. The battle
  // recorder and HP updates keep their separate quarter-second cadence.
- const portraitFPS=30, maxPoses=60, maxPoseChars=900000;
+ const portraitFPS=30, maxPoses=90, maxPoseChars=900000;
  let faces=Object.create(null),calibration=null,revision=0;
  function setPortraits(images){
    if(!images&&!Object.keys(faces).length)return;
@@ -48,7 +48,7 @@ globalThis.MistDashboard=(()=>{
    if(spans!==undefined){
      const frames=faces[slots[0]];
      if(slots.length===1&&frames.length>1&&Array.isArray(spans)&&spans.length===frames.length
-        &&spans.every(v=>Number.isInteger(v)&&v>=6&&v<=384)){
+        &&spans.every(v=>Number.isFinite(v)&&v>=6&&v<=384&&Number.isInteger(v*256))){
        calibration={spans:spans.slice(),report:{state:'pending'}};
      }else{
        for(const slot of slots)faces[slot]=faces[slot].slice(0,1);
@@ -100,16 +100,83 @@ globalThis.MistDashboard=(()=>{
    });
    return {zoom,transforms};
  }
+ function summarize(jumps){
+   // Hundredths of a tile pixel. Index zero is the last-to-first transition.
+   return {mean:Math.round(100*jumps.reduce((a,b)=>a+b,0)/jumps.length),
+     peak:Math.round(100*Math.max(...jumps)),join:Math.round(100*jumps[0])};
+ }
  function movement(poses){
-   let sum=0,peak=0,join=0;
-   poses.forEach((p,i)=>{
+   return summarize(poses.map((p,i)=>{
      const prev=poses[(i+poses.length-1)%poses.length];
-     const d=Math.hypot(p.x-prev.x,p.y-prev.y);
-     if(!i)join=d;
-     peak=Math.max(peak,d);sum+=d;
-   });
-   // Hundredths of a portrait pixel, including the last-to-first transition.
-   return {mean:Math.round(100*sum/poses.length),peak:Math.round(100*peak),join:Math.round(100*join)};
+     return Math.hypot(p.x-prev.x,p.y-prev.y);
+   }));
+ }
+ // Keep the full outline, including narrow moving parts that leave the
+ // centroid and bounding box unchanged. Use a rolling three-frame buffer.
+ function edgeProbe(){
+   const area=side*side,empty=2*area;
+   const first=new Uint16Array(area),a=new Uint16Array(area),b=new Uint16Array(area);
+   const column=new Uint16Array(area),sites=new Uint8Array(side),starts=new Float64Array(side);
+   let prev=null;
+   const jumps=[0];
+   // Exact squared distance to the nearest pixel with at least half opacity.
+   // First find vertical distances. Then take the lower envelope of the
+   // parabolas (x-site)^2 + verticalSquared[site] across each row.
+   function distances(data,out){
+     for(let x=0;x<side;x++){
+       let nearest=-2*side;
+       for(let i=x,y=0;i<area;i+=side,y++){
+         if(data[i*4+3]>=128)nearest=y;
+         column[i]=nearest<0?empty:(y-nearest)**2;
+       }
+       nearest=3*side;
+       for(let i=area-side+x,y=side-1;i>=0;i-=side,y--){
+         if(!column[i])nearest=y;
+         if(nearest<side)column[i]=Math.min(column[i],(nearest-y)**2);
+       }
+     }
+     for(let row=0;row<area;row+=side){
+       let last=-1;
+       for(let x=0;x<side;x++){
+         if(column[row+x]===empty)continue;
+         let start=-Infinity;
+         while(last>=0){
+           const q=sites[last];
+           start=(column[row+x]+x*x-column[row+q]-q*q)/(2*(x-q));
+           if(start>starts[last])break;
+           last--;
+         }
+         sites[++last]=x;starts[last]=start;
+       }
+       if(last<0)throw Error('Empty outline');
+       for(let x=0,k=0;x<side;x++){
+         while(k<last&&starts[k+1]<=x)k++;
+         const q=sites[k];
+         out[row+x]=column[row+q]+(x-q)**2;
+       }
+     }
+   }
+   function shift(left,right){
+     // Both directions count, so a wing folding in is measured like one opening.
+     let peak=0;
+     for(let i=0;i<area;i++){
+       if(!left[i])peak=Math.max(peak,right[i]);
+       else if(!right[i])peak=Math.max(peak,left[i]);
+     }
+     return Math.sqrt(peak);
+   }
+   return {
+     add(data){
+       const next=!prev?first:prev===a?b:a;
+       distances(data,next);
+       if(prev)jumps.push(shift(prev,next));
+       prev=next;
+     },
+     finish(){
+       jumps[0]=shift(prev,first);
+       return summarize(jumps);
+     }
+   };
  }
  function tile(){
    const c=document.createElement('canvas');
@@ -119,7 +186,7 @@ globalThis.MistDashboard=(()=>{
  async function calibrate(batch,images){
    await Promise.all(images.map(img=>img.decode()));
    const scan=tile().getContext('2d',{willReadFrequently:true});
-   const before=[],after=[],tiles=[];
+   const before=[],after=[],tiles=[],rawEdges=edgeProbe(),lockedEdges=edgeProbe();
    for(let i=0;i<images.length;i++){
      if(i%6===0)await new Promise(requestAnimationFrame);
      if(batch!==calibration)return;
@@ -127,7 +194,8 @@ globalThis.MistDashboard=(()=>{
      if(img.naturalWidth!==side||img.naturalHeight!==side)throw Error('Unexpected portrait size');
      scan.clearRect(0,0,side,side);
      scan.drawImage(img,0,0);
-     before.push(silhouette(scan.getImageData(0,0,side,side).data));
+     const data=scan.getImageData(0,0,side,side).data;
+     before.push(silhouette(data));rawEdges.add(data);
    }
    const {zoom,transforms}=framing(before,batch.spans);
    for(let i=0;i<images.length;i++){
@@ -138,12 +206,15 @@ globalThis.MistDashboard=(()=>{
      ctx.setTransform(k,0,0,k,dx,dy);
      ctx.drawImage(images[i],0,0);
      // Measure actual raster output, including resampling and rounding.
-     const p=silhouette(ctx.getImageData(0,0,side,side).data);
+     const data=ctx.getImageData(0,0,side,side).data;
+     const p=silhouette(data);
+     lockedEdges.add(data);
      if(!p.l||!p.t||p.r===side||p.b===side)throw Error('Clipped portrait');
      after.push(p);tiles.push(c);
    }
    batch.report={state:'locked',steps:images.length,scaleMilli:Math.round(zoom*1000),
-     before:movement(before),after:movement(after)};
+     before:movement(before),after:movement(after),
+     edges:{before:rawEdges.finish(),after:lockedEdges.finish()}};
    return tiles;
  }
  // Cards and the expanded view share one calibration. Never start a broken
@@ -248,6 +319,6 @@ globalThis.MistDashboard=(()=>{
      }
    };
  }
- if(typeof module!=='undefined')module.exports={framing,movement,silhouette};
+ if(typeof module!=='undefined')module.exports={framing,movement,silhouette,edgeProbe};
  return Object.freeze({create,conditions,portrait,portraitHTML,setPortraits,preparePortrait,portraitFPS,portraitLock:()=>calibration?.report,poseCount:m=>faces[m.modelSlot]?.length||0});
 })();

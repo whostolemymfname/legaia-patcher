@@ -18,13 +18,25 @@ From the repository root, run `node companion-test.cjs` to exercise the platform
 
 The build also runs `BattleLogTest` and `BattleRecorderTest`. They cover synthetic game memory, marks, rolling limits, failed image requests, late callbacks and ZIP output. Recording runs on the emulation worker between frames. The optional Android image source uses PixelCopy on the game surface only, with a two-second timeout. JPEG compression and ZIP writing run off the emulation thread. See [battle report fields and the offline checker](../COMPANION.md#comparing-the-dashboard-with-the-game).
 
-The build runs `node combat-test.cjs` for the portable planner, `node ledger-test.cjs` for combat and reward tracking, `node bestiary-test.cjs` for saved aggregates, plus the JVM monster-slot and portrait lifetime tests. The portrait session waits 45 emulated frames before sampling every two frames for up to 60 requests. [IdleLoop](src/com/mistfall/legaia/IdleLoop.java) compares 16 × 16 block summaries of the projected poses. It compares the seam to the median nonzero change in the whole burst and penalizes large jumps and rapid reversals inside each candidate. The selected 30–60 step loop can play forward or forward and back. All repeated images count toward the 900,000-character limit. The native pass returns the projected longest side before fitting each PNG. The JNI buffer carries 128 × 128 ARGB pixels followed by this span. The session keeps spans paired with images through any holds or reversal.
+The build runs `node combat-test.cjs` for the portable planner, `node ledger-test.cjs` for combat and reward tracking, `node bestiary-test.cjs` for saved aggregates, plus the JVM monster-slot and portrait lifetime tests. The portrait session waits 45 emulated frames before sampling every two frames for up to 120 requests. [IdleLoop](src/com/mistfall/legaia/IdleLoop.java) compares 16 × 16 block summaries and projected spans to score the cut and the rest of each candidate. Only consecutive forward sequences of 30–90 steps are eligible. The capture budget is 1,800,000 base64 characters. The selected strip, counting every hold, must fit 900,000. A poor match leaves the original still.
+
+The portrait hook peeks at the full GPU FIFO word and uses the same PGXP XY lookup as the hardware renderer. A missing depth value can still yield precise XY. The hook removes the framebuffer offset, falls back on integer coordinates for unavailable or implausible results and preserves fractions through rasterization. Each JNI array holds 128 × 128 ARGB pixels, then the longest projected side in 1/256-pixel units and two flag bits for PGXP and observed subpixel use.
 
 [The dashboard](../dashboard.js) undoes the per-image zoom and fits a single frame around every silhouette relative to its alpha-weighted center. It measures the source and final tile pixels in small batches and reuses the output across views. See [portrait measurements](../COMPANION.md#portrait-lock-measurements). A completed loop goes to the WebView on the next 250 ms dashboard update. Only a visible companion and one eligible enemy allow extra captures during the wide Begin / Run prompt (US flow 0x1e). The active seat is ignored during this group prompt. Exercise the native polygon pass separately with a C compiler from the repository root.
 
 ```sh
 cc -std=c11 -Wall -Wextra -Werror android/tests/portrait-test.c -o /tmp/mistfall-portrait
 /tmp/mistfall-portrait
+```
+
+To exercise the actual PGXP lookup on a Linux host after preparing the pinned core, run this from the repository root.
+
+```sh
+src=$(echo android/build/swan/swanstation-*/src)
+cc -std=gnu11 -O2 -ffunction-sections -fdata-sections -I"$src" -I"$src/core" \
+  -I"$src/../dep/libretro-common/include" android/tests/portrait-pgxp-test.c \
+  "$src/core/pgxp.c" -lm -Wl,--gc-sections -o /tmp/mistfall-pgxp
+/tmp/mistfall-pgxp
 ```
 
 These tests use synthetic memory and graphics commands. See [the device checklist](../TESTING.md) to compare the results against a real battle.
