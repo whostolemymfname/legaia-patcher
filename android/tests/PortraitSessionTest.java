@@ -46,6 +46,18 @@ public final class PortraitSessionTest implements PortraitSession.Renderer {
         check("{\"2\":[\"x\",\"y\",\"z\"]}".equals(poses.update(single,true,false,false)));
         check(watched==0);
 
+        // A brief first Begin/Run window followed by a long close-up must
+        // leave room to collect frames at the next wide-angle prompt.
+        start();
+        check(pose("a")==null && pose("a")==null && pose(null)==null);
+        for (int i=0;i<73;i++) check(poses.update(single,true,false,false)==null && watched==0);
+        check(poses.diagnostics().equals("{\"attempts\":4,\"empty\":1,\"repeats\":1,\"best\":1}"));
+        check(pose(null)==null && pose("x")==null && pose("y")==null && pose("z")==null);
+        check("{\"2\":[\"x\",\"y\",\"z\"]}".equals(poses.update(single,true,false,false)));
+        check(poses.diagnostics().contains("\"best\":3"));
+        poses.clear();
+        check(poses.diagnostics().equals("{\"attempts\":0,\"empty\":0,\"repeats\":0,\"best\":0}"));
+
         // Unchanging models and failed captures must fall back to the still
         // and stop requesting frames, even when the player waits indefinitely.
         start();

@@ -2,11 +2,11 @@
 
 [Download Mistfall.apk](https://github.com/whostolemymfname/mistfall-legaia-patcher/raw/refs/heads/thor-native/dist/Mistfall.apk) · [Changes](CHANGELOG.md) · [Device checks](TESTING.md)
 
-This is **0.5.0-alpha.14** for ARM64 Android. The integrated player updates in place. Mistfall includes SwanStation, the PS1 emulator, and OpenBIOS. Supply your own US Legend of Legaia disc image. No separate emulator, network commands, folder link or cheat import is needed.
+This is **0.5.0-alpha.14.1** for ARM64 Android. The integrated player updates in place. Mistfall includes SwanStation, the PS1 emulator, and OpenBIOS. Supply your own US Legend of Legaia disc image. No separate emulator, network commands, folder link or cheat import is needed.
 
-**Updating from Alpha 10 through 13.1** — Back up your memory card, quit the game and tap **Update → Download update → Install update** on Play. Android handles the final install.
+**Updating from Alpha 10 through 14** — Back up your memory card, quit the game and tap **Update → Download update → Install update** on Play. Android handles the final install.
 
-**Updating from Alpha 9 or earlier** — Back up your card and quit the game. Your updater uses the previous repository name. Install the APK linked above over the built-in player so Android keeps your saves and gallery. Confirm **v0.5.0-alpha.14** on Play. Future checks use **Update → Download update → Install update** at the new repository.
+**Updating from Alpha 9 or earlier** — Back up your card and quit the game. Your updater uses the previous repository name. Install the APK linked above over the built-in player so Android keeps your saves and gallery. Confirm **v0.5.0-alpha.14.1** on Play. Future checks use **Update → Download update → Install update** at the new repository.
 
 ## First launch
 
@@ -24,7 +24,7 @@ Choose **Settings → Preview battle** to try a simulated fight. Tap **Field** f
 
 - Use the D-pad or left stick, Start, Select and the shoulder buttons. Android A, B, X and Y map to Cross, Circle, Square and Triangle. Button labels can differ with the Thor's controller layout. Turn on the touch pad in Settings if needed.
 - On a usable second display, **Party** and **Arts** appear below the game. Tap a hero's Arts to see AP costs. Swipe between the two views. **Pause** stops the game. **Single** brings the companion back to the game display.
-- The top-screen Menu/Pause button starts hidden. Turn on **Floating button** in Settings to restore it. On one screen, swipe horizontally across the game or use Android Back to pause and view Party. Swipe right on Party or tap **Back to game** to resume. You can select **Settings → Single screen** before launching.
+- The top-screen Menu/Pause button starts hidden. Turn on **Floating button** in Settings to restore it. On one screen, swipe horizontally across the game or use Android Back to pause and view Party. Swipe right on Party or tap **Resume**. You can select **Settings → Single screen** before launching.
 - During play, check the battery next to **Arts** on either companion layout. A gold bolt means Android reports charging. At 20% or below the indicator turns amber unless charging. It stays hidden when the reading is unavailable.
 - In dual mode, **Settings → Dim lower screen → After 1 min** darkens only the companion after one minute without touch during play. A touch wakes it and operates the control you tap. Pause and opening Settings restore the normal view. This option starts off.
 - **Change speed now.** Tap the number beside **≫** and choose 1.5×, 2×, 3×, 4×, 6×, 8× or 10×. Picking a speed resumes play. Select **1×** to restore normal speed and audio. The speed percentage shows what your device actually achieves in the current scene.
@@ -45,9 +45,10 @@ On **Party**, the lower screen follows the fight. The top screen stays clear. On
 - Look for **New Art learned** when the game adds a tracked Art. **Victory** shows the new moves and their directions alongside your rewards and level changes. A dash means the gain is unknown or pending. **Last win** on Party keeps the recap until the next fight or the end of the session. To see a sample from home, use **Settings → Preview battle → Victory**.
 - Open **Settings → Bestiary** for local counts across saves. Seen counts individuals and Wins counts victorious battles per species. Two identical enemies in one win add two sightings and one win. The HP range covers observed maximums. Preview battles never count.
 - Tap an enemy, then tap the picture to zoom. **In-game model** uses temporary poses drawn during combat. **Illustration** is the Gimard fallback. An icon means no picture was available. Duplicates can share a picture. Names, model matching and attack-bar readings are experimental on the US disc.
-- For movement, keep **Party** open on the Thor, stop fast-forward and wait a few seconds on a command against a lone enemy. Check **Idle poses** in its details. **Settings → Companion layout → Enemy portraits** switches between **Idle loop** and **Still**. The paused single-screen companion uses a still.
+- For movement, keep **Party** open on the Thor, stop fast-forward and wait about three seconds on **Begin / Run** against a lone enemy. Choose Begin after the animation starts or continue playing to keep the still. Check **Idle poses** in its details. **Settings → Companion layout → Enemy portraits** switches between **Idle loop** and **Still**. The paused single-screen companion uses a still.
 - Tap an enemy or a hero's portrait to see their full readings. In dual mode the details follow changes while the game runs. Tap **Done** to go back. Tap **Arts** on a hero for their moves.
 - Red and green numbers show the net HP lost or gained in about 1.6 seconds. Several attacks can add up, especially during fast-forward. The gold outline shows command selection or action when recognized.
+- **Settings → Companion layout → Combat opacity** changes panel backgrounds without dimming labels or portraits. Choose **85%**, **92%** (default) or **100%**.
 - **Settings → Companion layout** offers **Live Arts**, **Party first** or **Enemy HP**, **Detailed** or **Compact** cards, larger type, optional HP changes and texture display preferences. The same settings work inside the preview. Mistfall remembers them locally.
 - With **Texture stats → Auto**, the counters collapse during a battle. **Original / HD** stays accessible. Use the chevron to keep a full or compact row, or select **Auto** again in Companion layout.
 

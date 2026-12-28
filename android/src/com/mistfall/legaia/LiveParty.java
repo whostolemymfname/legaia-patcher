@@ -208,18 +208,16 @@ final class LiveParty {
         return null;
     }
 
-    private static boolean details(StringBuilder json,String name,byte[] stats,byte[] ctx,int seat) {
+    private static void details(StringBuilder json,String name,byte[] stats,byte[] ctx,int seat) {
         if (name!=null) json.append(",\"name\":\"").append(name).append('"');
-        if (ctx==null) return false;
+        if (ctx==null) return;
         // Only named, unambiguous status flags. Rot combines three limb flags.
         int mask=u16(stats,0x16e-0x14c)&0x1c3f;
         if (mask!=0) json.append(",\"status\":").append(mask);
         String turn=phase(ctx,seat);
         if (turn!=null && u16(stats,0)>0 && (mask&4)==0) {
             json.append(",\"turn\":\"").append(turn).append('"');
-            return "command".equals(turn);
         }
-        return false;
     }
 
     private static void numbers(StringBuilder json,byte[] data,int offset,int count) {
@@ -427,7 +425,7 @@ final class LiveParty {
                 .append(",\"frames\":").append(u32(field,0))
                 .append(",\"gold\":").append(gold).append(",\"party\":[");
         int added = 0;
-        boolean selecting=false;
+        boolean livingHero=false;
         // Battle setup may seed all three default seat IDs (FUN_80055B20).
         // Respect the combatant count and the field roster before following a
         // pointer. Keep the original seat index so reorders still map to the
@@ -452,7 +450,8 @@ final class LiveParty {
                     .append(",\"mp\":").append(mp).append(",\"maxMp\":").append(mpMax);
             if (ap <= 100) json.append(",\"ap\":").append(ap);
             String name=label(RECORD+STRIDE*id+0x2a7,9);
-            selecting|=details(json,HERO[id].equals(name)?null:name,stats,groups,seat);
+            if (battle && hp>0 && (u16(stats,34)&4)==0) livingHero=true;
+            details(json,HERO[id].equals(name)?null:name,stats,groups,seat);
             int learned=learnedArts(json,id);
             progress(json,id,level,!battle);
             if (battle) attack(json,stats,groups,context,heap(pointers,seat*4),seat,id,learned);
@@ -475,7 +474,12 @@ final class LiveParty {
             if (slot>=0) {
                 json.append(",\"modelSlot\":").append(slot);
                 if (models!=null && slot<models.length && models[slot]==0) models[slot]=actor/4;
-                if (idle!=null && idle.length>0 && !paused && selecting && monsters==1
+                // The US Begin/Run prompt (flow 0x1e) uses the wide battle camera.
+                // Individual commands can point solely at the hero. Don't spend
+                // the capture budget there or treat the group prompt as a turn.
+                // The active seat at this prompt can be stale.
+                if (idle!=null && idle.length>0 && !paused && livingHero && monsters==1
+                        && (groups[6]&255)==0x1e
                         && u16(stats,0)>0 && (u16(stats,34)&4)==0) idle[0]=true;
             }
             json.append('}');

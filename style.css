@@ -475,6 +475,7 @@ body.focus[data-tab=party] .hero:before{z-index:0;background:linear-gradient(95d
 #runBar .speedPair{display:flex;align-items:stretch;flex:none}
 #runBar #fastToggle{width:42px;border-radius:9px 0 0 9px;padding:0}
 #runBar #speedMenu{border-radius:0 9px 9px 0;min-width:59px;padding:3px 7px;gap:7px;margin-left:-1px;font-variant-numeric:tabular-nums}
+#fastLabel{font-size:16px;font-weight:700;line-height:1.15;white-space:nowrap}
 #speedMenu i{height:7px;width:7px;transform:rotate(45deg) translateY(-2px);border:solid currentColor;border-width:0 1.6px 1.6px 0}
 #runBar #speedMenu.fast{background:#26443f;color:var(--mint);border-color:var(--mint)}
 #speedMenu:focus-visible,#fastToggle:focus-visible{z-index:1}

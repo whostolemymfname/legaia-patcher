@@ -49,7 +49,7 @@ body.focus[data-companion=true] #runBar #fastToggle[aria-pressed=true]{backgroun
 body[data-board=party] #opponents{order:2}
 #partyGrid,#opponents{display:grid;grid-auto-flow:column;grid-template-columns:none;grid-auto-columns:minmax(0,1fr);gap:var(--board-gap)}
 .foe,.fighter{position:relative;min-width:0;border-radius:14px;box-shadow:inset 0 1px 0 #ffeac40b,0 4px 8px #010c162e;overflow:hidden}
-.foe{color:#ff9375;border:1px solid #965351;background:linear-gradient(113deg,#421f2bfa,#201928f7 80%);
+.foe{color:#ff9375;border:1px solid #965351;background:linear-gradient(113deg,rgb(66 31 43 / var(--combat-alpha,.98)),rgb(32 25 40 / var(--combat-alpha,.97)) 80%);
  padding:clamp(10px,1.55vh,18px) var(--inset-card)}
 .foeHead,.reading,.level,.artsLink{display:flex;align-items:center}
 .foeHead{line-height:1.1;gap:9px;margin:0 0 7px}
@@ -78,7 +78,7 @@ body[data-board=party] #opponents{order:2}
 .foe[data-health=low]{border-color:#da845e}
 .foe[data-health=low] .foeHead>b{color:#ffd27d}
 .foe[data-health=low] .rail.hp{color:#ffbc68}
-.fighter{background:linear-gradient(150deg,#162b3bf7,#081827fa 71%);border:1px solid var(--rim);padding:0 var(--inset-card) var(--inset-card)}
+.fighter{background:linear-gradient(150deg,rgb(22 43 59 / var(--combat-alpha,.97)),rgb(8 24 39 / var(--combat-alpha,.98)) 71%);border:1px solid var(--rim);padding:0 var(--inset-card) var(--inset-card)}
 .fighter.flame{--face:var(--art-vahn);--accent:#ffb586;--wash:#814136;--rim:#9d6b50;--zoom:1.52;--top:22%}
 .fighter.wind{--face:var(--art-noa);--accent:#8ce8c8;--wash:#246658;--rim:#427f77;--zoom:1.55;--top:18%}
 .fighter.storm{--face:var(--art-gala);--accent:#c9b0ff;--wash:#55447f;--rim:#76609a;--zoom:1.55;--top:12%}
@@ -133,7 +133,13 @@ body[data-board=party] #opponents{order:2}
 }
 
 /* Keep the focal point in the part of the background above the meters. */
+/* Paint only the surfaces. Text, HP bars, faces and input arrows stay opaque. */
+body[data-board=battle],body[data-board=party]{--combat-alpha:.92}
+body[data-combat-opacity="85"]{--combat-alpha:.85}
+body[data-combat-opacity="100"]{--combat-alpha:1}
 body.focus[data-companion=true][data-tab=party][data-board=battle]{background:#0c101c}
+body.focus[data-companion=true][data-tab=party]:is([data-board=battle],[data-board=party]) .companionHead{
+ background:linear-gradient(180deg,#071320c2,#07132082 82%,transparent);border-radius:0 0 10px 10px}
 body.focus[data-companion=true][data-tab=party][data-board=battle]:before{display:none}
 body.focus[data-companion=true][data-tab=party][data-board=battle] .hero:before{
  display:block;inset:-145px calc(50% - 50vw) -185px;pointer-events:none;
@@ -207,14 +213,26 @@ body.focus[data-companion=true][data-tab=party][data-board=battle] .hero:after{
  body.focus[data-tab=party][data-live=true] .companionBar button .ic{display:none}
  body.focus[data-tab=party][data-live=true] #runBar{gap:3px;margin:0}
  body.focus[data-tab=party][data-live=true] #runBar #gameStatus{display:none}
- #runBar #speedMenu{min-width:38px;gap:4px;padding:3px}
- #runBar #fastToggle{width:31px}
+ #runBar #speedMenu{min-width:54px;gap:6px;padding:3px 6px}
+ #runBar #fastToggle{width:36px}
  #runBar #returnGame{gap:1px;padding-inline:4px}
- #runBar #returnGame .ic,#deviceBattery svg{display:none}
- #deviceBattery{font-size:12px;margin-left:2px}
+ #runBar #returnGame .ic{display:none}
+ #deviceBattery{font-size:12px;margin-left:3px;gap:4px}
+ #deviceBattery svg{display:block;width:22px;flex:none}
  .fighter .identity strong{font-size:17px}
  .fighter .identity .level{font-size:11px}
  .artsLink{gap:4px}
+}
+@media(orientation:landscape) and (max-width:399px){
+ body.focus[data-tab=party][data-live=true] .companionHead .companionBar button{padding-inline:3px}
+ body.focus[data-tab=party][data-live=true] #runBar #returnGame{padding-inline:3px}
+ body.focus[data-tab=party][data-live=true] .companionBar .inline{gap:2px}
+ #runBar #speedMenu{padding-inline:3px}
+ #runBar #speedMenu i{display:none}
+}
+@media(orientation:landscape) and (max-width:379px){
+ body.focus[data-tab=party][data-live=true] .companionHead{flex-direction:column;align-items:stretch;gap:0}
+ body.focus[data-tab=party][data-live=true] .companionHead #runBar{justify-content:space-between}
 }
 @media(orientation:landscape) and (max-height:386px){
  body[data-tab=party][data-companion=true]{--port-height:41px;--inset-card:7px;--board-gap:5px;--bar:5px;--read:12px;--big:16px}
@@ -369,6 +387,11 @@ button.identity{width:calc(100% + 2 * var(--inset-card));gap:0;border-radius:0;m
 @media(max-width:455px) and (orientation:landscape){
  body.focus[data-tab=party][data-live=true] .companionBar{width:auto}
  body.focus[data-tab=party][data-live=true] #runBar{flex-wrap:nowrap;width:auto}
+ #runBar #speedMenu{min-width:46px;gap:4px;padding-inline:4px}
+ #runBar #fastToggle{width:31px}
+ #fastLabel{font-size:15px}
+ #deviceBattery{gap:2px;margin-left:0}
+ #deviceBattery svg{width:18px}
  #journal #resources .ic{display:none}
  #journal #saveLabel{font-size:9px;letter-spacing:0}
  #textureStrip[data-compact=true]{display:grid;grid-template-columns:minmax(0,1fr) auto auto}

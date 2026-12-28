@@ -487,10 +487,11 @@ const boardChoices={
  layout:['Party cards','Detailed','Compact'],
  text:['Text size','Normal','Large'],
  changes:['HP changes','Show','Hide'],
+ opacity:['Combat opacity','85%','92%','100%'],
  motion:['Enemy portraits','Idle loop','Still'],
  textures:['Texture stats','Auto','Full','Compact','Hide']
 };
-const board={combat:0,layout:0,text:0,changes:0,textures:0,motion:0};
+const board={combat:0,layout:0,text:0,changes:0,textures:0,motion:0,opacity:1};
 try{
  const pref=JSON.parse(localStorage.getItem('mistfall-companion')||'{}');
  for(const k of Object.keys(board))if(Number.isInteger(pref[k])&&pref[k]>=0&&pref[k]<boardChoices[k].length-1)board[k]=pref[k];
@@ -508,7 +509,7 @@ function boardSettings(){
   `<div class="liveRow"><strong>${label}</strong><div class="choice" role="group" aria-label="${label}">${list.map((name,i)=>`<button data-board="${key}" data-choice="${i}" aria-pressed="${board[key]===i}">${name}</button>`).join('')}</div></div>`).join('');
  modal('Companion layout',`<div class="sessionPanel boardOptions">${rows}
  <p class="quiet">Live Arts follows the fighter choosing a command. It checks AP and the full attack bar, including Spirit. Enemy HP keeps the classic layout. Party first puts your heroes on top. The full Arts guide stays open until you leave it.</p>
- <p class="quiet">Idle loop uses a few poses from your game while you choose a command against one enemy. Groups, short turns and reduced motion use a still. Tap the enemy for a larger view.</p>
+ <p class="quiet">For an idle loop, wait on Begin / Run for a few seconds at normal speed against one enemy. Groups, short turns and reduced motion use a still. Tap the enemy for a larger view.</p>
  <p class="quiet">Automatic texture stats show the full row in the field and a short row during battle. Tap the arrow on the row to change it.</p>
  <div class="between flow">${live||example?'':'<button class="outline" data-action="tryParty">Preview battle</button>'}
  <button class="gold" data-action="close">Done</button></div></div>`);
@@ -523,6 +524,7 @@ function boardState(data){
  const battle=!!data?.battle,focus=battle&&board.combat!==1;
  const state=document.body.dataset;
  state.board=focus?'battle':battle?'party':data?'field':'waiting';
+ state.combatOpacity=String([85,92,100][board.opacity]);
  state.density=board.layout?'compact':'detailed';
  state.typeSize=board.text?'large':'normal';
  state.live=String(live);
@@ -1005,7 +1007,7 @@ function drawLaunch(){
       glyph.dataset.glyph=playback;
       glyph.innerHTML=icon(playback,true);
     }
-    $('playbackLabel').textContent=split?(stopped?'Resume':'Pause'):'Back to game';
+    $('playbackLabel').textContent=split&&!stopped?'Pause':'Resume';
     if($('modal').open){
       if($('modaltitle').textContent==='HD textures'){refreshScan();return}
       const detail=$('activeVideo');
@@ -1833,6 +1835,7 @@ function recordView(id){
    if(page==='party')Object.assign(view,{arts:turnInfo,board:document.body.dataset.board,scene:$('scene').textContent,
      label:$('saveLabel').textContent,changes:!board.changes,
      stats:battleInfo.live,victory:onResults?battleInfo.victory:null,
+     capture:video?.portraitCapture,
      poses:frame?.enemies?.map(MistDashboard.poseCount)||[],motion:document.body.dataset.motion==='true',
      gold:$('resources').hidden||$('wallet').hidden?null:$('wallet').textContent,
      party:Array.from($('partyGrid').children,row),enemies:Array.from($('opponents').children,row)});

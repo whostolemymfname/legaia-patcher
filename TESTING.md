@@ -1,12 +1,16 @@
-# Mistfall 0.5.0-alpha.14
+# Mistfall 0.5.0-alpha.14.1
 
-## Alpha 14 on the Thor
+## Alpha 14.1 on the Thor
 
-1. Back up the memory card and quit. Install over the existing app. Check **v0.5.0-alpha.14**, then **Settings → Preview battle → Victory**. Try **Back to battle**. The preview uses sample rewards and should leave your bestiary unchanged.
-2. In the US game, keep **Party** on the lower screen. Start a **Battle report** before a fight against one enemy. At normal speed, wait about three seconds while choosing a command. Tap the enemy and look for **In-game model** and **Idle poses**. With 3–6 poses the picture should move. Check for a jump between frames or missing polygons, then tap the picture to zoom. Try **Still** and **Idle loop**. Check that pausing stops animation.
+1. Back up the memory card and quit. Install over the existing app. Check **v0.5.0-alpha.14.1**, then **Settings → Preview battle → Victory**. Try **Back to battle**. The preview uses sample rewards and should leave your bestiary unchanged.
+2. In the US game, keep **Party** on the lower screen. Start a **Battle report** before a fight against one enemy. At normal speed, wait about three seconds on **Begin / Run**, before choosing Begin. Tap the enemy and look for **In-game model** and **Idle poses**. With 3–6 poses the picture should move. Check for a jump between frames or missing polygons, then tap the picture to zoom. Try **Still** and **Idle loop**. Check that pausing stops animation.
 3. Tap the battle timer. Compare the totals against HP lost, excluding overkill. Try learning an Art and check for the alert and badge. Compare **Victory** with the EXP, gold, level changes and moves shown in the game. Wait for rewards to settle. Check **Last win** after returning to the field.
 4. Export the report. The checker lists model pose counts and distinct idle steps. It cannot evaluate the appearance or smoothness of the loop. Try **Settings → Bestiary** again after relaunch. Two identical foes in one win should add two sightings and one win.
 5. Check a group, fast-forward, a retreat and a single-screen fight with the companion hidden. Look for stable play without repeated capture, no victory on retreat and a recap available when you swipe back after a win.
+
+6. At 538 × 469, verify the battery icon and percentage remain visible while changing 2× to 10×. Try a low battery or charging indicator. Compare 85%, 92% and 100% combat opacity. Check the lettering, portraits and HP bars stay bright. Restart and check that the saved choice returns.
+
+Alpha 14.1 desktop checks include the wide camera prompt, skipping the hero close-up, interrupted capture, repeated frames and retries. Replaying 768 samples with reconstructed result packets reproduced the recorded battle statistics and victory readings. The simulated Android bridge exercised the battery badge and speed selector on 16 screen sizes. The motion test on a physical Thor is still open.
 
 Desktop checks used the US reader fixtures and a replay of a recorded fight. Result-phase counters were reconstructed from the recording’s numeric evidence. The replay covered the 538 × 469 layout, 99 HP dealt, 56 taken, 83 seconds, three new Arts, 42 EXP, 15 G and a level-up. A separate synthetic test checked the animation timeline and reduced motion. Native tests cover repeated capture, bounded retries and the still fallback. Visual quality and performance on a physical Thor remain unverified.
 
@@ -20,7 +24,7 @@ The desktop tests use simulated memory and a browser. They cover all 45 learned 
 
 ## Other battle checks
 
-1. Back up the card, quit and install the update over the existing app. Check **v0.5.0-alpha.14**. Choose **Settings → Preview battle**. Damage switches from Vahn to Noa and Heal switches to Gala. Verify the selected Arts change and enemy HP stays visible while you scroll.
+1. Back up the card, quit and install the update over the existing app. Check **v0.5.0-alpha.14.1**. Choose **Settings → Preview battle**. Damage switches from Vahn to Noa and Heal switches to Gala. Verify the selected Arts change and enemy HP stays visible while you scroll.
 2. Start a report with **Data + game images** on the US game. Leave **Party** open in **Live Arts** mode and fight Gimard. Compare name and HP. After several seconds, tap Gimard and check whether **Portrait** says **In-game model** or **Illustration**. Check framing, colors and any extra geometry. Close details.
 3. Mark the Attack screen, use Spirit, then mark the next Attack screen. Compare AP and the number of arrows with the game. Enter one direction, check the highlighted starts and cancel. Try switching heroes. Check that **All Arts** stays on the selected hero. Return to Party.
 4. After combat, check that the field replaces the turn list. Export the ZIP. The checker reports which source appeared on visible enemy cards and whether the command hero matched. The ZIP omits portrait pixels, so mention any framing issues separately.
@@ -32,7 +36,7 @@ Synthetic US memory exercises input widths, Spirit, Rot, Mettle Gem, a book, ene
 
 ## Battle report check
 
-1. Back up your memory card, quit the game and update in place. Confirm **v0.5.0-alpha.14**. Check the globe next to Mistfall where the companion title fits.
+1. Back up your memory card, quit the game and update in place. Confirm **v0.5.0-alpha.14.1**. Check the globe next to Mistfall where the companion title fits.
 2. Follow [Export a battle report](PLAY.md#export-a-battle-report) with images. Keep Party visible at normal speed. Pause on the target list, mark it, resume, take damage and mark the new HP. Finish the fight and walk a few steps.
 3. Cancel the first save. Retry, save to Downloads and review the ZIP. Match MARK rows to the corresponding images and JSON samples. Compare HP and turn with the game. Check `lag_ms`, missed images and loading rows. Keep zero-battle reports for investigation.
 4. Clear the recording, try **Data only** and verify there are no images. Quit the game before export, then save from Settings. Try the hidden single-screen companion and verify that readings continue and views return when you swipe in.
@@ -45,7 +49,7 @@ Synthetic US memory exercises input widths, Spirit, Rot, Mettle Gem, a book, ene
 
 ## Alpha 12 quick check
 
-1. Back up your card, quit and update over the existing player. Check **v0.5.0-alpha.14**, your saved game, controller mapping, HD library and graphics settings.
+1. Back up your card, quit and update over the existing player. Check **v0.5.0-alpha.14.1**, your saved game, controller mapping, HD library and graphics settings.
 2. From Play, open **Settings → Preview battle**. Check the three new portraits, tap **Damage**, then **Heal**. Look for red and green numbers. Tap an enemy and a portrait. Check **Field** for the new Genesis Tree and EXP bars. Reset the sample and use **Play** to exit.
 3. Start a real US save. On **Party**, compare hero names, HP, MP, gold and EXP remaining with the game. A new game should have only Vahn in the roster. Ignore the other heroes in the background painting.
 4. At normal speed, enter a fight. Check the enemy count and names against the target picker, who is outlined in gold during commands and actions, and any status effects. If a name fails, the HP gauge should remain. Watch an enemy take damage, heal a hero and check for KO. Tap an enemy during the fight and watch the values change. The details should close when the actor goes away.
@@ -61,7 +65,7 @@ Synthetic US memory exercises input widths, Spirit, Rot, Mettle Gem, a book, ene
 
 ## Alpha 11 quick check
 
-1. Back up the card and quit. From Alpha 10, use **Update → Download update → Install update** or install [Mistfall.apk](https://github.com/whostolemymfname/mistfall-legaia-patcher/raw/refs/heads/thor-native/dist/Mistfall.apk) over the existing app. Check **v0.5.0-alpha.14** and your saved game, installed pack and gallery.
+1. Back up the card and quit. From Alpha 10, use **Update → Download update → Install update** or install [Mistfall.apk](https://github.com/whostolemymfname/mistfall-legaia-patcher/raw/refs/heads/thor-native/dist/Mistfall.apk) over the existing app. Check **v0.5.0-alpha.14.1** and your saved game, installed pack and gallery.
 2. Select **5× Clarity**, **Fixed**, **Sharp**, **Smart** and **Game textures → Original** in Visuals. Leave scanning and capture off. Start a game, load a save and walk outside. Check that Active stays at zero.
 3. Tap **HD** in Party while standing near a wall or path. Walk around for 10–20 seconds, then enter a house. Tap the [counters](PLAY.md#automatic-hd). Check for automatic builds or reuse. If your pack already matches, look for active pack pages and try another area. Watch speed, sound, text, colors and seams in a battle, the menu and a new town.
 4. Switch **Original → HD** in the same spot and move a few steps each time. Check that Active drops to zero in Original, Storage stays put and the measured resolution and filter are unchanged. Repeat on a single screen by swiping in. Check **Original 1×** separately and return to **Enhanced**.
@@ -86,7 +90,7 @@ Desktop verification used a 39-page capture with 24 matches, including 3 ground,
 
 ## Alpha 9 quick check
 
-1. Back up your card and install over the built-in player. Confirm **v0.5.0-alpha.14** on Play and check your previous filter, patches, card and HD pack.
+1. Back up your card and install over the built-in player. Confirm **v0.5.0-alpha.14.1** on Play and check your previous filter, patches, card and HD pack.
 2. In **Visuals**, use **5× Clarity**, **Sharp**, **16:9** and **Fixed 5×**. Walk past a fence in Rim Elm. In the companion’s **Settings → Screen filter**, switch between **Crisp** and **Smart** and repeat the walk. Compare motion, fine lines and text. Try **Sharpen → Mild** and look for **Smart+** beside the frame size.
 3. Try **Original 1×**, then **Enhanced**. Quit and relaunch to check the filter persists. Try the same controls on a single screen. Check movies, menus, battle HUDs and transitions for stale pixels or new borders.
 4. Turn on **Adaptive** and play a demanding area at normal speed. The scale should hold on brief dips and change in single steps after sustained slowdowns. Fast-forward must not trigger a change. Return to Fixed before comparing filters.
@@ -109,7 +113,7 @@ Desktop verification used a 39-page capture with 24 matches, including 3 ground,
 
 ## Earlier feature checks
 
-1. Export a card backup, then update over the existing app. Confirm the globe icon opens Mistfall and the home screen says **v0.5.0-alpha.14**. Focus Settings with the controller. There should be space above its border on both displays.
+1. Export a card backup, then update over the existing app. Confirm the globe icon opens Mistfall and the home screen says **v0.5.0-alpha.14.1**. Focus Settings with the controller. There should be space above its border on both displays.
 2. Tap **Update**. When this is the current release, expect a current-version message. Check offline behavior and retry. Once a newer signed version exists, verify the download, Android confirmation and cancellation. Back out of the installer to test that your game and card stay available.
 3. Try the [Rim Elm pilot](PLAY.md#rim-elm-pilot). Capture one exterior, compare a page in both modes, assign a category and select it. Save normally and quit. Confirm that your selection remains and build the pack. Return to the same position at 3× or 5×. Look for an increasing **indexed draws matched** counter and compare the roofline or wall with the pack enabled and disabled.
 4. Repeat on one screen. Check that opening the gallery leaves the game paused, that the capture option resets next session and that an empty capture preserves the previous gallery. Check text, transparency, speed and color. Export an HD report while still in the game. Keep disc, saves and BIOS private.
@@ -151,7 +155,7 @@ Use your own US SCUS-94254 CHD and keep the original card. Start with a fresh ga
 
 - Cold-start the app. Tap to skip the orb and gold lettering. Check the battle scene behind Play, the four shortcuts, and the wide cover in Patches. Switch back to Play and confirm the splash stays dismissed. Launch the game. The upper display should remain clear of artwork.
 - Confirm the Genesis Tree appears behind Party and faintly behind Arts. All three heroes are part of the painting. Only Vahn should have a card and Arts selector at the start. Check the three badges in Settings → Preview battle. Tap the Arts star twice and confirm that the empty outline and gold favorite are easy to tell apart.
-- Recheck the pause and fast-forward icons on the lower display. During a battle, check both enemy gauges remain readable. On a single screen swipe to open the companion and check that Back to game resumes play.
+- Recheck the pause and fast-forward icons on the lower display. During a battle, check both enemy gauges remain readable. On a single screen swipe to open the companion and check that Resume returns to play.
 
 ## Verified outside the Thor
 

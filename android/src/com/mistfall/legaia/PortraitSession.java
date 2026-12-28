@@ -3,7 +3,7 @@ package com.mistfall.legaia;
 import java.util.Arrays;
 
 /** Runs on the core thread. Capture stills first, then at most one short
- * command-phase loop. No image bytes are added to the battle report. */
+ * Begin/Run loop. No image bytes are added to the battle report. */
 final class PortraitSession {
     private static final int MAX_PNG=100000, MAX_LOOP=300000, MAX_ARMS=12, MIN_POSES=3;
     interface Renderer {
@@ -17,6 +17,7 @@ final class PortraitSession {
     private boolean dirty;
     private final String[] poses = new String[6];
     private int solo=-1, arms, poseCount, chars;
+    private int empty, repeats, best;
     private boolean armed, finished;
 
     PortraitSession(Renderer renderer) { this.renderer=renderer; }
@@ -27,7 +28,7 @@ final class PortraitSession {
         Arrays.fill(images,null);
         Arrays.fill(poses,null);
         solo=-1;
-        pending=polls=arms=poseCount=chars=0;
+        pending=polls=arms=poseCount=chars=empty=repeats=best=0;
         armed=finished=false;
         dirty=true;
     }
@@ -42,7 +43,7 @@ final class PortraitSession {
         if (poseCount>=MIN_POSES) {
             finished=dirty=true;
         } else {
-            // Never splice poses across two commands. A short command may
+            // Never splice poses across two prompts. A short prompt may
             // retry later, but all attempts share one budget per lineup.
             Arrays.fill(poses,null);
             poseCount=chars=0;
@@ -64,15 +65,23 @@ final class PortraitSession {
                 if (i==poseCount) {
                     poses[poseCount++]=image;
                     chars+=image.length();
-                }
-            }
+                    best=Math.max(best,poseCount);
+                } else ++repeats;
+            } else ++empty;
             if (poseCount==poses.length || arms>=MAX_ARMS) { endBurst(); return; }
         }
-        // The renderer disarms a slot on success. Arm at a command poll
+        // The renderer disarms a slot on success. Arm at Begin/Run
         // and drain only if the next poll is also in the same idle window.
         renderer.watch(1<<solo);
         armed=true;
         ++arms;
+    }
+
+    // Only aggregate counts go to an explicitly started report. A transition
+    // can interrupt an armed request before the renderer is polled.
+    String diagnostics() {
+        return "{\"attempts\":"+arms+",\"empty\":"+empty+",\"repeats\":"+repeats+
+                ",\"best\":"+best+"}";
     }
 
     // Each slot holds the owning actor's word index or zero. Read only from a

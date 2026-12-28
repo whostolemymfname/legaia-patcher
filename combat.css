@@ -13,7 +13,7 @@
 #opponents:is([data-count="4"],[data-count="5"]) .foe:not([data-portrait=""]){--side:clamp(24px,4.5vw,47px);padding-inline:8px}
 #opponents:is([data-count="4"],[data-count="5"]) .foe>.foePortrait{width:calc(var(--side) - 6px);height:calc(var(--side) - 6px);border-radius:6px;top:5px;left:6px;transform:none}
 #opponents:is([data-count="4"],[data-count="5"]) .foe:not([data-portrait=""]) .foeHead{padding-left:var(--side);min-height:calc(var(--side) - 9px)}
-#turnArts{position:relative;min-width:0;display:flex;flex-direction:column;overflow:hidden;background:linear-gradient(123deg,#142938fa,#091928fc 72%);
+#turnArts{position:relative;min-width:0;display:flex;flex-direction:column;overflow:hidden;background:linear-gradient(123deg,rgb(20 41 56 / var(--combat-alpha,.98)),rgb(9 25 40 / var(--combat-alpha,.99)) 72%);
  border:1px solid #3e5868;border-radius:14px;box-shadow:0 6px 12px #050c154d}
 .turnHeading{padding:6px 11px 6px 15px;display:flex;align-items:center;gap:12px;border-bottom:1px solid #34505c;background:#1b39445e}
 .turnHeading h2{margin:0;font:calc(clamp(19px,3vh,28px) + var(--bump))/1.2 Georgia,serif;color:#ffebc7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

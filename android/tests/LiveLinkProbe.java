@@ -237,15 +237,27 @@ public final class LiveLinkProbe {
            .putInt(0x111100,0x00100001).put(0x111105,(byte)5)
            .putShort(0x11110a,(short)(487<<6)).putShort(0x11110e,(short)24);
         boolean[] idle={false};
+        // The model slot remains valid in close-ups, even when there are no
+        // enemy polygons to capture. Only the wide prompt should start a loop.
+        for (int flow : new int[]{40,120,80,90,110,254,255}) {
+            ram.put(ctx+6,(byte)flow);
+            check(LiveParty.read(ram,false,models,idle).contains("\"modelSlot\":3") && !idle[0]);
+        }
+        ram.put(ctx+6,(byte)30);
+        check(!LiveParty.read(ram,false,models,idle).contains("\"turn\"") && idle[0]);
         check(LiveParty.read(ram,false,models,idle).contains("\"modelSlot\":3") && models[3]==0xed264/4 && idle[0]);
         LiveParty.read(ram,true,models,idle);
         check(!idle[0]);
         ram.putShort(0xed264+0x14c,(short)0);
         LiveParty.read(ram,false,models,idle);
         check(!idle[0]);
-        ram.putShort(0xed264+0x14c,(short)113).put(ctx+19,(byte)3);
+        ram.putShort(0xed264+0x14c,(short)113).put(ctx+19,(byte)3).put(ctx+7,(byte)255);
+        LiveParty.read(ram,false,models,idle);
+        check(idle[0]); // The previous actor is irrelevant at Begin/Run.
+        ram.putShort(0xed264+0x16e,(short)4);
         LiveParty.read(ram,false,models,idle);
         check(!idle[0]);
+        ram.putShort(0xed264+0x16e,(short)0x8800);
         ram.put(ctx+19,(byte)0).putShort(0xec9e8+0x16e,(short)4);
         LiveParty.read(ram,false,models,idle);
         check(!idle[0]);

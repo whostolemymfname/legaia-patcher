@@ -126,6 +126,11 @@ def review(report, files):
             require(isinstance(poses, list) and len(poses) <= 8)
             counts["pose_views"] += 1
             counts["max_poses"] = max(counts["max_poses"], max(map(number, poses), default=0))
+        capture = view.get("capture") if visible and fighting else None
+        if isinstance(capture, dict):
+            counts["capture_views"] += 1
+            for key in ("attempts", "empty", "repeats", "best"):
+                counts[key] = max(counts[key], number(capture[key]))
         for group in ("party", "enemies"):
             units = rows(decoded, group)
             shown = rows(view, group) if visible else []
@@ -175,6 +180,9 @@ def review(report, files):
     print(f"{len(report['samples'])} samples, {counts['battle']} battle, {counts['field']} field, "
           f"{counts['results']} result transitions, {counts['loading']} loading, "
           f"{counts['unreadable']} unreadable in field or battle")
+    if counts["capture_views"]:
+        print(f"Idle capture maxima per lineup — {counts['attempts']} requests, {counts['empty']} empty, "
+              f"{counts['repeats']} repeated, {counts['best']} distinct in a burst.")
     if counts["pose_views"] or counts["victory"]:
         print(f"Up to {counts['max_poses']} model poses, {len(steps)} distinct idle steps observed, "
               f"{counts['victory']} victory views.")

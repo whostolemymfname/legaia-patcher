@@ -285,6 +285,8 @@ final class Swan implements Runnable {
         if (!companionVisible) return;
         if (!scanResult.isEmpty())
             video=video.substring(0,video.length()-1)+",\"scanResult\":\""+scanResult+"\"}";
+        if (sampleId>0 && inBattle)
+            video=video.substring(0,video.length()-1)+",\"portraitCapture\":"+portraits.diagnostics()+"}";
         if (images!=null || sampleId>0 || !current.equals(previous) || !video.equals(lastVideo) || frames == 0 || pause) {
             previous = current;
             lastVideo = video;

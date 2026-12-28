@@ -1,5 +1,12 @@
 # Mistfall releases
 
+## 0.5.0-alpha.14.1 · Combat controls and portrait timing
+
+- The idle loop now samples the wide **Begin / Run** prompt against a lone enemy. Selecting an individual attack can move the enemy off camera. The still remains available if the game supplies too few frames.
+- The speed number is larger and easier to tap. The battery icon stays beside the percentage in landscape. The single-screen return button reads **Resume**.
+- Choose **Settings → Companion layout → Combat opacity** for 85%, 92% (default) or 100% panel backgrounds.
+- Battle reports include idle capture attempts, empty and duplicate frames, and the best distinct pose count per burst. The checker shows these alongside playback steps.
+
 ## 0.5.0-alpha.14 · Victory and idle portraits
 
 - **Victory** shows EXP, gold, level changes and newly learned Arts with their directions. Check **Last win** on Party until the next fight. Try **Settings → Preview battle → Victory** without a save.

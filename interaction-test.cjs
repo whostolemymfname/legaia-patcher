@@ -582,7 +582,9 @@ if(native){
  // The view must capture the displayed HP even if it differs from the native value.
  get('opponents').children.push({dataset:{health:'ok',turn:'action'},querySelectorAll:selector=>
    selector==='[data-read]'?[{dataset:{read:'current'},textContent:'29'}]:[]});
- platform.window.mistfallStats(raw,100,video,42);
+ const counts={attempts:8,empty:1,repeats:1,best:6};
+ platform.window.mistfallStats(raw,100,{...video,portraitCapture:counts},42);
+ assert.deepEqual(views[0][1].capture,counts);
  assert.equal(views[0][0],42);assert.equal(views[0][1].board,'battle');
  assert.equal(views[0][1].enemies[0].current,'29');assert.match(views[0][1].scene,/Ash Ram/);
  assert.doesNotMatch(JSON.stringify(views),/\.chd|battery|achievement|SECRET/i);
@@ -629,7 +631,13 @@ if(native){
    party:[{...duel(200,0).party[0],...prize.party[0]}]};
  const send14=x=>platform.window.mistfallStats(JSON.stringify(x),100,video);
  platform.window.mistfallHome('');platform.window.mistfallMode(true,false,false);
- action('boardSettings');click({board:'motion',choice:'1'});assert.equal(body.dataset.motion,'false');
+ assert.equal(body.dataset.combatOpacity,'92');
+ action('boardSettings');
+ for(const [choice,opacity] of [['0','85'],['2','100'],['4','100'],['1','92']]){
+   click({board:'opacity',choice});assert.equal(body.dataset.combatOpacity,opacity);
+   assert.equal(JSON.parse(data.get('mistfall-companion')).opacity,[85,92,100].indexOf(+opacity));
+ }
+ click({board:'motion',choice:'1'});assert.equal(body.dataset.motion,'false');
  click({board:'motion',choice:'0'});assert.equal(body.dataset.motion,'true');action('close');
  send14(duel(10,99));assert(!get('fightClock').hidden);
  send14(duel(70,42,[14]));assert.match(get('artNotice').innerHTML,/Hyper Elbow/);

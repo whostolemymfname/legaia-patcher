@@ -4,7 +4,7 @@
 
 ![Vahn and the live move list in landscape](docs/companion-solo.jpg)
 
-*The live layout at 540 × 405 with simulated combat, battery and texture readings.*
+*The live layout at 538 × 469 with simulated combat, battery and texture readings.*
 
 ## During a fight
 
@@ -33,7 +33,7 @@ Enter a direction in the game to highlight matching starts. Mistfall uses the ty
 
 Tap a foe to check its source. Tap the picture again to zoom. **In-game model** means the emulator rendered the enemy’s projected polygons, using the battle pose and the original texture palette. It can show a side or rear view. Identical enemies can share a texture slot and appear together. Complicated bosses, brief scenes, incomplete textures or very large models may have no usable pose. Gimard falls back to an **Illustration**. Other monsters fall back to the beast icon. HP and labels work independently of the picture.
 
-Mistfall first tries to capture a 128 × 128 still. Against one enemy, **Idle loop** then samples distinct poses while a hero chooses a command. Leave the menu open at normal speed for about three seconds. Up to 12 attempts per lineup produce a short loop of 3–6 poses at four steps a second. Fewer than three distinct poses leave the still in place. This sampled loop can differ from the timing of the original animation.
+Mistfall first tries to capture a 128 × 128 still. Against one enemy, **Idle loop** samples distinct poses on **Begin / Run**, where the wide camera shows the enemy. Wait at normal speed for about three seconds before choosing Begin. The individual Attack menu can show just the hero. Up to 12 attempts per lineup produce a short loop of 3–6 poses at four steps a second. Fewer than three distinct poses leave the still in place. This sampled loop can differ from the timing of the original animation.
 
 Capture stops during fast-forward, when paused or when the companion is hidden. **Settings → Companion layout → Enemy portraits → Still** or the device’s reduced-motion preference disables the loop. The companion keeps the poses in memory for this lineup. The portrait images never enter the bestiary or the report. **Data + game images** still captures the game screen separately.
 
@@ -60,7 +60,8 @@ The bestiary counts individual named opponents, the range of maximum HP observed
 - Tap **Arts** on a party member to filter moves by direction and compare costs with current AP. Stars save favorites locally. AP alone cannot determine unlocks, equipment effects or input space.
 - **Settings → Dim lower screen → After 1 min** darkens the lower panel after a minute of play without companion touch input. Touch to wake and use a control. The setting is optional.
 - The top screen runs the game. Mistfall tries a second Android presentation or a private second activity. If neither is available, swipe across the game to pause and open Party. A right swipe on Party resumes the game.
-- The device battery appears beside Party and Arts during play. Android supplies the percentage and charging state while the app is visible. These values stay in memory and are excluded from HD reports.
+- The device battery appears beside Party and Arts during play, including narrow landscape layouts. Android supplies the percentage and charging state while the app is visible. These values stay in memory and are excluded from HD reports.
+- **Settings → Companion layout → Combat opacity** changes the enemy, party and Live Arts panel backgrounds. Choose **85%** for more visible artwork, **92%** for the default or **100%** for solid panels.
 - On Party, tap **Original / HD** to compare textures at your current resolution. Tap the [texture counters](PLAY.md#automatic-hd) for automatic builds, reuse, active pack pages and saved library size.
 - **Settings** shows the current SwanStation renderer, frame size, texture filter and speed controls. See the [controls and graphics guide](PLAY.md#controls-and-screens).
 
@@ -73,6 +74,7 @@ Open **Party → Battle report** or **Settings → Battle report**. [Record a ba
 - In Alpha 13, `readings.party` can include the attack bar (`gauge`, `baseGauge`), L/R/U/D costs, discounts, blocked inputs and committed arrows. `readings.enemies` may include a validated `modelSlot`. On Party, `view.arts` records the selected hero, boosted state, prefix, capacity and move sequences. `view.enemies[].portrait` is `model`, `gimard` or `icon`. No thumbnail bytes enter this stream.
 - From Alpha 13.1, `readings.party[].learned` lists each hero’s learned IDs. An empty array means none and an omitted field means unknown. `view.arts.learned` lists the known input sequences among the filtered moves when available. `view.viewport` reports the companion width and height in CSS pixels and the device pixel ratio as `density`.
 - From Alpha 14, Party reports include `view.stats` during a fight and `view.victory` during the recap. A result transition can have null `readings` while the separate reward reader updates the recap. `view.poses` counts captured model images by enemy, `view.motion` reports the motion preference and `view.enemies[].poseStep` samples the running portrait animation when available. Different steps indicate an advancing animation timeline. They cannot confirm how the poses look.
+- From Alpha 14.1, `view.capture` counts idle requests (`attempts`), unusable frames (`empty`), duplicate frames (`repeats`) and the largest number of unique poses in one burst (`best`). Leaving the prompt can interrupt a request. Compare these counters with `view.poses` and `poseStep` to distinguish capture from playback. The counters reset with each lineup.
 - `view` holds the rendered labels and numbers returned for that ID. A hidden single-screen companion has no view. On Arts, expect the selected hero and budget instead of Party cards.
 - `picture` and `lagMs` link an optional game image to its sample. Check the image for what the game actually showed. The counter and decoder share the same underlying memory, so agreement between them alone cannot confirm an address.
 
