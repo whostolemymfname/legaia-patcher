@@ -1,5 +1,11 @@
 # Mistfall releases
 
+## 0.5.0-alpha.14.5 · Fixed framing for enemy portraits
+
+- Solo enemy portraits keep a common zoom and center across the loop, including held poses and the return trip. The frame leaves room for the widest and tallest poses. The card and expanded view share the same result.
+- Tap the enemy for **Peak shift** in pixels before and after framing. The 30-step-per-second target and capture limits stay the same.
+- Data-only battle reports now include before-and-after mean, peak and wrap movement in `SUMMARY.txt` and `report.json`. Mistfall measures both sets of pixels from the same poses. The checker still reads earlier ZIPs.
+
 ## 0.5.0-alpha.14.4 · Steadier enemy portraits
 
 - Enemy portraits repeat one to two seconds of movement. Mistfall considers the whole sequence when choosing a loop and avoids cuts that replay a fraction of a second.

@@ -98,18 +98,41 @@ assert.match(portraitHTML(foe),/--poses:60;--cycle:2000ms/);
 assert.equal(portraitHTML(foe).match(/<img/g).length,60);
 setPortraits({0:Array(12).fill(pose)});
 assert.match(portraitHTML(foe),/--poses:12;--cycle:400ms/);
-const shifted=Array(30).fill(pose),q=Array(60).fill(0);
-q[2]=6;q[3]=-6;
-setPortraits({0:shifted,offsets:q});
-assert.match(portraitHTML(foe),/left:1.171875%;top:-1.171875%/);
-for(const invalid of [q.slice(1),[7,...q.slice(1)],['1" onload="bad',...q.slice(1)],null]){
- setPortraits({0:shifted,offsets:invalid});
- assert.equal(MistDashboard.poseCount(foe),30);
- assert.doesNotMatch(portraitHTML(foe),/position:relative|onload/);
+const shifted=Array(30).fill(pose),spans=Array(30).fill(64);
+setPortraits({0:shifted,spans});
+assert.deepEqual(MistDashboard.portraitLock(),{state:'pending'});
+assert.equal(MistDashboard.poseCount(foe),30);
+for(const invalid of [spans.slice(1),...[5,385,6.5,'1" onload="bad'].map(x=>[x,...spans.slice(1)]),null]){
+ setPortraits({0:shifted,spans:invalid});
+ assert.equal(MistDashboard.poseCount(foe),1);
+ assert.equal(MistDashboard.portraitLock().state,'failed');
+ assert.doesNotMatch(portraitHTML(foe),/poseStrip|onload/);
 }
-setPortraits({0:shifted,offsets:q});
+setPortraits({0:shifted,1:pose,spans});
+assert.equal(MistDashboard.poseCount(foe),1);
+setPortraits({0:shifted,spans});
 setPortraits({0:pose});
-assert.doesNotMatch(portraitHTML(foe),/position:relative/);
+assert.equal(MistDashboard.portraitLock(),undefined);
+// A changing arm span must not rescale the body. Check every side of
+// the union, including asymmetric poses and the extreme legal spans.
+const {framing,movement,silhouette}=require('./dashboard.js');
+const rgba=new Uint8ClampedArray(128*128*4);
+assert.throws(()=>silhouette(rgba));
+rgba[3]=255;rgba[4*3+3]=85;
+assert.deepEqual(silhouette(rgba),{x:1.25,y:.5,l:0,r:4,t:0,b:1});
+assert.deepEqual(movement([{x:3,y:0},{x:0,y:0},{x:0,y:4}]),{mean:400,peak:500,join:500});
+const centers=[{x:30,y:64},{x:91,y:62},{x:66,y:89},{x:54,y:90}];
+const raw=centers.map(p=>({...p,l:4,r:124,t:4,b:124}));
+for(const extents of [[64,90,80,73],[6,288,384,6],[65,65,65,65]]){
+ const {zoom,transforms}=framing(raw,extents);
+ const locked=raw.map(({x,y,l,t,r,b},i)=>{
+   const {k,dx,dy}=transforms[i];
+   assert(Math.abs(k*119/extents[i]-zoom)<1e-9);
+   assert(k<=1.000001 && l*k+dx>=4 && t*k+dy>=4 && r*k+dx<=124 && b*k+dy<=124);
+   return {x:x*k+dx,y:y*k+dy};
+ });
+ assert.deepEqual(movement(locked),{mean:0,peak:0,join:0});
+}
 setPortraits({0:Array(61).fill(pose)});
 assert.equal(MistDashboard.poseCount(foe),0);
 setPortraits(null);

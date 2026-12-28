@@ -32,22 +32,29 @@ globalThis.MistDashboard=(()=>{
  // Match the 2-frame capture stride on the US (60 Hz) game. The battle
  // recorder and HP updates keep their separate quarter-second cadence.
  const portraitFPS=30, maxPoses=60, maxPoseChars=900000;
- let faces=Object.create(null),offsets=null,revision=0;
+ let faces=Object.create(null),calibration=null,revision=0;
  function setPortraits(images){
    if(!images&&!Object.keys(faces).length)return;
    faces=Object.create(null);
-   offsets=null;
+   calibration=null;
    if(images)for(const [slot,value] of Object.entries(images)){
      const frames=Array.isArray(value)?value:[value];
      if(!/^[0-7]$/.test(slot)||!frames.length||frames.length===2||frames.length>maxPoses)continue;
      if(frames.every(png=>typeof png==='string'&&png.length<=100000&&/^iVBORw0KGgo[A-Za-z0-9+/]*={0,2}$/.test(png))
         &&frames.reduce((sum,png)=>sum+png.length,0)<=maxPoseChars)faces[slot]=frames;
    }
-   // Only a solo animation can have offsets, in quarter pixels. Keep
-   // legacy strips and stills usable if this optional metadata is invalid.
-   const values=Object.values(faces),q=images?.offsets;
-   if(values.length===1&&values[0].length>1&&Array.isArray(q)&&q.length===values[0].length*2
-      &&q.every(v=>Number.isInteger(v)&&Math.abs(v)<=6))offsets=q;
+   // Never reuse calibration across enemies, even when a slot is reused.
+   const slots=Object.keys(faces),spans=images?.spans;
+   if(spans!==undefined){
+     const frames=faces[slots[0]];
+     if(slots.length===1&&frames.length>1&&Array.isArray(spans)&&spans.length===frames.length
+        &&spans.every(v=>Number.isInteger(v)&&v>=6&&v<=384)){
+       calibration={spans:spans.slice(),report:{state:'pending'}};
+     }else{
+       for(const slot of slots)faces[slot]=faces[slot].slice(0,1);
+       calibration={report:{state:'failed'}};
+     }
+   }
    revision++;
  }
  function portrait(m){
@@ -58,22 +65,109 @@ globalThis.MistDashboard=(()=>{
    const kind=portrait(m);
    if(!kind)return '';
    const poses=faces[m.modelSlot]||[],n=poses.length;
-   const img=poses.map((png,i)=>{
-     const x=offsets?.[2*i],y=offsets?.[2*i+1];
-     const style=x||y?` style="position:relative;left:${100*x/512}%;top:${100*y/512}%"`:'';
-     return `<img alt=""${style} src="data:image/png;base64,${png}">`;
-   }).join('');
+   const img=poses.map(png=>`<img alt="" src="data:image/png;base64,${png}">`).join('');
    const strip=n>1?`<span class="poseStrip" style="--poses:${n};--cycle:${n*1000/portraitFPS}ms">${img}</span>`:img;
    return `<span class="foePortrait ${kind}" aria-hidden="true">${strip}</span>`;
  }
- // Decode once on roster changes. Keep the first image visible while
- // preparing the rest, and never start a detached or broken strip.
- function preparePortrait(root){
-   const strip=root.querySelector?.('.poseStrip');
+ // The core normalizes each 128px PNG to 119px across its longest side.
+ // Undo that zoom before finding a single frame for the complete loop.
+ const side=128,fit=side-9;
+ function silhouette(data){
+   let area=0,sx=0,sy=0,l=side,r=0,t=side,b=0;
+   for(let y=0,i=3;y<side;y++)for(let x=0;x<side;x++,i+=4){
+     const a=data[i];
+     if(!a)continue;
+     area+=a;sx+=a*x;sy+=a*y;
+     l=Math.min(l,x);r=Math.max(r,x+1);t=Math.min(t,y);b=Math.max(b,y+1);
+   }
+   if(!area)throw Error('Empty portrait');
+   return {x:sx/area+.5,y:sy/area+.5,l,r,t,b};
+ }
+ function framing(poses,spans){
+   // Union relative to the alpha centroid, in projected game pixels.
+   // Leave room on all four sides even at the most asymmetric pose.
+   let l=0,r=0,t=0,b=0;
+   poses.forEach((p,i)=>{
+     const u=spans[i]/fit;
+     l=Math.max(l,(p.x-p.l)*u);r=Math.max(r,(p.r-p.x)*u);
+     t=Math.max(t,(p.y-p.t)*u);b=Math.max(b,(p.b-p.y)*u);
+   });
+   const zoom=fit/Math.max(l+r,t+b,...spans);
+   const x=(side+(l-r)*zoom)/2,y=(side+(t-b)*zoom)/2;
+   const transforms=poses.map((p,i)=>{
+     const k=zoom*spans[i]/fit;
+     return {k,dx:x-p.x*k,dy:y-p.y*k};
+   });
+   return {zoom,transforms};
+ }
+ function movement(poses){
+   let sum=0,peak=0,join=0;
+   poses.forEach((p,i)=>{
+     const prev=poses[(i+poses.length-1)%poses.length];
+     const d=Math.hypot(p.x-prev.x,p.y-prev.y);
+     if(!i)join=d;
+     peak=Math.max(peak,d);sum+=d;
+   });
+   // Hundredths of a portrait pixel, including the last-to-first transition.
+   return {mean:Math.round(100*sum/poses.length),peak:Math.round(100*peak),join:Math.round(100*join)};
+ }
+ function tile(){
+   const c=document.createElement('canvas');
+   c.width=c.height=side;
+   return c;
+ }
+ async function calibrate(batch,images){
+   await Promise.all(images.map(img=>img.decode()));
+   const scan=tile().getContext('2d',{willReadFrequently:true});
+   const before=[],after=[],tiles=[];
+   for(let i=0;i<images.length;i++){
+     if(i%6===0)await new Promise(requestAnimationFrame);
+     if(batch!==calibration)return;
+     const img=images[i];
+     if(img.naturalWidth!==side||img.naturalHeight!==side)throw Error('Unexpected portrait size');
+     scan.clearRect(0,0,side,side);
+     scan.drawImage(img,0,0);
+     before.push(silhouette(scan.getImageData(0,0,side,side).data));
+   }
+   const {zoom,transforms}=framing(before,batch.spans);
+   for(let i=0;i<images.length;i++){
+     if(i%6===0)await new Promise(requestAnimationFrame);
+     if(batch!==calibration)return;
+     const c=tile(),ctx=c.getContext('2d',{willReadFrequently:true});
+     const {k,dx,dy}=transforms[i];
+     ctx.setTransform(k,0,0,k,dx,dy);
+     ctx.drawImage(images[i],0,0);
+     // Measure actual raster output, including resampling and rounding.
+     const p=silhouette(ctx.getImageData(0,0,side,side).data);
+     if(!p.l||!p.t||p.r===side||p.b===side)throw Error('Clipped portrait');
+     after.push(p);tiles.push(c);
+   }
+   batch.report={state:'locked',steps:images.length,scaleMilli:Math.round(zoom*1000),
+     before:movement(before),after:movement(after)};
+   return tiles;
+ }
+ // Cards and the expanded view share one calibration. Never start a broken
+ // or superseded strip. The original first image stays visible until ready.
+ async function preparePortrait(root){
+   const strip=root.querySelector?.('.poseStrip'),batch=calibration;
    if(!strip)return;
-   Promise.all(Array.from(strip.children,img=>img.decode?.())).then(()=>{
+   const images=Array.from(strip.children);
+   try{
+     if(batch){
+       if(!batch.work)batch.work=calibrate(batch,images);
+       const tiles=await batch.work;
+       if(!tiles||batch!==calibration||!strip.isConnected)return;
+       strip.replaceChildren(...tiles.map(source=>{
+         if(!source.isConnected)return source;
+         const copy=tile();
+         copy.getContext('2d').drawImage(source,0,0);
+         return copy;
+       }));
+     }else await Promise.all(images.map(img=>img.decode?.()));
      if(strip.isConnected)strip.classList.add('ready');
-   }).catch(()=>{}); // A failed decode leaves the still visible.
+   }catch{
+     if(batch&&batch.report.state==='pending')batch.report={state:'failed'};
+   }
  }
  function foe(m,i,show){
    return {...vitals(m,show),name:m.name||'Foe '+(i+1)};
@@ -154,5 +248,6 @@ globalThis.MistDashboard=(()=>{
      }
    };
  }
- return Object.freeze({create,conditions,portrait,portraitHTML,setPortraits,preparePortrait,portraitFPS,poseCount:m=>faces[m.modelSlot]?.length||0});
+ if(typeof module!=='undefined')module.exports={framing,movement,silhouette};
+ return Object.freeze({create,conditions,portrait,portraitHTML,setPortraits,preparePortrait,portraitFPS,portraitLock:()=>calibration?.report,poseCount:m=>faces[m.modelSlot]?.length||0});
 })();

@@ -452,7 +452,8 @@ function updateUnit(data){
  const portrait=enemy?MistDashboard.portrait(unit):'';
  const entry=live&&enemy?bestiary.lookup(unit.name):null;
  const count=enemy?MistDashboard.poseCount(unit):0;
- const detailKey=JSON.stringify([unit,portrait,count,entry?.seen,document.body.dataset.motion]);
+ const lock=count>1?MistDashboard.portraitLock():null;
+ const detailKey=JSON.stringify([unit,portrait,count,entry?.seen,document.body.dataset.motion,lock]);
  if(inspected.signature===detailKey)return;
  inspected.signature=detailKey;
  const picture=portrait?`<button class="zoomPose" data-action="poseZoom" aria-label="Toggle larger portrait" aria-pressed="${!!inspected.big}">${MistDashboard.portraitHTML(unit)}${icon('expand')}</button>`:'';
@@ -460,6 +461,7 @@ function updateUnit(data){
  ${row('HP',fmt(unit.hp)+' / '+fmt(unit.maxHp)+(unit.pct==null?'':' · '+unit.pct+'%'))}
  ${portrait?row('Portrait',portrait==='model'?'In-game model':'Illustration'):''}
  ${count>1&&document.body.dataset.motion==='true'?row('Idle loop',(count/MistDashboard.portraitFPS).toFixed(2)+' s · '+count+' steps'):''}
+ ${lock?.state==='locked'?row('Peak shift',(lock.before.peak/100).toFixed(2)+' → '+(lock.after.peak/100).toFixed(2)+' px'):''}
  ${entry?row('Seen',entry.seen)+row('Battles won',entry.wins):''}
  ${!enemy?row('MP',fmt(unit.mp)+' / '+fmt(unit.maxMp)):''}
  ${unit.ap!=null?row('AP',unit.ap):''}
@@ -1880,7 +1882,7 @@ function recordView(id){
    if(page==='party')Object.assign(view,{arts:turnInfo,board:document.body.dataset.board,scene:$('scene').textContent,
      label:$('saveLabel').textContent,changes:!board.changes,
      stats:battleInfo.live,victory:onResults?battleInfo.victory:null,
-     capture:video?.portraitCapture,
+     capture:video?.portraitCapture?{...video.portraitCapture,lock:MistDashboard.portraitLock()}:undefined,
      poses:frame?.enemies?.map(MistDashboard.poseCount)||[],motion:document.body.dataset.motion==='true',
      gold:$('resources').hidden||$('wallet').hidden?null:$('wallet').textContent,
      party:Array.from($('partyGrid').children,row),enemies:Array.from($('opponents').children,row)});

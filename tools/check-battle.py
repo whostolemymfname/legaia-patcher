@@ -64,6 +64,37 @@ def rows(source, key):
     return items
 
 
+def lock_summary(lock, length):
+    """Return paired measurements from one strip, or None for malformed data."""
+    if not isinstance(lock, dict) or type(length) is not int:
+        return None
+    state = lock.get("state")
+    if state in ("pending", "failed"):
+        if any(key in lock for key in ("steps", "scaleMilli", "before", "after")):
+            return None
+        return f"Portrait lock {state}."
+    steps, scale = lock.get("steps"), lock.get("scaleMilli")
+    if (state != "locked" or type(steps) is not int or steps != length or not steps
+            or type(scale) is not int or not 1 <= scale <= 22000):
+        return None
+    shifts = []
+    for phase in ("before", "after"):
+        data = lock.get(phase)
+        if not isinstance(data, dict):
+            return None
+        mean, peak, join = (data.get(key) for key in ("mean", "peak", "join"))
+        # Hundredths of a tile pixel. The peak includes the loop wrap and
+        # cannot exceed the diagonal between opposite pixel centers.
+        if (not all(type(v) is int and v >= 0 for v in (mean, peak, join))
+                or max(mean, join) > peak or peak > 17961):
+            return None
+        shifts.append((mean, peak, join))
+    changes = ", ".join(f"{key} {a / 100:.2f} → {b / 100:.2f} px"
+                        for key, a, b in zip(("mean", "peak", "wrap"), *shifts))
+    return (f"Portrait locked at {scale / 1000:.3f}× for {steps} steps. "
+            f"Center shift before → after on the 128 px tile — {changes}.")
+
+
 def review(report, files):
     counts = Counter()
     examples, moments = [], []
@@ -73,13 +104,14 @@ def review(report, files):
     # Alpha 14.3 keeps holds and can replay steps in reverse. Earlier
     # strips stored one step per unique image.
     captures = [(s.get("view") or {}).get("capture") or {} for s in report["samples"]]
-    stabilized = version == "0.5.0-alpha.14.4" or any("peakQ" in c for c in captures)
+    lock_reports = version == "0.5.0-alpha.14.5" or any("lock" in c for c in captures)
+    stabilized = lock_reports or version == "0.5.0-alpha.14.4" or any("peakQ" in c for c in captures)
     adaptive = stabilized or version == "0.5.0-alpha.14.3" or any("loopSteps" in c for c in captures)
     if adaptive:
         min_steps, pose_limit, attempt_limit = (30 if stabilized else 12), 60, 60
     else:
         min_steps, pose_limit, attempt_limit = (3, 6, 12) if old_loop else (3, 18, 30)
-    loops = set()
+    loops, locks = set(), {}
     best_capture = longest_probe = None
     previous = 0
     for sample in report["samples"]:
@@ -168,6 +200,11 @@ def review(report, files):
                     issue("Invalid idle portrait shift counters")
                 else:
                     shifts = (adjusted, peak, join)
+            lock_line = None
+            if "lock" in capture or (lock_reports and capture.get("loopSteps")):
+                lock_line = lock_summary(capture.get("lock"), capture.get("loopSteps"))
+                if lock_line is None:
+                    issue("Invalid idle portrait lock counters")
             if adaptive and "loopSteps" in capture:
                 length, duration, holds = (number(capture[k]) for k in ("loopSteps", "loopMs", "holds"))
                 returning = capture["returnTrip"]
@@ -175,10 +212,14 @@ def review(report, files):
                 if (type(returning) is not bool or (length and not min_steps <= length <= pose_limit)
                         or duration != expected_ms or holds > length or (not length and returning)):
                     issue("Invalid idle loop timing")
-                elif length:
-                    loops.add((battle, length, duration, returning, holds, shifts))
-                    if poses is not None and length not in poses:
-                        issue("Selected idle loop differs from the displayed step count")
+                else:
+                    if lock_line:
+                        # Keep the most recent state, including a pending or failed lock.
+                        locks[battle] = lock_line
+                    if length:
+                        loops.add((battle, length, duration, returning, holds, shifts))
+                        if poses is not None and length not in poses:
+                            issue("Selected idle loop differs from the displayed step count")
         for group in ("party", "enemies"):
             units = rows(decoded, group)
             shown = rows(view, group) if visible else []
@@ -256,6 +297,8 @@ def review(report, files):
             adjusted, peak, join = shifts
             print(f"Portrait center before correction moved up to {peak / 4:.2f} px per step "
                   f"and {join / 4:.2f} px at the wrap. Adjusted {adjusted}/{length} steps.")
+    for battle, lock_line in sorted(locks.items())[:16]:
+        print(f"Battle {battle} — {lock_line}")
     if counts["pose_views"] or counts["victory"]:
         unit = "animation steps" if adaptive else "model poses"
         print(f"Up to {counts['max_poses']} {unit}, {len(steps)} distinct idle step{'s' if len(steps) != 1 else ''} observed in report samples, "

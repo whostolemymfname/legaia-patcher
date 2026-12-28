@@ -6,6 +6,7 @@ import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayDeque;
 import java.util.LinkedHashMap;
+import java.util.Locale;
 import java.util.TreeMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -171,6 +172,12 @@ final class BattleLog {
         }
     }
 
+    // Android supplies a JSON reader on the file worker. Keep the recorder
+    // independent of the platform and format only numbers in the summary.
+    interface PortraitReader {
+        int[] shifts(String view);
+    }
+
     static final class Snapshot {
         private final Sample[] samples;
         private final TreeMap<Integer,Picture> pictures;
@@ -189,13 +196,28 @@ final class BattleLog {
         int size() { return samples.length; }
         int shots() { return pictures.size(); }
 
-        private String summary(String version) {
+        private String summary(String version,PortraitReader reader) {
+            TreeMap<Integer,String> locked=new TreeMap<>();
             int marks=0,combat=0,missing=0,views=0;
             for (Sample sample:samples) {
                 if (sample.mark) ++marks;
                 if (sample.battle>0) ++combat;
                 if (sample.readings==null) ++missing;
-                if (sample.view!=null) ++views;
+                if (sample.view==null) continue;
+                ++views;
+                if (reader!=null && sample.battle>0 && sample.view.contains("\"state\":\"locked\""))
+                    locked.put(sample.battle,sample.view);
+            }
+            StringBuilder movement=new StringBuilder();
+            for (int battle:locked.keySet()) {
+                int[] values=reader.shifts(locked.get(battle));
+                if (values==null || values.length!=6) continue;
+                if (movement.length()==0)
+                    movement.append("Portrait center shift in pixels, before → after (128 px tile)\n");
+                movement.append(String.format(Locale.US,
+                        "Battle %d    Mean %.2f → %.2f    Peak %.2f → %.2f    Wrap %.2f → %.2f\n",
+                        battle,values[0]/100.,values[1]/100.,values[2]/100.,values[3]/100.,
+                        values[4]/100.,values[5]/100.));
             }
             return "Mistfall "+version+"   Legend of Legaia USA (SCUS-94254)\n\n"+
                     "Battles detected       "+battles+"\n"+
@@ -207,8 +229,11 @@ final class BattleLog {
                     "Older samples removed  "+dropped+"\n"+
                     (enabled ? "Game images            "+shots()+" (up to "+SHOTS+", marks first)\n"+
                             "Failed captures        "+failures : "Game images            disabled")+"\n\n"+
+                    (movement.length()>0 ? movement+"\n" : "")+
                     "Open timeline.csv to find MARK rows and compare HP in slot order.\n"+
                     "Match a row ID to report.json for readings, raw counters and the displayed view when available.\n"+
+                    "For animated portraits, view.capture.lock compares center shift before and after framing.\n"+
+                    "Mean, peak and wrap (join) use hundredths of a pixel on the 128 px tile. Divide scaleMilli by 1000 for zoom.\n"+
                     "Times are milliseconds since the first sample. Frame is the emulator frame number.\n"+
                     "A null reading means the companion could not identify a valid party.\n"+
                     "Battle counts are estimates. A field reading or over 3 seconds of loading separates fights.\n"+
@@ -220,11 +245,11 @@ final class BattleLog {
             zip.write(value.getBytes(StandardCharsets.UTF_8));
         }
 
-        void write(OutputStream out,String version) throws IOException {
+        void write(OutputStream out,String version,PortraitReader reader) throws IOException {
             if (version==null || !version.matches("[A-Za-z0-9._+-]{1,64}")) version="unknown";
             try (ZipOutputStream zip=new ZipOutputStream(new BufferedOutputStream(out))) {
                 zip.putNextEntry(new ZipEntry("SUMMARY.txt"));
-                text(zip,summary(version));
+                text(zip,summary(version,reader));
                 zip.closeEntry();
                 zip.putNextEntry(new ZipEntry("timeline.csv"));
                 text(zip,"id,ms,frame,mode,battle,speed_percent,fast,paused,mark,party_hp,enemy_hp,picture,lag_ms\r\n");

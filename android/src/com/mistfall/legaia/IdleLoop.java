@@ -11,26 +11,19 @@ final class IdleLoop {
     static final class Pose {
         final String png;
         private final int[] shape=new int[GRID*GRID];
-        private final int xQ,yQ;
+        final int span; // Longest side in projected game pixels before fitting the PNG.
 
-        Pose(String png,int[] argb) {
+        Pose(String png,int[] argb,int span) {
             this.png=png;
-            // Use opaque pixels for position so flickering light cannot
-            // move the portrait. Block sums retain the shading for matching.
-            int sx=0,sy=0,area=0;
+            this.span=span;
             for (int y=0;y<SIDE;++y) {
                 int row=y/CELL*GRID;
                 for (int x=0;x<SIDE;++x) {
                     int p=argb[y*SIDE+x];
                     if ((p>>>24)==0) continue;
                     shape[row+x/CELL]+=256+(((p>>16&255)+2*(p>>8&255)+(p&255))>>2);
-                    sx+=x;
-                    sy+=y;
-                    ++area;
                 }
             }
-            xQ=area==0?0:(4*sx+area/2)/area;
-            yQ=area==0?0:(4*sy+area/2)/area;
         }
 
         int distance(Pose other) {
@@ -42,44 +35,25 @@ final class IdleLoop {
 
     final String[] steps;
     final boolean returnTrip;
-    final int holds,adjusted,peakQ,joinQ;
-    final int[] offsets;
-
-    // Only soften a one-frame reversal. Leave steady motion, held poses and
-    // deliberate changes larger than the correction range intact. Quarter
-    // pixels in a 128px tile, capped at 1.5px inside the transparent margin.
-    private static int correction(int prev,int now,int next) {
-        int a=prev-now,b=next-now;
-        if (a*b<=0) return 0;
-        int amount=Math.min(Math.abs(a),Math.abs(b));
-        return amount<3?0:Integer.signum(a)*Math.min(6,amount/2);
-    }
+    final int holds;
+    final int[] spans;
 
     private IdleLoop(Pose[] poses,int start,int length,boolean back) {
         returnTrip=back;
         int n=back?2*length-2:length;
         steps=new String[n];
-        offsets=new int[n*2];
-        Pose[] cycle=new Pose[n];
+        spans=new int[n];
         for (int i=0;i<n;++i) {
-            cycle[i]=poses[start+(i<length?i:n-i)];
-            steps[i]=cycle[i].png;
+            Pose pose=poses[start+(i<length?i:n-i)];
+            steps[i]=pose.png;
+            spans[i]=pose.span;
         }
-        int same=0,moved=0,peak=0,join=0;
+        int same=0;
         for (int i=0;i<n;++i) {
-            Pose before=cycle[(i+n-1)%n],now=cycle[i],after=cycle[(i+1)%n];
-            if (now.png.equals(after.png)) ++same;
-            int shift=(int)Math.round(Math.hypot(now.xQ-before.xQ,now.yQ-before.yQ));
-            if (i==0) join=shift;
-            peak=Math.max(peak,shift);
-            offsets[2*i]=correction(before.xQ,now.xQ,after.xQ);
-            offsets[2*i+1]=correction(before.yQ,now.yQ,after.yQ);
-            if (offsets[2*i]!=0 || offsets[2*i+1]!=0) ++moved;
+            int next=(i+1)%n;
+            if (steps[i].equals(steps[next]) && spans[i]==spans[next]) ++same;
         }
         holds=same;
-        adjusted=moved;
-        peakQ=peak;
-        joinQ=join;
     }
 
     // Score the whole candidate. A large change immediately undone by the

@@ -1,6 +1,6 @@
 /* Keep the first image visible while decoding. Held frames keep their time. */
 .poseStrip{display:flex;height:100%;width:100%}
-.foePortrait.model .poseStrip img{flex:0 0 100%;min-width:0;transform:none}
+.foePortrait.model .poseStrip :is(img,canvas){flex:0 0 100%;min-width:0;transform:none}
 @keyframes battleIdle{to{transform:translateX(calc(-100% * var(--poses)))}}
 @media(prefers-reduced-motion:no-preference){
  body[data-motion=true][data-freeze-pose=false] .foe:not([data-health=out]) .poseStrip.ready,
@@ -29,7 +29,7 @@
  left:0;width:calc(var(--side) + 12px);height:calc(var(--side) + 8px);max-height:none;
  border:0;border-radius:0;box-shadow:1px 0 #d29f7694;
  background:radial-gradient(ellipse at 50% 78%,#a9685159 0%,#352332 50%,#140e1e 95%)}
-#opponents[data-count="1"] .foePortrait.model img{filter:brightness(1.12);transform:none}
+#opponents[data-count="1"] .foePortrait.model :is(img,canvas){filter:brightness(1.12);transform:none}
 #battleTools #fightClock,#battleTools #lastWin{color:var(--mint);font-variant-numeric:tabular-nums;background:#0b242cde}
 #battleTools #fightClock{min-width:52px}
 #battleTools #fightClock:before{content:"";border:1.5px solid currentColor;border-radius:50%;width:10px;height:10px;

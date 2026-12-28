@@ -138,9 +138,14 @@ int main(void)
         mistfall_portrait_watch(1u<<7);
         assert(!read_pose(7));
         strips(8,i%2 ? shaded : quad);
-        assert(read_pose(7));
+        assert(read_pose(7)==64);
         assert((pixels[112*128+14]!=0)==(i%2==0));
     }
+    mistfall_portrait_watch(1u<<7);
+    strips(8,quad);
+    for (unsigned i=0;i<8;++i)
+        for (unsigned j=0;j<4;++j) mf_poses[7].polys[i].vertex[j].x*=2;
+    assert(read_pose(7)==128); /* Both normalize to a 128px tile. */
     assert(!mf_wanted);
     puts("Portrait pass OK: packet filtering, frame boundaries, reset, VRAM validity, independent poses and repeated capture.");
     return 0;

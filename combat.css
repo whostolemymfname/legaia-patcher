@@ -2,7 +2,7 @@
 .foePortrait{display:block;background:radial-gradient(ellipse at 58% 30%,#694953,#291825 78%);border:1px solid #c68a6a99;
  border-radius:10px;overflow:hidden;box-shadow:0 2px 8px #13061188}
 .foePortrait.gimard{background:#3a1424 var(--art-gimard) center/cover no-repeat}
-.foePortrait img{display:block;width:100%;height:100%;object-fit:contain}
+.foePortrait :is(img,canvas){display:block;width:100%;height:100%;object-fit:contain}
 #unitStats .foePortrait{width:min(70vw,clamp(156px,38vh,270px));aspect-ratio:1;margin:0 auto 12px}
 #opponents .foe:not([data-portrait=""]){--side:clamp(54px,10.8vh,92px);padding-left:calc(var(--side) + 22px)}
 .foe>.foePortrait{position:absolute;left:8px;top:50%;transform:translateY(-50%);width:var(--side);height:calc(100% - 14px)}

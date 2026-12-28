@@ -36,7 +36,7 @@ public final class BattleRecorderTest implements BattleRecorder.Host {
 
     private byte[] archive() throws Exception {
         ByteArrayOutputStream out=new ByteArrayOutputStream();
-        recorder.snapshot().write(out,"test");
+        recorder.snapshot().write(out,"test",null);
         return out.toByteArray();
     }
 

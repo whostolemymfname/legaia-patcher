@@ -481,6 +481,18 @@ public final class MainActivity extends Activity {
         } catch (RuntimeException error) { battleDone("failed"); }
     }
 
+    private static final BattleLog.PortraitReader PORTRAIT_READER=new BattleLog.PortraitReader() {
+        @Override public int[] shifts(String view) {
+            try {
+                JSONObject lock=new JSONObject(view).getJSONObject("capture").getJSONObject("lock");
+                if (!"locked".equals(lock.getString("state"))) return null;
+                JSONObject a=lock.getJSONObject("before"),b=lock.getJSONObject("after");
+                return new int[]{a.getInt("mean"),b.getInt("mean"),a.getInt("peak"),
+                        b.getInt("peak"),a.getInt("join"),b.getInt("join")};
+            } catch (JSONException | RuntimeException ignored) { return null; }
+        }
+    };
+
     private void saveBattle(final Uri url) {
         final BattleLog.Snapshot frozen=pendingBattle;
         pendingBattle=null;
@@ -491,7 +503,7 @@ public final class MainActivity extends Activity {
                 try (OutputStream stream=getContentResolver().openOutputStream(url,"wt")) {
                     if (stream==null) throw new IOException("No stream");
                     String version=getPackageManager().getPackageInfo(getPackageName(),0).versionName;
-                    frozen.write(stream,version);
+                    frozen.write(stream,version,PORTRAIT_READER);
                 } catch (android.content.pm.PackageManager.NameNotFoundException | IOException |
                          RuntimeException | OutOfMemoryError error) { state="failed"; }
                 final String result=state;

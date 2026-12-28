@@ -35,7 +35,11 @@ Tap a foe to check its source. Tap the picture again to zoom. **In-game model** 
 
 Mistfall first tries to capture a 128 × 128 still. Against a lone enemy, wait about four seconds at normal speed on **Begin / Run**. The camera can move while the menu is open. Mistfall skips the opening 45 emulated frames, then checks for a new pose every two emulated frames for up to 60 requests per lineup. The individual Attack menu can show just the hero.
 
-The portrait keeps repeated frames and brief gaps at their original duration. Mistfall compares the outline and lighting of three consecutive poses near each potential cut to find a repeat in the same direction. When the camera never returns to a similar view, a short section can play forward and back without doubling the endpoints. To avoid a short twitch, Mistfall checks movement within each candidate and requires 30 to 60 steps at 30 steps per second. It can shift the picture by up to 1.5 source pixels per axis to soften an isolated reversal. Held frames and uniform travel keep their positions. Unusable captures leave a still. The projected model includes the camera angle and is fitted to the tile separately in each frame. This can change the apparent movement compared with the in-game idle.
+The portrait keeps repeated frames and brief gaps at their original duration. Mistfall compares the outline and lighting of three consecutive poses near each potential cut to find a repeat in the same direction. When the camera never returns to a similar view, a short section can play forward and back without doubling the endpoints. To avoid a short twitch, Mistfall checks movement within each candidate and requires 30 to 60 steps at 30 steps per second.
+
+Alpha 14.5 uses one scale and a fixed center for the entire loop. This keeps an outstretched wing or claw from making the rest of the monster suddenly shrink to fit the picture. You can still see the pose change and the game camera turn. Unusable captures leave a still.
+
+Tap the enemy to see **Combatant details → Peak shift** once the portrait locks. The left number measures the poses fitted individually. The right number measures those same poses in the same order with the lock applied. You only need one recording. Both numbers use the 128 × 128 portrait tile, so zooming the picture leaves them unchanged.
 
 Capture stops during fast-forward, when paused or when the companion is hidden. **Settings → Companion layout → Enemy portraits → Still** or the device’s reduced-motion preference disables the loop. The companion keeps the poses in memory for this lineup. The portrait images never enter the bestiary or the report. **Data + game images** still captures the game screen separately.
 
@@ -78,12 +82,31 @@ Open **Party → Battle report** or **Settings → Battle report**. [Record a ba
 - From Alpha 14, Party reports include `view.stats` during a fight and `view.victory` during the recap. A result transition can have null `readings` while the separate reward reader updates the recap. `view.poses` counts captured model images by enemy, `view.motion` reports the motion preference and `view.enemies[].poseStep` samples the running portrait animation when available. Different steps indicate an advancing animation timeline. They cannot confirm how the poses look.
 - From Alpha 14.1, `view.capture` counts idle requests (`attempts`), unusable frames (`empty`), duplicate frames (`repeats`) and the largest number of unique poses in one burst (`best`). Leaving the prompt can interrupt a request. Compare these counters with `view.poses` and `poseStep` to distinguish capture from playback. The counters reset with each lineup.
 - From Alpha 14.2, `view.capture` includes the target pose count, sampling interval in emulated frames (`stride`) and time to reach the best count (`spanMs`). During recording, `view.enemies[].playback` counts changes on the WebView animation timeline for about two seconds. The checker uses this measurement when at least one second is available. At 12 FPS the ordinary four-per-second report samples can skip two intervening poses, so `poseStep` alone can undercount motion. Screen refresh rate and the visual quality of the poses still require a device check.
-- From Alpha 14.3, `view.poses` counts playback steps, including held and returning steps. `view.capture` includes the selected `loopSteps`, `loopMs`, `returnTrip` flag and `holds` (identical neighboring images including the wrap). `target` is the request budget. `best` still counts distinct captured images. The timing probe measures CSS step changes, the longest observed gap in milliseconds (`maxGapMs`) and timeline steps missed by the probe (`skipped`). The WebView can skip a probe callback even when the compositor presents the image. The ZIP excludes portrait pixels.
-- From Alpha 14.4, `view.capture.adjusted` counts steps with nonzero position corrections. `peakQ` measures the largest step between adjacent silhouette centers, including the wrap. `joinQ` measures just the wrap. Both use quarter pixels on the original 128 × 128 tile before correction. The checker converts them to pixels. A large shift can reflect real motion as well as camera movement.
+- From Alpha 14.3, `view.poses` counts playback steps, including held and returning steps. `view.capture` includes the selected `loopSteps`, `loopMs`, `returnTrip` flag and `holds` (identical neighboring images including the wrap, with matching projected spans from 14.5). From 14.5 a hold also requires the same projected size. `target` is the request budget. `best` still counts distinct captured images. The timing probe measures CSS step changes, the longest observed gap in milliseconds (`maxGapMs`) and timeline steps missed by the probe (`skipped`). The WebView can skip a probe callback even when the compositor presents the image. The ZIP excludes portrait pixels.
+- Alpha 14.4 reports use `view.capture.adjusted` for the number of position corrections and `peakQ` and `joinQ` for peak and wrap movement in quarter pixels before correction. The checker still reads older reports. The 14.4 counters alone cannot tell us how far the center moved after correction.
+- From Alpha 14.5, `view.capture.lock` records the [portrait lock measurements](#portrait-lock-measurements) for a solo idle loop.
 - `view` holds the rendered labels and numbers returned for that ID. A hidden single-screen companion has no view. On Arts, expect the selected hero and budget instead of Party cards.
 - `picture` and `lagMs` link an optional game image to its sample. Check the image for what the game actually showed. The counter and decoder share the same underlying memory, so agreement between them alone cannot confirm an address.
 
 Run `python3 tools/check-battle.py Mistfall-battle-report.zip` to list marks and compare available HP, MP and AP fields offline. The [checker](tools/check-battle.py) reports missing data separately from mismatches and leaves the ZIP intact. Review images manually for enemy names, target order, status and whose turn it is.
+
+### Portrait lock measurements
+
+Open `SUMMARY.txt` in the ZIP for the last completed comparison per battle in pixels. Both recording modes include it.
+
+Look for `view.capture.lock.state` in a Party sample during the fight. The field can be absent when there is no loop. While `pending`, the portrait shows a still as Mistfall prepares the loop. If `failed`, the portrait stays still. Neither state has a measured shift. The checker shows the latest reported lock state per battle.
+
+For a `locked` loop, Mistfall measures the center of the visible silhouette, weighting each pixel by its opacity. It measures the rendered pixels again after scaling and positioning, so the second reading includes any rounding or resampling. The checker converts the following values for you.
+
+| Field inside `lock` | Meaning |
+| --- | --- |
+| `steps` | Matches `view.capture.loopSteps`, including holds and any return trip. |
+| `scaleMilli` | Divide by 1,000 for the common number of tile pixels per projected game pixel. This is independent of the 3D resolution setting. |
+| `before.mean` → `after.mean` | Average distance the silhouette center moved between consecutive steps, including the last step back to the first. |
+| `before.peak` → `after.peak` | Largest of those distances. This is the pair to compare with enemy details. |
+| `before.join` → `after.join` | Distance from the last step back to the first, labeled **wrap** by the checker. |
+
+The ZIP stores distances in hundredths of a tile pixel. A lower value means less center movement. A steady center can still leave a jump in a wing, a lighting change or a pause between frames. Check the loop on the lower screen and use the separate playback probe to investigate timing. The ZIP excludes the companion’s portrait frames.
 
 ## Implementation
 

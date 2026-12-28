@@ -21,7 +21,12 @@ public final class BattleLogTest {
 
     private static Map<String,byte[]> unzip(BattleLog.Snapshot snapshot,String version) throws IOException {
         ByteArrayOutputStream out=new ByteArrayOutputStream();
-        snapshot.write(out,version);
+        snapshot.write(out,version,new BattleLog.PortraitReader() {
+            @Override public int[] shifts(String view) {
+                check(view.contains("\"state\":\"locked\""));
+                return new int[]{363,6,382,12,382,6};
+            }
+        });
         Map<String,byte[]> files=new HashMap<>();
         try (ZipInputStream zip=new ZipInputStream(new ByteArrayInputStream(out.toByteArray()))) {
             byte[] buf=new byte[8192];
@@ -102,7 +107,7 @@ public final class BattleLogTest {
         try {
             saved.write(new OutputStream() {
                 @Override public void write(int b) throws IOException { throw new IOException("Full"); }
-            },VERSION);
+            },VERSION,null);
             throw new AssertionError("Failed export reported success");
         } catch (IOException expected) { check(unzip(saved,VERSION).size()==4); }
     }
@@ -139,6 +144,15 @@ public final class BattleLogTest {
     public static void main(String[] args) throws IOException {
         timeline();
         retention();
+        BattleLog log=new BattleLog();
+        log.start(false);
+        String lock="{\"capture\":{\"lock\":{\"state\":\"locked\"}}}";
+        for(int i=0;i<3;i++) log.view(add(log,i*250,FIGHT,false),lock);
+        add(log,800,FIELD,false);
+        log.view(add(log,1000,FIGHT,false),"{\"capture\":{\"lock\":{\"state\":\"pending\"}}}");
+        String summary=text(unzip(log.snapshot(),VERSION),"SUMMARY.txt");
+        check(summary.contains("Battle 1    Mean 3.63 → 0.06    Peak 3.82 → 0.12    Wrap 3.82 → 0.06"));
+        check(summary.indexOf("Peak ")==summary.lastIndexOf("Peak ") && !summary.contains("Battle 2 "));
         System.out.println("PASS battle ZIP, timelines, marks, retained views, late pictures, rolling bounds and write failure");
     }
 }

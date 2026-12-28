@@ -11,7 +11,7 @@ public final class PortraitSessionTest implements PortraitSession.Renderer {
         check((watched&bit)!=0);
         watched&=~bit;
         String name=image==null?"png"+slot:image;
-        return pose(name,name.charAt(0)%64);
+        return pose(name,name.charAt(0)%64,60+calls%2);
     }
     private static void check(boolean b) { if (!b) throw new AssertionError(); }
 
@@ -25,10 +25,13 @@ public final class PortraitSessionTest implements PortraitSession.Renderer {
     // A black silhouette crossing a transparent tile. The name stands in
     // for encoded PNG bytes, so near-matches need not have equal strings.
     private static IdleLoop.Pose pose(String name,int x) {
+        return pose(name,x,100+x);
+    }
+    private static IdleLoop.Pose pose(String name,int x,int span) {
         int[] tile=new int[128*128];
         for(int y=25;y<103;++y)
             java.util.Arrays.fill(tile,128*y+x,128*y+x+24,0xff000000);
-        return new IdleLoop.Pose(name,tile);
+        return new IdleLoop.Pose(name,tile,span);
     }
     private void start() {
         frame=0;
@@ -77,11 +80,9 @@ public final class PortraitSessionTest implements PortraitSession.Renderer {
         for(int i=0;i<loop.steps.length;++i) {
             int a=Integer.parseInt(loop.steps[i].substring(1));
             int b=Integer.parseInt(loop.steps[(i+1)%loop.steps.length].substring(1));
-            check(Math.abs(a-b)==1);
+            check(Math.abs(a-b)==1 && loop.spans[i]==101+a);
         }
         check(IdleLoop.choose(burst,15)==null);
-        check(loop.adjusted==2 && loop.joinQ==4 && loop.peakQ==4);
-        for(int i=1;i<30;++i) check(loop.offsets[2*i]==0 && loop.offsets[2*i+1]==0);
         // A late clean cycle wins over an opening pan.
         for (int i=9;i<60;++i) burst[i]=pose("x"+i,20+(i-9)%16);
         loop=IdleLoop.choose(burst,60);
@@ -93,20 +94,11 @@ public final class PortraitSessionTest implements PortraitSession.Renderer {
         IdleLoop.Pose[] burst=new IdleLoop.Pose[60];
         for(int i=0;i<60;++i) burst[i]=pose("u"+i,6+(i<15?i%12:i));
         IdleLoop loop=IdleLoop.choose(burst,60);
-        check(loop.steps.length>=30 && loop.peakQ<=4);
-
-        // A two-pixel alternating shift cancels. Do not change pose order,
-        // exceed the alpha margin or change the height of the model.
-        for(int i=0;i<60;++i) burst[i]=pose("p"+i,30+2*(i%2));
-        loop=IdleLoop.choose(burst,60);
-        check(loop.adjusted==loop.steps.length && loop.peakQ==8 && loop.joinQ==8);
+        check(loop.steps.length>=30);
         for(int i=0;i<loop.steps.length;++i) {
             int j=Integer.parseInt(loop.steps[i].substring(1));
-            check(loop.offsets[2*i]+8*(j%2)==4 && loop.offsets[2*i+1]==0);
+            check(j>=15 && loop.spans[i]==106+j);
         }
-        for(int i=0;i<60;++i) burst[i]=pose("p"+i,30+15*(i%2));
-        loop=IdleLoop.choose(burst,60);
-        for(int q:loop.offsets) check(Math.abs(q)<=6);
     }
     private void loops() {
         start();
@@ -121,10 +113,12 @@ public final class PortraitSessionTest implements PortraitSession.Renderer {
         check(calls-spent==60 && watched==0 && poses.owner()==0);
         String packet=poll(true,false,true);
         check(packet.startsWith("{\"2\":[\"b\",\"c\",\"c\",\"d\",\"e\",\"f\",\"f\""));
-        check(packet.contains("\"offsets\":"));
+        // Repeated "c" poses are identical PNGs with different source scales.
+        check(packet.contains("\"spans\":[61, 60, 61, 60, 61, 60, 61"));
+        check(!packet.contains("offsets"));
         String diag=poses.diagnostics();
         check(diag.contains("\"attempts\":60,\"empty\":0,\"repeats\":54,\"best\":6,\"target\":60,\"stride\":2"));
-        check(diag.contains("\"loopSteps\":48,\"loopMs\":1600,\"returnTrip\":false,\"holds\":8"));
+        check(diag.contains("\"loopSteps\":48,\"loopMs\":1600,\"returnTrip\":false,\"holds\":0"));
         for(int i=0;i<120;i++) {
             check(!poses.due(++frame));
             check(poll(true,false,true)==null);
@@ -216,6 +210,6 @@ public final class PortraitSessionTest implements PortraitSession.Renderer {
         boundaries();
         stability();
         new PortraitSessionTest().loops();
-        System.out.println("PASS portrait stills, 1–2 s loops, stabilized centroids, holds, camera sweeps, payload limit with independent status polls, bounded retries, interrupted bursts, hidden companion and reset.");
+        System.out.println("PASS portrait stills, 1–2 s loops, projected spans, holds, camera sweeps, payload limit with independent status polls, bounded retries, interrupted bursts, hidden companion and reset.");
     }
 }

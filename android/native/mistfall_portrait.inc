@@ -123,7 +123,7 @@ static int mf_pose_triangle(const mf_corner *p, unsigned slot, unsigned clut,
 
 RETRO_API int mistfall_portrait(unsigned slot, uint32_t *pixels, size_t count)
 {
-   int left=1024,top=1024,right=-1024,bottom=-1024,budget=250000;
+   int left=1024,top=1024,right=-1024,bottom=-1024,budget=250000,span;
    unsigned i,j,n,opaque=0,lit=0;
    float scale;
    mf_pose *pose;
@@ -143,7 +143,8 @@ RETRO_API int mistfall_portrait(unsigned slot, uint32_t *pixels, size_t count)
          if (v->y>bottom) bottom=v->y;
       }
    if (right-left<6 || bottom-top<6 || right-left>384 || bottom-top>288) return 0;
-   scale=(MIST_FACE_SIZE-9.0f)/((right-left>bottom-top)?right-left:bottom-top);
+   span=(right-left>bottom-top)?right-left:bottom-top;
+   scale=(MIST_FACE_SIZE-9.0f)/span;
    memset(pixels,0,count*sizeof(*pixels));
    for (i=0;i<n;++i)
    {
@@ -165,5 +166,5 @@ RETRO_API int mistfall_portrait(unsigned slot, uint32_t *pixels, size_t count)
    }
    if (opaque<320 || lit<160) return 0;
    mf_wanted&=~(1u<<slot);
-   return 1;
+   return span;
 }
