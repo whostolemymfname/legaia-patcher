@@ -155,3 +155,11 @@ dialog .prizes{min-height:125px}
  #trialBar{gap:3px;flex-wrap:wrap}
  #trialBar button{flex:auto;padding-inline:4px}
 }
+
+/* A live overlay never participates in strip layout or playback metrics. */
+#unitStats .foePortrait.model{position:relative}
+.foePortrait.model>.livePose{position:absolute;inset:0;pointer-events:none}
+.foePortrait.model.liveNow>:is(img,.poseStrip){visibility:hidden;animation:none!important;will-change:auto}
+.poseLabel span:last-child{display:none}
+.zoomPose:has(.liveNow)+.unitDetails .poseLabel span:first-child{display:none}
+.zoomPose:has(.liveNow)+.unitDetails .poseLabel span:last-child{display:inline}

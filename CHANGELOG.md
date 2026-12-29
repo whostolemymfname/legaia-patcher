@@ -1,5 +1,12 @@
 # Mistfall releases
 
+## 0.5.0-alpha.14.7 · Live enemy portraits
+
+- The Thor shows a solo enemy’s current pose on **Begin / Run** as soon as the camera settles and the first live batch arrives. Tap the enemy to check **Live model** or zoom in.
+- The companion keeps streaming while it searches for a forward loop. It can accept a closer fallback when the strict search fails. It still rejects abrupt cuts and oversized strips.
+- **Battle report → Data only** records live frame delivery, PGXP and subpixel use for all valid captures, the loop decision and rejection counts. These remain available even without a loop. The ZIP excludes portrait images.
+- **Settings → Companion layout → Enemy portraits** now offers **Live + loop** and **Still**. Existing preferences carry over.
+
 ## 0.5.0-alpha.14.6 · Forward-only enemy portraits
 
 - Portrait capture now reads SwanStation’s PGXP vertex positions when available. It preserves fractional positions through drawing and falls back to ordinary coordinates when needed. Existing graphics settings stay in effect.

@@ -6,6 +6,25 @@ import java.util.Arrays;
 final class IdleLoop {
     static final int CAPTURE=120, MIN=30, MAX=90, MAX_CHARS=900000;
     private static final int SIDE=128, CELL=8, GRID=SIDE/CELL;
+    // Even the fallback must not splice unrelated silhouettes or large zooms.
+    private static final int MAX_JUMP=5000, MAX_SCALE=2000; // in ten-thousandths
+
+    /** Counts first failures of the strict gates, including any relaxed winner. */
+    static final class Decision {
+        int candidates,bytes,jump,scale,still;
+        String result="waiting";
+
+        void clear() {
+            candidates=bytes=jump=scale=still=0;
+            result="waiting";
+        }
+
+        String json() {
+            return "{\"result\":\""+result+"\",\"candidates\":"+candidates+
+                    ",\"bytes\":"+bytes+",\"jump\":"+jump+",\"scale\":"+scale+
+                    ",\"still\":"+still+"}";
+        }
+    }
 
     static final class Pose {
         final String png;
@@ -38,8 +57,11 @@ final class IdleLoop {
         int distance(Pose other) {
             int sum=0;
             for (int i=0;i<shape.length;++i) sum+=Math.abs(shape[i]-other.shape[i]);
-            return (int)(10000L*sum/Math.max(1,mass+other.mass))+
-                    10000*Math.abs(spanQ8-other.spanQ8)/Math.max(spanQ8,other.spanQ8);
+            return (int)(10000L*sum/Math.max(1,mass+other.mass))+(int)scaleGap(other);
+        }
+
+        private double scaleGap(Pose other) {
+            return 10000.0*Math.abs(spanQ8-other.spanQ8)/Math.max(spanQ8,other.spanQ8);
         }
     }
 
@@ -86,29 +108,59 @@ final class IdleLoop {
     }
 
     static IdleLoop choose(Pose[] poses,int count) {
-        if (count<MIN) return null;
+        return choose(poses,count,new Decision());
+    }
+
+    static IdleLoop choose(Pose[] poses,int count,Decision decision) {
+        decision.clear();
+        count=Math.min(count,CAPTURE);
+        if (count<MIN) {
+            decision.result="short";
+            return null;
+        }
         int[] adjacent=new int[count-1],bytes=new int[count+1];
+        int[] cuts=new int[count],zooms=new int[count],changes=new int[count];
         int[][] d=new int[count][count];
         int moving=0;
         for (int i=0;i<count;++i) {
             bytes[i+1]=bytes[i]+poses[i].png.length();
             for (int j=0;j<i;++j)
                 if (poses[i]!=poses[j]) d[j][i]=d[i][j]=poses[i].distance(poses[j]);
-            if (i>0 && d[i-1][i]>0) adjacent[moving++]=d[i-1][i];
+            if (i==0) continue;
+            int step=d[i-1][i];
+            if (step>0) adjacent[moving++]=step;
+            // Prefix counts let us check every interior edge as well as the wrap.
+            cuts[i]=cuts[i-1]+(step>MAX_JUMP?1:0);
+            zooms[i]=zooms[i-1]+(poses[i-1].scaleGap(poses[i])>MAX_SCALE?1:0);
+            changes[i]=changes[i-1]+(step>0 && !poses[i-1].png.equals(poses[i].png)?1:0);
         }
-        if (moving==0) return null;
         Arrays.sort(adjacent,0,moving);
-        double typical=adjacent[moving/2];
+        double typical=moving==0?1:adjacent[moving/2];
+        double strictJump=Math.min(3000,3*typical+150);
         int start=0,length=0;
+        boolean strict=false;
         double best=Double.POSITIVE_INFINITY;
-        // Accept some camera drift, but don't cut across a hard change of
-        // pose or magnification. A one-way pan can leave only the still.
+        // Count only the first strict gate that rejected each window. A
+        // near miss may still win if there is no strict match in the burst.
         for (int n=Math.min(count,MAX);n>=MIN;--n) {
             for (int a=0,b=n;b<=count;++a,++b) {
+                ++decision.candidates;
+                if (bytes[b]-bytes[a]>MAX_CHARS) {
+                    ++decision.bytes;
+                    continue;
+                }
                 int jump=d[b-1][a];
-                if (bytes[b]-bytes[a]>MAX_CHARS || jump>Math.min(3000,3*typical+150)) continue;
-                int first=poses[a].spanQ8,last=poses[b-1].spanQ8;
-                if (Math.abs(first-last)*10>Math.max(first,last)) continue;
+                double scale=poses[a].scaleGap(poses[b-1]);
+                boolean cut=cuts[b-1]!=cuts[a] || jump>MAX_JUMP;
+                boolean zoom=zooms[b-1]!=zooms[a] || scale>MAX_SCALE;
+                boolean still=changes[b-1]==changes[a];
+                boolean missedJump=cut || jump>strictJump;
+                boolean missedScale=zoom || scale>1000;
+                boolean relaxed=missedJump || missedScale;
+                if (missedJump) ++decision.jump;
+                else if (missedScale) ++decision.scale;
+                else if (still) ++decision.still;
+                if (cut || zoom || still || (strict && relaxed)) continue;
                 // Match the motion on both sides, since a single silhouette
                 // can occur on opposite strokes. At a capture boundary use
                 // a neutral one-step cost for each missing observation.
@@ -118,13 +170,23 @@ final class IdleLoop {
                 double error=(before+2*at+after)/(4*typical);
                 double score=error+roughness(d,a,b,typical)+0.2*Math.max(0,jump/typical-1)+
                         0.3*(MAX-n)/MAX;
-                if (score<best) {
+                // Penalize a visible cut more than a short clip. Give zoom
+                // extra weight because playback preserves projected scale.
+                if (relaxed) score+=(jump+scale)/typical;
+                if ((!strict && !relaxed) || score<best) {
+                    strict=!relaxed;
                     best=score;
                     start=a;
                     length=n;
                 }
             }
         }
-        return length==0?null:new IdleLoop(poses,start,length);
+        if (length==0) {
+            decision.result=decision.bytes==decision.candidates?"budget":
+                    decision.bytes+decision.still==decision.candidates?"static":"unsafe";
+            return null;
+        }
+        decision.result=strict?"strict":"relaxed";
+        return new IdleLoop(poses,start,length);
     }
 }

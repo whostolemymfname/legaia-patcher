@@ -491,16 +491,24 @@ public final class MainActivity extends Activity {
         @Override public BattleLog.PortraitStats shifts(String view) {
             try {
                 JSONObject capture=new JSONObject(view).getJSONObject("capture");
-                JSONObject lock=capture.getJSONObject("lock");
-                String state=lock.getString("state");
+                JSONObject lock=capture.optJSONObject("lock");
+                String state=lock==null?null:lock.getString("state");
                 boolean locked="locked".equals(state);
-                if (!locked && !"pending".equals(state) && !"failed".equals(state)) return null;
+                if (state!=null && !locked && !"pending".equals(state) && !"failed".equals(state)) return null;
                 int steps=capture.getInt("loopSteps"),pgxp=capture.getInt("pgxpSteps");
                 int subpixel=capture.getInt("subpixelSteps");
                 if (subpixel<0 || subpixel>pgxp || pgxp>steps || steps>90 ||
                         (locked && (steps<30 || lock.getInt("steps")!=steps))) return null;
-                return new BattleLog.PortraitStats(state,steps,pgxp,subpixel,
+                BattleLog.PortraitStats stats=new BattleLog.PortraitStats(state,steps,pgxp,subpixel,
                         locked?pair(lock):null,locked?pair(lock.getJSONObject("edges")):null);
+                JSONObject source=capture.optJSONObject("source");
+                if (source!=null) stats.source(source.getInt("frames"),source.getInt("pgxp"),source.getInt("subpixel"));
+                JSONObject selection=capture.optJSONObject("selection");
+                if (selection!=null) stats.selection(selection.getString("result"),selection.getInt("candidates"),
+                        selection.getInt("bytes"),selection.getInt("jump"),selection.getInt("scale"),selection.getInt("still"));
+                JSONObject live=capture.optJSONObject("live");
+                if (live!=null) stats.live(live.getInt("received"),live.getInt("drawn"),live.getInt("dropped"));
+                return stats;
             } catch (JSONException | RuntimeException ignored) { return null; }
         }
     };

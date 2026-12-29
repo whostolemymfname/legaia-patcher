@@ -15,7 +15,9 @@ public final class PortraitSessionTest implements PortraitSession.Renderer {
     }
     private static void check(boolean b) { if (!b) throw new AssertionError(); }
 
-    private final PortraitSession poses=new PortraitSession(this);
+    private final PortraitSession poses;
+    PortraitSessionTest() { this(false); }
+    PortraitSessionTest(boolean live) { poses=new PortraitSession(this,live); }
     private final int[] single={0,0,93,0,0,0,0,0};
     private long frame;
 
@@ -204,6 +206,64 @@ public final class PortraitSessionTest implements PortraitSession.Renderer {
         check(!poses.due(Long.MAX_VALUE) && poses.owner()==0);
     }
 
+    private void streaming() {
+        start();
+        int id=poses.streamId();
+        check(id>0 && poses.live() && poses.diagnostics().contains("\"result\":\"collecting\""));
+        // Feed more than the bounded 120-request loop search. No replay gaps
+        // or new still packets should replace the current live motion.
+        for (int i=0;i<150;i++) {
+            sample("abcdefedcb".substring(i%10,i%10+1)+i);
+            String batch=poses.drainLive();
+            check((batch!=null)==(i%3==2));
+            if (i==2) check(batch.equals("{\"id\":"+id+",\"slot\":2,\"actor\":"+single[2]+
+                    ",\"frames\":[\"a0\",\"b1\",\"c2\"],\"spans\":[60.0,60.5,60.0]}"));
+            check(poses.drainLive()==null && poses.live());
+            String output=poll(true,false,true);
+            if (i==119) check(output.startsWith("{\"2\":[") && output.contains("\"spans\":"));
+            else check(output==null);
+        }
+        String good=poses.diagnostics();
+        check(good.contains("\"attempts\":120") && good.contains("\"result\":\"strict\""));
+        check(good.contains("\"source\":{\"frames\":150,\"pgxp\":129,\"subpixel\":21}"));
+        // Stop before the attack, drop any incomplete packet, keep the loop.
+        sample("late");
+        poses.sample(frame+2,0,false);
+        check(!poses.live() && watched==0 && poses.drainLive()==null);
+        check(poll(true,false,false)==null && poses.diagnostics().contains("\"result\":\"strict\""));
+        resume();
+        sample("new1");sample("new2");sample("new3");
+        check(poses.drainLive().contains("\"new1\",\"new2\",\"new3\""));
+        check(poses.diagnostics().contains("\"attempts\":120"));
+        check(poll(true,true,true)==null && watched==0 && !poses.live());
+
+        // Valid PGXP observations must survive even if every candidate is
+        // unsafe. A short redraw gap does not fabricate live/PGXP samples.
+        start();
+        check(poses.streamId()!=id);
+        for (int i=0;i<126;i++) {
+            sample((i%2==0?"A":"x")+i);
+            check((poses.drainLive()!=null)==(i%3==2));
+        }
+        String rejected=poses.diagnostics();
+        check(rejected.contains("\"loopSteps\":0") && rejected.contains("\"result\":\"unsafe\""));
+        check(rejected.contains("\"jump\":3721") && rejected.contains("\"frames\":126"));
+        check(rejected.contains("\"pgxp\":108,\"subpixel\":18"));
+        check(poses.live() && poll(true,false,true)==null);
+        sample(null);sample(null);sample(null);
+        check(!poses.live() && watched==0 && rejected.equals(poses.diagnostics()));
+        resume();
+        sample("x");sample("y");
+        check(poll(false,false,true)==null && watched==0 && !poses.live());
+        start();
+        sample("z");
+        check(poses.drainLive()==null);
+        poses.cancelMotion();
+        check(!poses.live() && poses.diagnostics().contains("\"result\":\"error\""));
+        poses.clear();
+        check(poses.diagnostics().contains("\"frames\":0") && poses.diagnostics().contains("\"result\":\"waiting\""));
+    }
+
     public static void main(String[] args) {
         PortraitSessionTest source=new PortraitSessionTest();
         PortraitSession session=new PortraitSession(source);
@@ -229,6 +289,7 @@ public final class PortraitSessionTest implements PortraitSession.Renderer {
         boundaries();
         stability();
         new PortraitSessionTest().loops();
-        System.out.println("PASS portrait stills, 1–3 s forward loops, fractional projected spans, PGXP coverage, holds, camera sweeps, payload limit with independent status polls, bounded retries, interrupted bursts, hidden companion and reset.");
+        new PortraitSessionTest(true).streaming();
+        System.out.println("PASS live streaming with and without saved loops, raw PGXP, portrait stills, 1–3 s forward loops, fractional projected spans, PGXP coverage, holds, camera sweeps, payload limit with independent status polls, bounded retries, interrupted bursts, hidden companion and reset.");
     }
 }

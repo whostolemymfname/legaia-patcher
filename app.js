@@ -371,6 +371,7 @@ function renderProfiles(){
 function render(){renderControls();renderSummary();renderMods();renderProfiles()}
 function switchTab(tab){
  page=tab;
+ if(live)syncMotion();
  document.body.dataset.tab=tab;
  document.querySelectorAll('[data-tab]').forEach(b=>{if(b.tagName==='BUTTON'){const on=b.dataset.tab===tab;b.setAttribute('aria-pressed',String(on));$(b.dataset.tab).hidden=!on}});
  $('goParty').setAttribute('aria-pressed',String(tab==='party'));
@@ -460,7 +461,7 @@ function updateUnit(data){
  const picture=portrait?`<button class="zoomPose" data-action="poseZoom" aria-label="Toggle larger portrait" aria-pressed="${!!inspected.big}">${MistDashboard.portraitHTML(unit)}${icon('expand')}</button>`:'';
  const markup=`${picture}<div class="unitDetails"><h3>${esc(title)}${unit.hero?' · Lv '+unit.level:''}</h3>
  ${row('HP',fmt(unit.hp)+' / '+fmt(unit.maxHp)+(unit.pct==null?'':' · '+unit.pct+'%'))}
- ${portrait?row('Portrait',portrait==='model'?'In-game model':'Illustration'):''}
+ ${portrait==='model'?'<div class="between"><span>Portrait</span><b class="poseLabel"><span>In-game model</span><span>Live model</span></b></div>':portrait?row('Portrait','Illustration'):''}
  ${count>1&&document.body.dataset.motion==='true'?row('Idle loop',(count/MistDashboard.portraitFPS).toFixed(2)+' s · '+count+' steps'):''}
  ${lock?.state==='locked'?row('Peak shift',comparison(lock))+row('Edge shift',comparison(lock.edges)):''}
  ${entry?row('Seen',entry.seen)+row('Battles won',entry.wins):''}
@@ -484,7 +485,9 @@ reduceMotion?.addEventListener?.('change',syncMotion);
 function syncMotion(){
  const moving=!board.motion&&!reduceMotion?.matches;
  document.body.dataset.motion=String(moving);
- if(typeof android?.portraitMotion==='function')android.portraitMotion(moving);
+ const visible=moving&&!document.hidden&&(!live||page==='party');
+ if(!visible)MistDashboard.stopLive();
+ if(typeof android?.portraitMotion==='function')android.portraitMotion(visible);
 }
 const boardChoices={
  combat:['Battle view','Live Arts','Party first','Enemy HP'],
@@ -492,7 +495,7 @@ const boardChoices={
  text:['Text size','Normal','Large'],
  changes:['HP changes','Show','Hide'],
  opacity:['Combat opacity','85%','92%','100%'],
- motion:['Enemy portraits','Idle loop','Still'],
+ motion:['Enemy portraits','Live + loop','Still'],
  textures:['Texture stats','Auto','Full','Compact','Hide']
 };
 const board={combat:0,layout:0,text:0,changes:0,textures:0,motion:0,opacity:1};
@@ -513,7 +516,7 @@ function boardSettings(){
   `<div class="liveRow"><strong>${label}</strong><div class="choice" role="group" aria-label="${label}">${list.map((name,i)=>`<button data-board="${key}" data-choice="${i}" aria-pressed="${board[key]===i}">${name}</button>`).join('')}</div></div>`).join('');
  modal('Companion layout',`<div class="sessionPanel boardOptions">${rows}
  <p class="quiet">Live Arts follows the fighter choosing a command. It checks AP and the full attack bar, including Spirit. Enemy HP keeps the classic layout. Party first puts your heroes on top. The full Arts guide stays open until you leave it.</p>
- <p class="quiet">For a larger view, tap the enemy. To capture an idle loop against one enemy, wait about six seconds on Begin / Run at normal speed. Groups, very short turns and reduced motion use a still.</p>
+ <p class="quiet">For a larger view, tap the enemy. Against one enemy, stay on Begin / Run at normal speed for live motion. Give it five seconds to find a forward loop for the rest of the fight. Groups and reduced motion use a still.</p>
  <p class="quiet">Automatic texture stats show the full row in the field and a short row during battle. Tap the arrow on the row to change it.</p>
  <div class="between flow">${live||example?'':'<button class="outline" data-action="tryParty">Preview battle</button>'}
  <button class="gold" data-action="close">Done</button></div></div>`);
@@ -533,7 +536,7 @@ function boardState(data){
  state.typeSize=board.text?'large':'normal';
  state.live=String(live);
  state.demo=String(example);
- state.freezePose=String(!!data?.paused||!!data?.battle&&!data.enemies.some(m=>m.hp>0));
+ state.freezePose=String(stopped||!!data?.paused||!!data?.battle&&!data.enemies.some(m=>m.hp>0));
  const compact=board.textures===2||!board.textures&&battle;
  $('textureStrip').dataset.compact=String(compact);
  $('foldStats').setAttribute('aria-expanded',String(!compact));
@@ -850,7 +853,7 @@ function watchCard(){
  clearTimeout(cardTimer);
  if(visible()&&page==='party'&&linkedCard&&!busyCard)cardAction('refresh');
 }
-document.addEventListener('visibilitychange',watchCard);
+document.addEventListener('visibilitychange',()=>{if(live)syncMotion();watchCard()});
 function updateBudget(){
  const p=activeParty()?.party.find(m=>m.hero===hero);
  $('budget').hidden=p?.ap==null;
@@ -1865,7 +1868,7 @@ function recordView(id){
      // Only sample the animation timeline during an explicit recording.
      // A pose count alone cannot tell us if Android actually ran the loop.
      if(result.portrait==='model'&&!$('encounter').hidden){
-       const strip=node.querySelector?.('.poseStrip');
+       const strip=node.querySelector?.('.liveNow')?null:node.querySelector?.('.poseStrip');
        const animation=strip?.getAnimations?.().find(a=>a.animationName==='battleIdle'&&a.playState==='running');
        if(animation){
          const step=poseStep(animation,strip.children.length);
@@ -1883,7 +1886,7 @@ function recordView(id){
    if(page==='party')Object.assign(view,{arts:turnInfo,board:document.body.dataset.board,scene:$('scene').textContent,
      label:$('saveLabel').textContent,changes:!board.changes,
      stats:battleInfo.live,victory:onResults?battleInfo.victory:null,
-     capture:video?.portraitCapture?{...video.portraitCapture,lock:MistDashboard.portraitLock()}:undefined,
+     capture:video?.portraitCapture?{...video.portraitCapture,live:MistDashboard.liveStats(),lock:MistDashboard.portraitLock()}:undefined,
      poses:frame?.enemies?.map(MistDashboard.poseCount)||[],motion:document.body.dataset.motion==='true',
      gold:$('resources').hidden||$('wallet').hidden?null:$('wallet').textContent,
      party:Array.from($('partyGrid').children,row),enemies:Array.from($('opponents').children,row)});
@@ -1985,7 +1988,7 @@ window.mistfallHome=(message,newPack=false)=>{
  poseProbe=null;
  ledger.reset();battleInfo=ledger.update(null,0);onResults=false;demoVictory=null;
  clearTimeout(noticeTimer);$('artNotice').hidden=true;pendingArts=[];
- tracker.reset();MistDashboard.setPortraits(null);clearTimeout(deltaTimer);demoFrame=inspected=null;
+ tracker.reset();MistDashboard.streamState(0);MistDashboard.setPortraits(null);clearTimeout(deltaTimer);demoFrame=inspected=null;
  baseView=false;scanPending=null;scenePending=capturing=false;
  turnHero='';live=example=launchPending=stopped=split=boosted=false;frame=video=null;liveHeroes=[];gameSpeed=importing=0;
  $('deviceBattery').hidden=true;
@@ -1998,11 +2001,25 @@ window.mistfallHome=(message,newPack=false)=>{
 };
 window.mistfallMode=(dual,paused,pad)=>{
  if(!live||paused!==stopped)tracker.reset();
+ if(paused||!dual)MistDashboard.stopLive();
  if(launchPending){capturing=armScene;armScene=false}
  armScan=false;launchPending=false;live=true;example=false;split=dual;stopped=paused;touch=pad;
+ syncMotion();
  $('deviceBattery').hidden=!batteryAvailable;
  if(page!=='arts'&&page!=='party')switchTab('party');
  else drawParty();
+};
+function allowLivePortrait(){
+ return live&&split&&!stopped&&page==='party'&&!document.hidden&&!onResults&&
+   frame?.battle&&!frame.paused&&frame.enemies.length===1&&frame.enemies[0].hp>0&&
+   document.body.dataset.motion==='true'&&video?.portraitLive===true;
+}
+window.mistfallPortrait=packet=>{
+ if(allowLivePortrait()){
+   const enemy=frame.enemies[0];
+   MistDashboard.streamState(video.portraitStream,true,enemy.actorId,enemy.modelSlot);
+   MistDashboard.acceptLive(packet);
+ }
 };
 window.mistfallStats=(raw,speed,info,sampleId=0,images=null)=>{
  if(!live)return;
@@ -2019,6 +2036,8 @@ window.mistfallStats=(raw,speed,info,sampleId=0,images=null)=>{
  try{if(raw.startsWith('{'))parsed=JSON.parse(raw)}catch{}
  observeBattle(parsed,true);
  frame=tracker.update(parsed?.result?null:parsed,globalThis.performance?.now()??Date.now());
+ const solo=frame?.battle&&frame.enemies.length===1?frame.enemies[0]:null;
+ MistDashboard.streamState(video?.portraitStream,allowLivePortrait(),solo?.actorId,solo?.modelSlot);
  if(!frame?.battle||images){
     poseProbe=null;
     MistDashboard.setPortraits(frame?.battle?images:null);

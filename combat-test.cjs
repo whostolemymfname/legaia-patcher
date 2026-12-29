@@ -158,3 +158,33 @@ assert.equal(MistDashboard.poseCount(foe),0);
 setPortraits(null);
 assert.equal(portrait(foe),'gimard');
 console.log('PASS current hero, Spirit, 45 learned IDs, 15 untracked Super Arts, AP, widths, Rot, inputs and portrait fallback.');
+
+// Reject mismatched live data before starting a decoder. A slow renderer
+// retains at most nine queued poses and flushes them when the camera moves.
+{
+ const {streamState,liveStats,acceptLive}=MistDashboard;
+ const packet={id:7,slot:0,actor:100,frames:[pose,pose,pose],spans:[55,55.5,56]};
+ streamState(7,true,100,0);
+ for(const change of [{id:6},{actor:99},{slot:1},{frames:[]},{frames:[pose,pose,pose,pose]},
+   {spans:[58]},{spans:[0,1,2]},{frames:[pose,'bad',pose]}])acceptLive({...packet,...change});
+ assert.deepEqual(liveStats(),{received:0,drawn:0,dropped:0});
+ const globals={document:global.document,Image:global.Image,requestAnimationFrame:global.requestAnimationFrame,
+   cancelAnimationFrame:global.cancelAnimationFrame};
+ try{
+   global.Image=class{decode(){return Promise.resolve()}};
+   global.document={querySelectorAll:()=>[]};
+   global.requestAnimationFrame=()=>1;
+   global.cancelAnimationFrame=()=>{};
+   for(let i=0;i<5;i++)acceptLive(packet);
+   assert.deepEqual(liveStats(),{received:15,drawn:0,dropped:6});
+   streamState(7,false,100,0);
+   acceptLive(packet);
+   assert.deepEqual(liveStats(),{received:15,drawn:0,dropped:15});
+   streamState(8,true,100,0);
+   acceptLive(packet);
+   assert.deepEqual(liveStats(),{received:0,drawn:0,dropped:0});
+   streamState(0);
+   assert.equal(liveStats(),undefined);
+ }finally{Object.assign(global,globals)}
+ console.log('PASS live packet bounds, ownership, camera exit and lineup reset.');
+}

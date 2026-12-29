@@ -14,6 +14,17 @@ LIMIT = 20 * 1024 * 1024
 MIN_PROBE_MS = 1000
 IDLE_FPS = 30
 SHIFT_KEYS = ("adjusted", "peakQ", "joinQ")
+SELECTION_RESULTS = {
+    "waiting": "waiting for idle motion",
+    "collecting": "capture in progress",
+    "strict": "forward loop selected",
+    "relaxed": "fallback forward loop selected",
+    "short": "too few consecutive steps",
+    "static": "no usable motion",
+    "budget": "image budget exceeded",
+    "unsafe": "no safe forward loop",
+    "error": "capture error",
+}
 
 
 def require(ok):
@@ -109,6 +120,60 @@ def lock_summary(lock, length, edges=False):
     return result
 
 
+def capture_summary(capture, issue):
+    """Report the latest cumulative counters, independent of any selected strip."""
+    def counters(key, *fields):
+        group = capture.get(key)
+        values = tuple(group.get(field) for field in fields) if isinstance(group, dict) else ()
+        if values and all(type(n) is int and 0 <= n < 2**63 for n in values):
+            return values
+        issue(f"Missing or invalid idle {key} counters")
+
+    lines = []
+    source = counters("source", "frames", "pgxp", "subpixel")
+    if source:
+        frames, pgxp, subpixel = source
+        # Live captures can continue past the 120-request search budget.
+        # Holds in the selected strip are not additional source frames.
+        if not subpixel <= pgxp <= frames or frames < capture["best"]:
+            issue("Inconsistent idle source coverage")
+        elif frames:
+            lines.append(f"Idle captures — PGXP enabled on {pgxp}/{frames} frames. "
+                         f"Subpixel coordinates used on {subpixel}/{frames} frames.")
+        else:
+            lines.append("No idle frames captured.")
+
+    result = None
+    selection = counters("selection", "candidates", "bytes", "jump", "scale", "still")
+    if selection:
+        result = capture["selection"].get("result")
+        candidates, size, jump, scale, still = selection
+        rejected = size + jump + scale + still
+        # All contiguous 30..90-step windows in at most 120 samples.
+        if not isinstance(result, str) or result not in SELECTION_RESULTS:
+            issue("Invalid idle loop selection result")
+        elif (not rejected <= candidates <= 3721
+              or (result in ("strict", "relaxed")) != bool(capture.get("loopSteps"))
+              or (result == "strict") != (rejected < candidates)
+              or (result == "relaxed" and not candidates)):
+            issue("Inconsistent idle loop selection or strict rejection counts")
+        else:
+            lines.append(f"Loop selection — {result} ({SELECTION_RESULTS[result]}).")
+            lines.append(f"Strict checks — {candidates} windows. Rejected for size {size}, "
+                         f"jump {jump}, scale {scale}, still {still}.")
+
+    if "live" in capture:
+        live = counters("live", "received", "drawn", "dropped")
+        if live:
+            received, drawn, dropped = live
+            if drawn + dropped > received:
+                issue("Inconsistent live portrait counters")
+            else:
+                lines.append(f"Live portrait frames — {received} received, {drawn} drawn, {dropped} dropped. "
+                             "Display FPS is unmeasured.")
+    return "\n  ".join(lines), result == "waiting"
+
+
 def review(report, files):
     counts = Counter()
     examples, moments = [], []
@@ -118,7 +183,8 @@ def review(report, files):
     # Alpha 14.3 keeps holds and can replay steps in reverse. Earlier
     # strips stored one step per unique image.
     captures = [(s.get("view") or {}).get("capture") or {} for s in report["samples"]]
-    forward_only = version == "0.5.0-alpha.14.6" or any(
+    diagnostics = version == "0.5.0-alpha.14.7" or any("source" in c or "selection" in c for c in captures)
+    forward_only = diagnostics or version == "0.5.0-alpha.14.6" or any(
         "pgxpSteps" in c or "subpixelSteps" in c for c in captures)
     lock_reports = forward_only or version == "0.5.0-alpha.14.5" or any("lock" in c for c in captures)
     stabilized = lock_reports or version == "0.5.0-alpha.14.4" or any("peakQ" in c for c in captures)
@@ -131,7 +197,7 @@ def review(report, files):
         min_steps, pose_limit, attempt_limit = (3, 6, 12) if old_loop else (3, 18, 30)
     # Starting with 14.6, capture a larger burst than the strip sent to the UI.
     burst_limit = attempt_limit if forward_only else pose_limit
-    loops, locks = set(), {}
+    loops, locks, summaries = set(), {}, {}
     best_capture = longest_probe = None
     previous = 0
     for sample in report["samples"]:
@@ -210,6 +276,11 @@ def review(report, files):
                     best_capture = (capture["best"], target, stride, span)
             elif forward_only:
                 issue("Missing idle capture settings")
+            if diagnostics:
+                summary, waiting = capture_summary(capture, issue)
+                # A cleared lineup can send a final waiting sample at KO.
+                if summary and (battle not in summaries or not waiting):
+                    summaries[battle] = summary
             shifts = ()
             if any(k in capture for k in SHIFT_KEYS):
                 adjusted, peak, join = (capture.get(k) for k in SHIFT_KEYS)
@@ -320,6 +391,8 @@ def review(report, files):
         best, target, stride, span = best_capture
         result = f"{best} distinct poses" if adaptive else f"{best}/{target} poses"
         print(f"Best burst reached {result} in {span} ms, sampling every {stride} emulated frames.")
+    for battle, summary in sorted(summaries.items())[:16]:
+        print(f"Battle {battle} — {summary}")
     for battle, length, duration, returning, holds, shifts in sorted(loops)[:16]:
         mode = "forward and back" if returning else "forward"
         print(f"Battle {battle} idle loop — {length} steps in {duration} ms, {mode}, {holds} held step{'s' if holds != 1 else ''}.")
@@ -331,6 +404,8 @@ def review(report, files):
         print(f"Battle {battle} — {lock_line}")
     if counts["pose_views"] or counts["victory"]:
         unit = "animation steps" if adaptive else "model poses"
+        if diagnostics:
+            unit = "stored portrait step" + ("s" if counts['max_poses'] != 1 else "")
         print(f"Up to {counts['max_poses']} {unit}, {len(steps)} distinct idle step{'s' if len(steps) != 1 else ''} observed in report samples, "
               f"{counts['victory']} victory views.")
     if longest_probe and longest_probe[0] >= MIN_PROBE_MS:
@@ -341,11 +416,13 @@ def review(report, files):
             detail += f" Longest gap {gap} ms."
         if skipped is not None:
             detail += f" Probe skipped {skipped} timeline step{'s' if skipped != 1 else ''}."
-        print(f"WebView timing probe saw {1000 * changes / elapsed:.1f} {rate} "
+        probe = "Fallback loop timing probe" if diagnostics else "WebView timing probe"
+        print(f"{probe} saw {1000 * changes / elapsed:.1f} {rate} "
               f"(target {target}/s), {distinct}/{n} distinct {unit} over {elapsed} ms.{detail} "
               "Display FPS is unmeasured.")
     elif counts["max_poses"] >= 3:
-        print("Playback rate unmeasured. At least one second of WebView timing is needed.")
+        label = "Fallback loop playback" if diagnostics else "Playback"
+        print(f"{label} rate unmeasured. At least one second of WebView timing is needed.")
     print(f"{counts['views']} Party views, {counts['marks']} marks, {counts['pictures']} images, "
           f"{number(report.get('shotFailures', 0))} failed captures, {number(report.get('dropped', 0))} older samples removed")
     if counts["turns"] or counts["model"] or counts["icon"] or counts["gimard"]:

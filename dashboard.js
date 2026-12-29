@@ -33,6 +33,8 @@ globalThis.MistDashboard=(()=>{
  // recorder and HP updates keep their separate quarter-second cadence.
  const portraitFPS=30, maxPoses=90, maxPoseChars=900000;
  let faces=Object.create(null),calibration=null,revision=0;
+ const validPNG=png=>typeof png==='string'&&png.length<=100000&&/^iVBORw0KGgo[A-Za-z0-9+/]*={0,2}$/.test(png);
+ const validSpan=v=>Number.isFinite(v)&&v>=6&&v<=384&&Number.isInteger(v*256);
  function setPortraits(images){
    if(!images&&!Object.keys(faces).length)return;
    faces=Object.create(null);
@@ -40,7 +42,7 @@ globalThis.MistDashboard=(()=>{
    if(images)for(const [slot,value] of Object.entries(images)){
      const frames=Array.isArray(value)?value:[value];
      if(!/^[0-7]$/.test(slot)||!frames.length||frames.length===2||frames.length>maxPoses)continue;
-     if(frames.every(png=>typeof png==='string'&&png.length<=100000&&/^iVBORw0KGgo[A-Za-z0-9+/]*={0,2}$/.test(png))
+     if(frames.every(validPNG)
         &&frames.reduce((sum,png)=>sum+png.length,0)<=maxPoseChars)faces[slot]=frames;
    }
    // Never reuse calibration across enemies, even when a slot is reused.
@@ -48,7 +50,7 @@ globalThis.MistDashboard=(()=>{
    if(spans!==undefined){
      const frames=faces[slots[0]];
      if(slots.length===1&&frames.length>1&&Array.isArray(spans)&&spans.length===frames.length
-        &&spans.every(v=>Number.isFinite(v)&&v>=6&&v<=384&&Number.isInteger(v*256))){
+        &&spans.every(validSpan)){
        calibration={spans:spans.slice(),report:{state:'pending'}};
      }else{
        for(const slot of slots)faces[slot]=faces[slot].slice(0,1);
@@ -183,6 +185,110 @@ globalThis.MistDashboard=(()=>{
    c.width=c.height=side;
    return c;
  }
+ // A live frame sits over the still or saved strip. Both views use the same
+ // stabilized tile. The strip can finish decoding underneath without taking
+ // the portrait away from the current Begin / Run shot.
+ let feed=null;
+ const liveStats=()=>feed?{...feed.stats}:undefined;
+ function stopLive(){
+   if(!feed?.enabled)return;
+   feed.enabled=false;
+   flushLive(feed);
+ }
+ function flushLive(f){
+   clearTimeout(f.timer);
+   if(f.raf)cancelAnimationFrame(f.raf);
+   f.raf=f.next=0;
+   f.stats.dropped+=f.queue.length;
+   f.queue.length=0;
+   f.visible=false;
+   document.querySelectorAll('.liveNow').forEach(el=>{
+     el.classList.remove('liveNow');
+     el.querySelector('.livePose')?.remove();
+   });
+ }
+ function streamState(id,enabled,actor,slot){
+   if(!Number.isSafeInteger(id)||id<=0||!Number.isInteger(actor)||actor<=0||
+      !Number.isInteger(slot)||slot<0||slot>7){stopLive();feed=null;return}
+   if(feed?.id!==id||feed.actor!==actor||feed.slot!==slot){
+     stopLive();
+     feed={id,actor,slot,enabled:false,queue:[],next:0,extent:0,stats:{received:0,drawn:0,dropped:0}};
+   }
+   if(enabled)feed.enabled=true;else stopLive();
+ }
+ function mountLive(root){
+   if(!feed?.visible)return false;
+   const el=root?.querySelector?.('.foePortrait.model');
+   if(!el)return false;
+   let canvas=el.querySelector('.livePose');
+   if(!canvas){
+     canvas=tile();canvas.className='livePose';
+     el.append(canvas);el.classList.add('liveNow');
+   }
+   const ctx=canvas.getContext('2d');
+   ctx.clearRect(0,0,side,side);
+   ctx.drawImage(feed.output,0,0);
+   return true;
+ }
+ function paintLive(f,{image,span}){
+   if(!image||image.naturalWidth!==side||image.naturalHeight!==side)return false;
+   f.scan??=tile().getContext('2d',{willReadFrequently:true});
+   f.scan.clearRect(0,0,side,side);
+   f.scan.drawImage(image,0,0);
+   const p=silhouette(f.scan.getImageData(0,0,side,side).data);
+   // Keep the centroid fixed. Expand the envelope only when a new pose
+   // would otherwise clip. Never refit every frame to its own bounds.
+   const radius=Math.max(p.x-p.l,p.r-p.x,p.y-p.t,p.b-p.y);
+   f.extent=Math.max(f.extent,span,2*radius*span/fit);
+   const k=span/f.extent;
+   f.output??=tile();
+   const ctx=f.output.getContext('2d');
+   ctx.clearRect(0,0,side,side);
+   ctx.drawImage(image,side/2-p.x*k,side/2-p.y*k,side*k,side*k);
+   f.visible=true;
+   const shown=mountLive(document.getElementById('opponents'));
+   mountLive(document.getElementById('unitStats'));
+   return shown;
+ }
+ function tickLive(now){
+   const f=feed,step=1000/portraitFPS;
+   if(!f?.enabled)return;
+   f.raf=0;
+   if(document.hidden){stopLive();return}
+   // Leave one frame of slack for variation in bridge delivery time.
+   if(!f.next)f.next=now+step;
+   if(f.queue.length&&f.queue[0].ready&&now+1>=f.next){
+     // Walk the emulated timeline, skipping stale poses after a slow paint.
+     if(now-f.next>3*step)f.next=now;
+     while(f.queue.length>1&&f.queue[1].ready&&now+1>=f.next+step){
+       f.queue.shift();f.stats.dropped++;f.next+=step;
+     }
+     let painted=false;
+     const item=f.queue.shift();
+     try{painted=paintLive(f,item)}catch{}
+     if(painted)f.stats.drawn++;else f.stats.dropped++;
+     f.next+=step;
+   }
+   if(f.queue.length)f.raf=requestAnimationFrame(tickLive);
+ }
+ function acceptLive(packet){
+   const f=feed,frames=packet?.frames,spans=packet?.spans;
+   if(!f?.enabled||packet?.id!==f.id||packet.actor!==f.actor||packet.slot!==f.slot||
+      !Array.isArray(frames)||!frames.length||frames.length>3||!Array.isArray(spans)||
+      spans.length!==frames.length||!spans.every(validSpan)||!frames.every(validPNG))return;
+   clearTimeout(f.timer);
+   f.timer=setTimeout(()=>{if(feed===f)flushLive(f)},400);
+   f.stats.received+=frames.length;
+   // Reserve slots in arrival order. Decoders can complete out of order.
+   for(let i=0;i<frames.length;i++){
+     if(f.queue.length>=9){f.queue.shift();f.stats.dropped++;f.next=0}
+     const item={span:spans[i],ready:false,image:new Image()};
+     f.queue.push(item);
+     item.image.src='data:image/png;base64,'+frames[i];
+     item.image.decode().then(()=>item.ready=true,()=>{item.image=null;item.ready=true});
+   }
+   if(!f.raf)f.raf=requestAnimationFrame(tickLive);
+ }
  async function calibrate(batch,images){
    await Promise.all(images.map(img=>img.decode()));
    const scan=tile().getContext('2d',{willReadFrequently:true});
@@ -220,6 +326,7 @@ globalThis.MistDashboard=(()=>{
  // Cards and the expanded view share one calibration. Never start a broken
  // or superseded strip. The original first image stays visible until ready.
  async function preparePortrait(root){
+   mountLive(root);
    const strip=root.querySelector?.('.poseStrip'),batch=calibration;
    if(!strip)return;
    const images=Array.from(strip.children);
@@ -320,5 +427,5 @@ globalThis.MistDashboard=(()=>{
    };
  }
  if(typeof module!=='undefined')module.exports={framing,movement,silhouette,edgeProbe};
- return Object.freeze({create,conditions,portrait,portraitHTML,setPortraits,preparePortrait,portraitFPS,portraitLock:()=>calibration?.report,poseCount:m=>faces[m.modelSlot]?.length||0});
+ return Object.freeze({streamState,stopLive,liveStats,acceptLive,create,conditions,portrait,portraitHTML,setPortraits,preparePortrait,portraitFPS,portraitLock:()=>calibration?.report,poseCount:m=>faces[m.modelSlot]?.length||0});
 })();

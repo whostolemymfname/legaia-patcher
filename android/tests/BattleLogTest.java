@@ -23,6 +23,25 @@ public final class BattleLogTest {
         ByteArrayOutputStream out=new ByteArrayOutputStream();
         snapshot.write(out,version,new BattleLog.PortraitReader() {
             @Override public BattleLog.PortraitStats shifts(String view) {
+                if (view.contains("\"result\":\"unsafe\"")) {
+                    BattleLog.PortraitStats stats=new BattleLog.PortraitStats(null,0,0,0,null,null);
+                    stats.source(225,211,154);
+                    stats.selection("unsafe",3721,200,3140,320,61);
+                    stats.live(188,179,8);
+                    return stats;
+                }
+                if (view.contains("\"result\":\"relaxed\"")) {
+                    BattleLog.PortraitStats stats=new BattleLog.PortraitStats("pending",52,52,25,null,null);
+                    stats.source(165,155,105);
+                    stats.selection("relaxed",3721,0,3674,47,0);
+                    return stats;
+                }
+                if (view.contains("\"result\":\"waiting\"")) {
+                    BattleLog.PortraitStats stats=new BattleLog.PortraitStats(null,0,0,0,null,null);
+                    stats.source(0,0,0);
+                    stats.selection("waiting",0,0,0,0,0);
+                    return stats;
+                }
                 if (view.contains("\"state\":\"pending\""))
                     return new BattleLog.PortraitStats("pending",60,0,0,null,null);
                 if (view.contains("\"state\":\"failed\""))
@@ -147,9 +166,36 @@ public final class BattleLogTest {
         check(log.shots()==0 && next>old && log.dropped()==0 && log.size()==1);
     }
 
+    private static void diagnostics() throws IOException {
+        BattleLog log=new BattleLog();
+        log.start(false);
+        String waiting="{\"capture\":{\"selection\":{\"result\":\"waiting\"}}}";
+        String unsafe="{\"capture\":{\"selection\":{\"result\":\"unsafe\"}}}";
+        String relaxed="{\"capture\":{\"selection\":{\"result\":\"relaxed\"},\"lock\":{\"state\":\"pending\"}}}";
+        log.view(add(log,0,FIGHT,false),waiting);
+        log.view(add(log,250,FIGHT,false),unsafe);
+        log.view(add(log,500,FIGHT,false),unsafe);
+        log.view(add(log,750,FIGHT,false),waiting); // A cleared lineup must not hide the rejection.
+        add(log,1000,FIELD,false);
+        log.view(add(log,1250,FIGHT,false),relaxed);
+        add(log,1500,FIELD,false);
+        log.view(add(log,1750,FIGHT,false),waiting);
+        String summary=text(unzip(log.snapshot(),"0.5.0-alpha.14.7"),"SUMMARY.txt");
+        check(summary.contains("Battle 1\n  Idle captures    PGXP enabled on 211/225 frames"));
+        check(summary.contains("Subpixel coordinates used on 154/225 frames"));
+        check(summary.contains("unsafe (no safe forward loop)") && !summary.contains("Portrait lock failed"));
+        check(summary.contains("3721 windows    Rejected for size 200    jump 3140    scale 320    still 61"));
+        check(summary.contains("188 received    179 drawn    8 dropped") && summary.split("Live portrait").length==2);
+        check(summary.contains("Battle 2    PGXP enabled on 52/52 steps"));
+        check(summary.contains("PGXP enabled on 155/165 frames") && summary.contains("relaxed (fallback forward loop selected)"));
+        check(summary.contains("Portrait lock pending.") && summary.contains("Battle 3\n  No idle frames captured."));
+        check(!summary.contains("0/0 frames"));
+    }
+
     public static void main(String[] args) throws IOException {
         timeline();
         retention();
+        diagnostics();
         BattleLog log=new BattleLog();
         log.start(false);
         String lock="{\"capture\":{\"lock\":{\"state\":\"locked\"}}}";
@@ -165,6 +211,6 @@ public final class BattleLogTest {
         check(summary.split("Peak ").length==3);
         check(summary.contains("Battle 2    PGXP enabled on 0/60 steps") && summary.contains("Portrait lock pending."));
         check(summary.contains("Battle 3\n  Portrait lock failed.") && !summary.contains("0/0 steps"));
-        System.out.println("PASS battle ZIP, timelines, marks, retained views, late pictures, rolling bounds and write failure");
+        System.out.println("PASS battle ZIP, portrait diagnostics, timelines, marks, retained views, late pictures, rolling bounds and write failure");
     }
 }

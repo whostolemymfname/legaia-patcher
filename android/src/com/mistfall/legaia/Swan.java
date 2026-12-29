@@ -58,7 +58,7 @@ final class Swan implements Runnable {
                                 pixels,spanQ8,(flags&1)!=0,(flags&2)!=0) : null;
             } finally { bitmap.recycle(); }
         }
-    });
+    },true);
     private static native void autoToggle(boolean on);
     private static native byte[] autoCandidate();
     private static native boolean autoSubmit(String id,int[] rgba);
@@ -78,6 +78,7 @@ final class Swan implements Runnable {
 
     interface Listener {
         void observe(String values);
+        void portrait(String batch);
         void status(String values, int speed, String video, int sampleId, String images);
         void finished(String error);
         void problem(String message);
@@ -287,6 +288,9 @@ final class Swan implements Runnable {
         }
         // Hidden single-screen mode skips graphics and UI status updates.
         if (!companionVisible) return;
+        if (inBattle)
+            video=video.substring(0,video.length()-1)+",\"portraitStream\":"+portraits.streamId()+
+                    ",\"portraitLive\":"+portraits.live()+"}";
         if (!scanResult.isEmpty())
             video=video.substring(0,video.length()-1)+",\"scanResult\":\""+scanResult+"\"}";
         if (sampleId>0 && inBattle)
@@ -333,13 +337,15 @@ final class Swan implements Runnable {
                 speedStart = now;
                 lastStats = 0;
             }
-            // Poll the portrait renderer only during a short Begin/Run burst.
-            // A completed loop is delivered once on the next normal UI tick.
+            // Live packets are independent of the quarter-second HP timer.
+            // Send the saved loop just once with the next status update.
             if (portraits.due(frameNumber)) {
                 try {
                     boolean ready=motion && companionVisible && !clock.fast()
                             && LiveParty.idleActor(memory(false),portraits.owner());
                     portraits.sample(frameNumber,now,ready);
+                    String batch=portraits.drainLive();
+                    if (batch!=null) listener.portrait(batch);
                 } catch (RuntimeException | OutOfMemoryError failure) {
                     portraits.cancelMotion();
                 }

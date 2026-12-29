@@ -202,6 +202,7 @@ final class BattleLog {
         final String state;
         final int steps,pgxpSteps,subpixelSteps;
         final Shift center,edges;
+        private final StringBuilder diagnostics=new StringBuilder();
 
         PortraitStats(String state,int steps,int pgxpSteps,int subpixelSteps,Shift center,Shift edges) {
             this.state=state;
@@ -212,6 +213,46 @@ final class BattleLog {
             this.edges=edges;
         }
 
+        // Source frames include live captures beyond the loop search. A held
+        // playback step contributes to the loop totals only.
+        void source(int frames,int pgxp,int subpixel) {
+            if (subpixel<0 || subpixel>pgxp || pgxp>frames) return;
+            if (frames==0) {
+                diagnostics.append("  No idle frames captured.\n");
+                return;
+            }
+            diagnostics.append("  Idle captures    PGXP enabled on ").append(pgxp).append('/').append(frames)
+                    .append(" frames    Subpixel coordinates used on ").append(subpixel)
+                    .append('/').append(frames).append(" frames\n");
+        }
+
+        void selection(String result,int candidates,int bytes,int jump,int scale,int still) {
+            if (bytes<0 || jump<0 || scale<0 || still<0 || (long)bytes+jump+scale+still>candidates) return;
+            String explanation;
+            switch (result) {
+                case "waiting": explanation="waiting for idle motion"; break;
+                case "collecting": explanation="capture in progress"; break;
+                case "strict": explanation="forward loop selected"; break;
+                case "relaxed": explanation="fallback forward loop selected"; break;
+                case "short": explanation="too few consecutive steps"; break;
+                case "static": explanation="no usable motion"; break;
+                case "budget": explanation="image budget exceeded"; break;
+                case "unsafe": explanation="no safe forward loop"; break;
+                case "error": explanation="capture error"; break;
+                default: return; // Never copy arbitrary WebView text into the summary.
+            }
+            diagnostics.append("  Loop selection    ").append(result).append(" (").append(explanation).append(")\n")
+                    .append("  Strict checks    ").append(candidates).append(" windows    Rejected for size ")
+                    .append(bytes).append("    jump ").append(jump).append("    scale ").append(scale)
+                    .append("    still ").append(still).append('\n');
+        }
+
+        void live(int received,int drawn,int dropped) {
+            if (drawn<0 || dropped<0 || (long)drawn+dropped>received) return;
+            diagnostics.append("  Live portrait frames    ").append(received).append(" received    ")
+                    .append(drawn).append(" drawn    ").append(dropped).append(" dropped\n");
+        }
+
         void append(StringBuilder out,int battle) {
             out.append("Battle ").append(battle);
             if (steps>0) {
@@ -219,10 +260,10 @@ final class BattleLog {
                         .append(" steps    Subpixel coordinates used on ").append(subpixelSteps)
                         .append('/').append(steps).append(" steps");
             }
-            out.append('\n');
+            out.append('\n').append(diagnostics);
             if (center!=null && edges!=null) {
                 out.append(center.line("Center")).append(edges.line("Edge"));
-            } else {
+            } else if (state!=null) {
                 out.append("  Portrait lock ").append("pending".equals(state)?"pending":"failed")
                         .append(". No shift measurements.\n");
             }
@@ -256,8 +297,11 @@ final class BattleLog {
                 if (sample.readings==null) ++missing;
                 if (sample.view==null) continue;
                 ++views;
-                // Only parse the most recent lock per battle, on export.
-                if (reader!=null && sample.battle>0 && sample.view.contains("\"lock\":"))
+                // Parse one cumulative sample per battle on export, even when
+                // no loop passed selection and no framing lock was attempted.
+                if (reader!=null && sample.battle>0 &&
+                        (sample.view.contains("\"lock\":") || sample.view.contains("\"selection\":")) &&
+                        !(sample.view.contains("\"result\":\"waiting\"") && portraits.containsKey(sample.battle)))
                     portraits.put(sample.battle,sample.view);
             }
             StringBuilder movement=new StringBuilder();
@@ -265,7 +309,7 @@ final class BattleLog {
                 PortraitStats stats=reader.shifts(portraits.get(battle));
                 if (stats==null) continue;
                 if (movement.length()==0)
-                    movement.append("Portrait shift in pixels, before → after framing (128 px tile)\n");
+                    movement.append("Portrait diagnostics by battle\n");
                 stats.append(movement,battle);
             }
             return "Mistfall "+version+"   Legend of Legaia USA (SCUS-94254)\n\n"+
@@ -281,7 +325,10 @@ final class BattleLog {
                     (movement.length()>0 ? movement+"\n" : "")+
                     "Open timeline.csv to find MARK rows and compare HP in slot order.\n"+
                     "Match a row ID to report.json for readings, raw counters and the displayed view when available.\n"+
-                    "Both measurements use the same poses, including any PGXP correction.\n"+
+                    "Idle captures count real frames. Loop steps include held frames. Each rejected window\n"+
+                    "counts once under its first failed strict check, even if the relaxed search chose it.\n"+
+                    "Live draws count WebView updates. Display FPS is unmeasured.\n"+
+                    "Center and edge shifts compare the same poses before → after framing on a 128 px tile.\n"+
                     "Edge shift tracks the furthest silhouette change at each step, including natural motion.\n"+
                     "Wrap compares the last pose to the first. In report.json, view.capture.lock and its edges group\n"+
                     "store mean, peak and wrap (join) in hundredths of a pixel. Divide scaleMilli by 1000 for zoom.\n"+

@@ -27,6 +27,7 @@ import android.widget.FrameLayout;
 import android.widget.Toast;
 import org.json.JSONObject;
 import java.lang.ref.WeakReference;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.concurrent.TimeUnit;
@@ -454,6 +455,31 @@ final class PlayerScreen implements SurfaceHolder.Callback, Swan.Listener, Battl
             }
         });
     }
+    // Bound both the main-thread queue and outstanding WebView evaluations.
+    // A busy dashboard may miss a batch, but must never stall emulation.
+    private final AtomicInteger pendingPortraits=new AtomicInteger();
+    @Override public void portrait(final String batch) {
+        if (pendingPortraits.get()>=2) return;
+        pendingPortraits.incrementAndGet();
+        final int source=session;
+        main.runOnUiThread(new Runnable() {
+            @Override public void run() {
+                if (session==source && acceptingInput() && dual() && portraitMotion) {
+                    try {
+                        editor.evaluateJavascript("window.mistfallPortrait("+batch+")",
+                                new android.webkit.ValueCallback<String>() {
+                            @Override public void onReceiveValue(String unused) {
+                                pendingPortraits.decrementAndGet();
+                            }
+                        });
+                        return;
+                    } catch (RuntimeException ignored) { /* WebView detached during shutdown. */ }
+                }
+                pendingPortraits.decrementAndGet();
+            }
+        });
+    }
+
     @Override public void status(final String value,final int speed,final String video,final int sampleId,final String images) {
         final int source=session;
         main.runOnUiThread(new Runnable() {
