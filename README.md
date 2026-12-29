@@ -11,13 +11,15 @@
 3. To continue an existing save, use **Import card** before starting a new game. See [memory card setup](https://github.com/whostolemymfname/mistfall-legaia-patcher/blob/thor-native/PLAY.md#first-launch).
 4. Tap **Play** for the original rules at 3× Balanced. To change the rules, choose **Patches → Back to Play → Play**, then review the selection. Mistfall applies enabled patches at launch. Your original CHD stays intact.
 
-**Updating from Alpha 10 through 14.5?** Back up your card and quit the game. From home, choose **Update → Download update → Install update**. From Alpha 9 or earlier, use the APK link above once because the repository moved. Install over the existing player to keep your saves and gallery.
+**Updating from Alpha 10 through 14.6?** Back up your card and quit the game. From home, choose **Update → Download update → Install update**. From Alpha 9 or earlier, use the APK link above once because the repository moved. Install over the existing player to keep your saves and gallery.
 
-## Alpha 14.6 · Forward-only enemy portraits
+## Alpha 14.7 · Live enemy portraits on the Thor
 
-Solo portraits now play one to three seconds of movement in the order the game drew it. Mistfall uses SwanStation’s PGXP positions when available to keep small movements from snapping to whole pixels. It keeps a still if it cannot find a suitable place to repeat the animation.
+Keep **Party** open against a lone enemy at normal speed. On **Begin / Run**, the portrait starts following the game after the camera settles. Tap the enemy and look for **Live model**. You can zoom in while it moves.
 
-Tap the enemy to compare **Peak shift** at the center with **Edge shift** along the silhouette. **Battle report → Data only** includes both measurements in `SUMMARY.txt` and shows how many steps used subpixel coordinates. An opening wing can move the edge even when the center stays steady.
+Mistfall also looks for a one-to-three-second loop to play when the camera leaves the enemy. It tries a close match if the first pass comes up empty. Playback always goes forward. If no cut is safe, the live view still works during the prompt and a still takes over afterward.
+
+**Battle report → Data only** now shows live frame counts, PGXP and fractional positions across the full capture, and why the loop passed or failed. Check `SUMMARY.txt` in the ZIP. No screenshots are needed.
 
 ### Combat controls
 
@@ -39,7 +41,7 @@ Keep **Party** open on the lower screen. **Live Arts** shows moves that fit the 
 
 Look for **✓ Learned** or **Unlearned** alongside the arrows. A new regular Art can still fit the bar. Open **All Arts** to check how many of that hero’s 15 tracked Arts you know. Super Arts have no badge.
 
-Tap an enemy, then tap its picture to zoom. On the Thor, wait on **Begin / Run** for about six seconds at normal speed against one enemy. Tap the enemy to check the **Idle loop** duration. Short turns and groups can show a still, an illustration or a generic icon. Choose **Settings → Companion layout → Enemy portraits → Still** to turn off the loop.
+Tap the picture in enemy details to zoom. **Idle loop** shows the saved duration when a loop is available. Short turns and groups can show a still, an illustration or a generic icon. To disable live motion and replay, choose **Settings → Companion layout → Enemy portraits → Still**.
 
 ![Vahn beside the move list with a Learned badge for Hyper Elbow](https://raw.githubusercontent.com/whostolemymfname/mistfall-legaia-patcher/thor-native/docs/companion-solo.jpg)
 
