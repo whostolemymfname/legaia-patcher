@@ -127,6 +127,7 @@ def main():
     run('node', 'starters.cjs')
     run('node', 'companion-test.cjs')
     run('node', 'combat-test.cjs')
+    run('node', 'live-portrait-test.cjs')
     run('node', 'ledger-test.cjs')
     run('node', 'bestiary-test.cjs')
     run('node', 'interaction-test.cjs')

@@ -189,17 +189,42 @@ globalThis.MistDashboard=(()=>{
  // stabilized tile. The strip can finish decoding underneath without taking
  // the portrait away from the current Begin / Run shot.
  let feed=null;
- const liveStats=()=>feed?{...feed.stats}:undefined;
+ const liveStep=1000/portraitFPS,liveLimit=9,liveTimeout=400;
+ function liveStats(){
+   if(!feed)return;
+   return {...feed.stats,timing:{...feed.timing,ms:Math.round(feed.timing.ms)}};
+ }
+ function dropLive(f,reason,n=1){
+   f.stats.dropped+=n;
+   f.timing[reason]+=n;
+ }
+ function countDraw(f){
+   const now=performance.now(),t=f.timing;
+   if(f.lastDraw!=null){
+     const elapsed=Math.max(0,now-f.lastDraw),gap=Math.round(elapsed);
+     t.intervals++;t.ms+=elapsed;
+     t.maxGapMs=Math.max(t.maxGapMs,gap);
+     if(gap>50)t.over50++;
+     if(gap>100)t.over100++;
+   }
+   f.lastDraw=now;
+   f.stats.drawn++;
+ }
  function stopLive(){
    if(!feed?.enabled)return;
    feed.enabled=false;
+   feed.extent=0;
    flushLive(feed);
  }
- function flushLive(f){
+ function flushLive(f,timedOut=false){
+   if(timedOut)f.timing.timeouts++;
+   f.expires=0;
    clearTimeout(f.timer);
    if(f.raf)cancelAnimationFrame(f.raf);
    f.raf=f.next=0;
-   f.stats.dropped+=f.queue.length;
+   // Do not report time spent paused or replaying the loop as a slow draw.
+   f.lastDraw=null;
+   dropLive(f,'cleared',f.queue.length);
    f.queue.length=0;
    f.visible=false;
    document.querySelectorAll('.liveNow').forEach(el=>{
@@ -212,7 +237,10 @@ globalThis.MistDashboard=(()=>{
       !Number.isInteger(slot)||slot<0||slot>7){stopLive();feed=null;return}
    if(feed?.id!==id||feed.actor!==actor||feed.slot!==slot){
      stopLive();
-     feed={id,actor,slot,enabled:false,queue:[],next:0,extent:0,stats:{received:0,drawn:0,dropped:0}};
+     feed={id,actor,slot,enabled:false,queue:[],next:0,extent:0,lastDraw:null,expires:0,
+       stats:{received:0,drawn:0,dropped:0},
+       timing:{intervals:0,ms:0,maxGapMs:0,over50:0,over100:0,
+         late:0,overflow:0,decode:0,cleared:0,timeouts:0}};
    }
    if(enabled)feed.enabled=true;else stopLive();
  }
@@ -247,27 +275,39 @@ globalThis.MistDashboard=(()=>{
    ctx.drawImage(image,side/2-p.x*k,side/2-p.y*k,side*k,side*k);
    f.visible=true;
    const shown=mountLive(document.getElementById('opponents'));
-   mountLive(document.getElementById('unitStats'));
+   if(document.getElementById('modal')?.open)mountLive(document.getElementById('unitStats'));
    return shown;
  }
+ // The console's actual frame rate and the WebView clock drift apart.
+ // Aim to show the arriving batch one pose after delivery. Nudge the
+ // current deadline by at most 2 ms per batch, so delivery jitter doesn't
+ // become visible speed changes. Account for every pose still in the queue.
+ function paceLive(f,now){
+   if(!f.next||f.queue.length>3)return;
+   const due=f.next+f.queue.length*liveStep;
+   const error=now+liveStep-due;
+   f.next+=Math.max(-2,Math.min(2,error*.15));
+ }
  function tickLive(now){
-   const f=feed,step=1000/portraitFPS;
+   const f=feed;
    if(!f?.enabled)return;
    f.raf=0;
    if(document.hidden){stopLive();return}
-   // Leave one frame of slack for variation in bridge delivery time.
-   if(!f.next)f.next=now+step;
+   if(f.expires&&performance.now()>=f.expires){flushLive(f,true);return}
+   if(!f.next)f.next=now+(f.queue.length>3?0:liveStep);
    if(f.queue.length&&f.queue[0].ready&&now+1>=f.next){
-     // Walk the emulated timeline, skipping stale poses after a slow paint.
-     if(now-f.next>3*step)f.next=now;
-     while(f.queue.length>1&&f.queue[1].ready&&now+1>=f.next+step){
-       f.queue.shift();f.stats.dropped++;f.next+=step;
+     // Only catch up when older frames are actually backed up. A delayed
+     // batch of three must not lose its first two poses to an old clock.
+     while(f.queue.length>3&&f.queue[1].ready&&now>=f.next+liveStep){
+       f.queue.shift();dropLive(f,'late');f.next+=liveStep;
      }
+     if(now-f.next>=liveStep)f.next=now;
      let painted=false;
      const item=f.queue.shift();
      try{painted=paintLive(f,item)}catch{}
-     if(painted)f.stats.drawn++;else f.stats.dropped++;
-     f.next+=step;
+     if(painted)countDraw(f);
+     else dropLive(f,'decode');
+     f.next+=liveStep;
    }
    if(f.queue.length)f.raf=requestAnimationFrame(tickLive);
  }
@@ -276,12 +316,18 @@ globalThis.MistDashboard=(()=>{
    if(!f?.enabled||packet?.id!==f.id||packet.actor!==f.actor||packet.slot!==f.slot||
       !Array.isArray(frames)||!frames.length||frames.length>3||!Array.isArray(spans)||
       spans.length!==frames.length||!spans.every(validSpan)||!frames.every(validPNG))return;
+   // A blocked UI thread can receive the next packet before its overdue
+   // timeout runs. Never play stale poses or span the interruption in timing.
+   const now=performance.now();
+   if(f.expires&&now>=f.expires)flushLive(f,true);
    clearTimeout(f.timer);
-   f.timer=setTimeout(()=>{if(feed===f)flushLive(f)},400);
+   f.expires=now+liveTimeout;
+   f.timer=setTimeout(()=>{if(feed===f&&f.enabled)flushLive(f,true)},liveTimeout);
+   paceLive(f,now);
    f.stats.received+=frames.length;
    // Reserve slots in arrival order. Decoders can complete out of order.
    for(let i=0;i<frames.length;i++){
-     if(f.queue.length>=9){f.queue.shift();f.stats.dropped++;f.next=0}
+     if(f.queue.length>=liveLimit){f.queue.shift();dropLive(f,'overflow');f.next=0}
      const item={span:spans[i],ready:false,image:new Image()};
      f.queue.push(item);
      item.image.src='data:image/png;base64,'+frames[i];

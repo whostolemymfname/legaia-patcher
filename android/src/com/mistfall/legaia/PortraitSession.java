@@ -7,7 +7,7 @@ import java.util.Arrays;
 final class PortraitSession {
     // Let the Begin/Run menu open before watching the projected model.
     // Keep these limits in sync with dashboard.js, including the encoded size.
-    private static final int STRIDE=2, SETTLE=45, MAX_ARMS=IdleLoop.CAPTURE;
+    private static final int STRIDE=2, SETTLE=45, RETURN_SETTLE=15, MAX_ARMS=IdleLoop.CAPTURE;
     // Search a wider burst without increasing the cap on the WebView packet.
     private static final int MAX_PNG=100000, MAX_CAPTURE_CHARS=2*IdleLoop.MAX_CHARS;
     interface Renderer {
@@ -241,7 +241,9 @@ final class PortraitSession {
                 readyAt=-1;
                 if (armed) endBurst(false,frame);
             } else if (!armed) {
-                if (readyAt<0) readyAt=frame+SETTLE;
+                // Returning to the same solo actor needs one confirmation
+                // poll. New searches still wait for the full camera settle.
+                if (readyAt<0) readyAt=frame+(finished?RETURN_SETTLE:SETTLE);
                 if (images[solo]!=null && frame>=readyAt) {
                     if (!finished) {
                         decision.clear();

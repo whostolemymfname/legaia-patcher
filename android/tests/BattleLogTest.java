@@ -28,6 +28,7 @@ public final class BattleLogTest {
                     stats.source(225,211,154);
                     stats.selection("unsafe",3721,200,3140,320,61);
                     stats.live(188,179,8);
+                    if (view.contains("\"timing\"")) stats.timing(175,5872,117,5,2,4,1,2,1,1);
                     return stats;
                 }
                 if (view.contains("\"result\":\"relaxed\"")) {
@@ -190,12 +191,49 @@ public final class BattleLogTest {
         check(summary.contains("PGXP enabled on 155/165 frames") && summary.contains("relaxed (fallback forward loop selected)"));
         check(summary.contains("Portrait lock pending.") && summary.contains("Battle 3\n  No idle frames captured."));
         check(!summary.contains("0/0 frames"));
+        check(!summary.contains("Live pacing") && !summary.contains("Live drops"));
+    }
+
+    private static void liveTiming() throws IOException {
+        BattleLog log=new BattleLog();
+        log.start(false);
+        // No saved loop. Multiple bursts have fewer intervals than drawn - 1.
+        String timed="{\"capture\":{\"selection\":{\"result\":\"unsafe\"},\"live\":{\"timing\":{}}}}";
+        log.view(add(log,0,FIGHT,false),timed);
+        log.view(add(log,250,FIGHT,false),"{\"capture\":{\"selection\":{\"result\":\"waiting\"}}}");
+        String summary=text(unzip(log.snapshot(),"0.5.0-alpha.14.8"),"SUMMARY.txt");
+        check(summary.contains("Live pacing    29.8 draws/s over 5872 ms    Longest gap 117 ms"));
+        check(summary.contains("Gaps over 50 ms    5    Over 100 ms    2"));
+        check(summary.contains("Live drops    Late 4    Queue full 1    Decode 2    Cleared 1"));
+        check(summary.contains("Packet timeouts    1") && summary.contains("Display FPS is unmeasured."));
+
+        BattleLog.PortraitStats first=new BattleLog.PortraitStats(null,0,0,0,null,null);
+        first.live(3,1,2);
+        first.timing(0,0,0,0,0,0,0,0,2,0);
+        StringBuilder report=new StringBuilder();
+        first.append(report,1);
+        check(report.toString().contains("Live pacing unmeasured.") && report.indexOf("draws/s")==-1);
+        check(report.toString().contains("Cleared 2"));
+
+        BattleLog.PortraitStats bad=new BattleLog.PortraitStats(null,0,0,0,null,null);
+        bad.live(12,10,2);
+        bad.timing(10,330,34,0,0,2,0,0,0,0); // More intervals than possible
+        bad.timing(9,330,50,1,0,2,0,0,0,0); // Exactly 50 ms is below the first threshold
+        bad.timing(9,330,100,1,1,2,0,0,0,0);
+        bad.timing(9,330,115,1,2,2,0,0,0,0);
+        bad.timing(9,330,114,1,1,1,0,0,0,0); // Missing drop
+        bad.timing(9,330,114,1,1,2,0,0,0,-1);
+        bad.timing(9,330,114,1,1,Integer.MAX_VALUE,Integer.MAX_VALUE,4,0,0);
+        report.setLength(0);
+        bad.append(report,1);
+        check(report.indexOf("10 drawn")>=0 && report.indexOf("Live pacing")==-1);
     }
 
     public static void main(String[] args) throws IOException {
         timeline();
         retention();
         diagnostics();
+        liveTiming();
         BattleLog log=new BattleLog();
         log.start(false);
         String lock="{\"capture\":{\"lock\":{\"state\":\"locked\"}}}";
@@ -211,6 +249,6 @@ public final class BattleLogTest {
         check(summary.split("Peak ").length==3);
         check(summary.contains("Battle 2    PGXP enabled on 0/60 steps") && summary.contains("Portrait lock pending."));
         check(summary.contains("Battle 3\n  Portrait lock failed.") && !summary.contains("0/0 steps"));
-        System.out.println("PASS battle ZIP, portrait diagnostics, timelines, marks, retained views, late pictures, rolling bounds and write failure");
+        System.out.println("PASS battle ZIP, live pacing, drop reasons, portrait diagnostics, timelines, marks, retained views, late pictures, rolling bounds and write failure");
     }
 }

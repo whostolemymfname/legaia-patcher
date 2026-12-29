@@ -163,11 +163,12 @@ console.log('PASS current hero, Spirit, 45 learned IDs, 15 untracked Super Arts,
 // retains at most nine queued poses and flushes them when the camera moves.
 {
  const {streamState,liveStats,acceptLive}=MistDashboard;
+ const counts=()=>{const {received,drawn,dropped}=liveStats();return {received,drawn,dropped}};
  const packet={id:7,slot:0,actor:100,frames:[pose,pose,pose],spans:[55,55.5,56]};
  streamState(7,true,100,0);
  for(const change of [{id:6},{actor:99},{slot:1},{frames:[]},{frames:[pose,pose,pose,pose]},
    {spans:[58]},{spans:[0,1,2]},{frames:[pose,'bad',pose]}])acceptLive({...packet,...change});
- assert.deepEqual(liveStats(),{received:0,drawn:0,dropped:0});
+ assert.deepEqual(counts(),{received:0,drawn:0,dropped:0});
  const globals={document:global.document,Image:global.Image,requestAnimationFrame:global.requestAnimationFrame,
    cancelAnimationFrame:global.cancelAnimationFrame};
  try{
@@ -176,13 +177,15 @@ console.log('PASS current hero, Spirit, 45 learned IDs, 15 untracked Super Arts,
    global.requestAnimationFrame=()=>1;
    global.cancelAnimationFrame=()=>{};
    for(let i=0;i<5;i++)acceptLive(packet);
-   assert.deepEqual(liveStats(),{received:15,drawn:0,dropped:6});
+   assert.deepEqual(counts(),{received:15,drawn:0,dropped:6});
+   assert.equal(liveStats().timing.overflow,6);
    streamState(7,false,100,0);
    acceptLive(packet);
-   assert.deepEqual(liveStats(),{received:15,drawn:0,dropped:15});
+   assert.deepEqual(counts(),{received:15,drawn:0,dropped:15});
+   assert.equal(liveStats().timing.cleared,9);
    streamState(8,true,100,0);
    acceptLive(packet);
-   assert.deepEqual(liveStats(),{received:0,drawn:0,dropped:0});
+   assert.deepEqual(counts(),{received:0,drawn:0,dropped:0});
    streamState(0);
    assert.equal(liveStats(),undefined);
  }finally{Object.assign(global,globals)}

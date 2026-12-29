@@ -231,7 +231,11 @@ public final class PortraitSessionTest implements PortraitSession.Renderer {
         poses.sample(frame+2,0,false);
         check(!poses.live() && watched==0 && poses.drainLive()==null);
         check(poll(true,false,false)==null && poses.diagnostics().contains("\"result\":\"strict\""));
-        resume();
+        check(poll(true,false,true)==null && !poses.live());
+        frame+=14;
+        check(poll(true,false,true)==null && !poses.live());
+        ++frame;
+        check(poll(true,false,true)==null && poses.live() && watched==4);
         sample("new1");sample("new2");sample("new3");
         check(poses.drainLive().contains("\"new1\",\"new2\",\"new3\""));
         check(poses.diagnostics().contains("\"attempts\":120"));

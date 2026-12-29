@@ -120,6 +120,30 @@ def lock_summary(lock, length, edges=False):
     return result
 
 
+def live_timing_summary(timing, drawn, dropped):
+    """Measure consecutive live draws within bursts, independently of CSS loop probes."""
+    fields = ("intervals", "ms", "maxGapMs", "over50", "over100",
+              "late", "overflow", "decode", "cleared", "timeouts")
+    if not isinstance(timing, dict):
+        return None
+    values = [timing.get(field) for field in fields]
+    if not all(type(n) is int and 0 <= n < 2**31 for n in values):
+        return None
+    intervals, ms, peak, over50, over100, late, overflow, decode, cleared, timeouts = values
+    if (intervals > max(0, drawn - 1) or peak > ms or (not intervals and ms)
+            or not over100 <= over50 <= intervals
+            or (peak > 50) != bool(over50) or (peak > 100) != bool(over100)
+            or late + overflow + decode + cleared != dropped):
+        return None
+    if intervals and ms:
+        pace = (f"Live pacing — {intervals * 1000 / ms:.1f} draws/s over {ms} ms within live bursts. "
+                f"Longest gap {peak} ms. Gaps over 50 ms — {over50}, including {over100} over 100 ms.")
+    else:
+        pace = "Live pacing unmeasured. No timed draw pairs."
+    return (f"{pace}\n  Live drops — late {late}, queue full {overflow}, decode {decode}, "
+            f"cleared {cleared}. Packet timeouts — {timeouts}.")
+
+
 def capture_summary(capture, issue):
     """Report the latest cumulative counters, independent of any selected strip."""
     def counters(key, *fields):
@@ -171,6 +195,12 @@ def capture_summary(capture, issue):
             else:
                 lines.append(f"Live portrait frames — {received} received, {drawn} drawn, {dropped} dropped. "
                              "Display FPS is unmeasured.")
+                if "timing" in capture["live"]:
+                    timing = live_timing_summary(capture["live"]["timing"], drawn, dropped)
+                    if timing is None:
+                        issue("Invalid live portrait timing counters")
+                    else:
+                        lines.append(timing)
     return "\n  ".join(lines), result == "waiting"
 
 
@@ -183,7 +213,8 @@ def review(report, files):
     # Alpha 14.3 keeps holds and can replay steps in reverse. Earlier
     # strips stored one step per unique image.
     captures = [(s.get("view") or {}).get("capture") or {} for s in report["samples"]]
-    diagnostics = version == "0.5.0-alpha.14.7" or any("source" in c or "selection" in c for c in captures)
+    diagnostics = version in ("0.5.0-alpha.14.7", "0.5.0-alpha.14.8") or any(
+        "source" in c or "selection" in c for c in captures)
     forward_only = diagnostics or version == "0.5.0-alpha.14.6" or any(
         "pgxpSteps" in c or "subpixelSteps" in c for c in captures)
     lock_reports = forward_only or version == "0.5.0-alpha.14.5" or any("lock" in c for c in captures)

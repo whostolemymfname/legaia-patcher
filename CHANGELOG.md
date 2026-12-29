@@ -1,5 +1,11 @@
 # Mistfall releases
 
+## 0.5.0-alpha.14.8 · Live portrait timing
+
+- Live playback adjusts to incoming poses. A late batch can restart the draw clock without skipping fresh frames.
+- The same solo enemy returns to live motion sooner when **Begin / Run** reopens after the search. The first camera check, PGXP settings and forward-only loop selection stay unchanged.
+- **Battle report → Data only** now includes live draw rate, longest gap, counts over 50 and 100 ms, dropped frames by reason and packet timeouts. Pausing or playing the saved loop ends the current timing interval.
+
 ## 0.5.0-alpha.14.7 · Live enemy portraits
 
 - The Thor shows a solo enemy’s current pose on **Begin / Run** as soon as the camera settles and the first live batch arrives. Tap the enemy to check **Live model** or zoom in.

@@ -203,6 +203,7 @@ final class BattleLog {
         final int steps,pgxpSteps,subpixelSteps;
         final Shift center,edges;
         private final StringBuilder diagnostics=new StringBuilder();
+        private int liveDrawn=-1,liveDropped;
 
         PortraitStats(String state,int steps,int pgxpSteps,int subpixelSteps,Shift center,Shift edges) {
             this.state=state;
@@ -249,8 +250,34 @@ final class BattleLog {
 
         void live(int received,int drawn,int dropped) {
             if (drawn<0 || dropped<0 || (long)drawn+dropped>received) return;
+            liveDrawn=drawn;
+            liveDropped=dropped;
             diagnostics.append("  Live portrait frames    ").append(received).append(" received    ")
                     .append(drawn).append(" drawn    ").append(dropped).append(" dropped\n");
+        }
+
+        // Each uninterrupted burst contributes one fewer interval than draws.
+        // The cumulative duration and individual gaps are rounded separately.
+        void timing(int intervals,int ms,int maxGapMs,int over50,int over100,
+                    int late,int overflow,int decode,int cleared,int timeouts) {
+            if (liveDrawn<0 || intervals<0 || intervals>Math.max(0,liveDrawn-1) ||
+                    maxGapMs<0 || maxGapMs>ms || (intervals==0 && ms!=0) ||
+                    over100<0 || over100>over50 || over50>intervals ||
+                    (maxGapMs>50)!=(over50>0) || (maxGapMs>100)!=(over100>0) ||
+                    late<0 || overflow<0 || decode<0 || cleared<0 || timeouts<0 ||
+                    (long)late+overflow+decode+cleared!=liveDropped) return;
+            if (ms>0 && intervals>0) {
+                diagnostics.append(String.format(Locale.US,
+                        "  Live pacing    %.1f draws/s over %d ms    Longest gap %d ms\n",
+                        intervals*1000.0/ms,ms,maxGapMs));
+                diagnostics.append("  Gaps over 50 ms    ").append(over50)
+                        .append("    Over 100 ms    ").append(over100).append('\n');
+            } else {
+                diagnostics.append("  Live pacing unmeasured. No timed draw pairs.\n");
+            }
+            diagnostics.append("  Live drops    Late ").append(late).append("    Queue full ").append(overflow)
+                    .append("    Decode ").append(decode).append("    Cleared ").append(cleared)
+                    .append("\n  Packet timeouts    ").append(timeouts).append('\n');
         }
 
         void append(StringBuilder out,int battle) {
@@ -327,7 +354,8 @@ final class BattleLog {
                     "Match a row ID to report.json for readings, raw counters and the displayed view when available.\n"+
                     "Idle captures count real frames. Loop steps include held frames. Each rejected window\n"+
                     "counts once under its first failed strict check, even if the relaxed search chose it.\n"+
-                    "Live draws count WebView updates. Display FPS is unmeasured.\n"+
+                    "Live draws count WebView updates. Timing excludes breaks between live bursts.\n"+
+                    "Gaps over 100 ms also count toward gaps over 50 ms. Display FPS is unmeasured.\n"+
                     "Center and edge shifts compare the same poses before → after framing on a 128 px tile.\n"+
                     "Edge shift tracks the furthest silhouette change at each step, including natural motion.\n"+
                     "Wrap compares the last pose to the first. In report.json, view.capture.lock and its edges group\n"+

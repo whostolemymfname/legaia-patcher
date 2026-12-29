@@ -2,11 +2,11 @@
 
 [Download Mistfall.apk](https://github.com/whostolemymfname/mistfall-legaia-patcher/raw/refs/heads/thor-native/dist/Mistfall.apk) · [Changes](CHANGELOG.md) · [Device checks](TESTING.md)
 
-This is **0.5.0-alpha.14.7** for ARM64 Android. The integrated player updates in place. Mistfall includes SwanStation, the PS1 emulator, and OpenBIOS. Supply your own US Legend of Legaia disc image. No separate emulator, network commands, folder link or cheat import is needed.
+This is **0.5.0-alpha.14.8** for ARM64 Android. The integrated player updates in place. Mistfall includes SwanStation, the PS1 emulator, and OpenBIOS. Supply your own US Legend of Legaia disc image. No separate emulator, network commands, folder link or cheat import is needed.
 
-**Updating from Alpha 10 through 14.6** — Back up your memory card, quit the game and tap **Update → Download update → Install update** on Play. Android handles the final install.
+**Updating from Alpha 10 through 14.7** — Back up your memory card, quit the game and tap **Update → Download update → Install update** on Play. Android handles the final install.
 
-**Updating from Alpha 9 or earlier** — Back up your card and quit the game. Your updater uses the previous repository name. Install the APK linked above over the built-in player so Android keeps your saves and gallery. Confirm **v0.5.0-alpha.14.7** on Play. Future checks use **Update → Download update → Install update** at the new repository.
+**Updating from Alpha 9 or earlier** — Back up your card and quit the game. Your updater uses the previous repository name. Install the APK linked above over the built-in player so Android keeps your saves and gallery. Confirm **v0.5.0-alpha.14.8** on Play. Future checks use **Update → Download update → Install update** at the new repository.
 
 ## First launch
 
@@ -45,7 +45,7 @@ On **Party**, the lower screen follows the fight. The top screen stays clear. On
 - Look for **New Art learned** when the game adds a tracked Art. **Victory** shows the new moves and their directions alongside your rewards and level changes. A dash means the gain is unknown or pending. **Last win** on Party keeps the recap until the next fight or the end of the session. To see a sample from home, use **Settings → Preview battle → Victory**.
 - Open **Settings → Bestiary** for local counts across saves. Seen counts individuals and Wins counts victorious battles per species. Two identical enemies in one win add two sightings and one win. The HP range covers observed maximums. Preview battles never count.
 - Tap an enemy, then tap the picture to zoom. **In-game model** uses temporary poses drawn during combat. **Illustration** is the Gimard fallback. An icon means no picture was available. Duplicates can share a picture. Names, model matching and attack-bar readings are experimental on the US disc.
-- On a Thor, keep **Party** open at normal speed against one enemy. After the camera settles on **Begin / Run**, tap the enemy to check for **Live model**. Try **Balanced** with **PGXP geometry → Auto**. Leave the prompt open for about five seconds to give Mistfall a full loop search. Live movement continues until the camera moves. A suitable loop then repeats one to three seconds in the original order. If none fits, the portrait returns to a still.
+- On a Thor, keep **Party** open at normal speed against one enemy. After the camera settles on **Begin / Run**, tap the enemy to check for **Live model**. Try **Balanced** with **PGXP geometry → Auto**. Leave the prompt open for about five seconds to give Mistfall a full loop search. Live movement continues until the camera moves. A suitable loop then repeats one to three seconds in the original order. If none fits, the portrait returns to a still. Returning to **Begin / Run** with the same enemy restores live motion after a shorter camera check once the search has finished.
 - Tap the enemy for the **Idle loop** duration, **Peak shift** at the center and **Edge shift** on the silhouette. Tap the picture to zoom. **Settings → Companion layout → Enemy portraits** switches between **Live + loop** and **Still**. The paused single-screen companion uses a still.
 - Tap an enemy or a hero's portrait to see their full readings. In dual mode the details follow changes while the game runs. Tap **Done** to go back. Tap **Arts** on a hero for their moves.
 - Red and green numbers show the net HP lost or gained in about 1.6 seconds. Several attacks can add up, especially during fast-forward. The gold outline shows command selection or action when recognized.
@@ -62,7 +62,9 @@ The [recorder](docs/battle-report-compact.png) opens on request. Finishing a fig
 3. Return to the field. Tap **REC · Report → Export battle report**, pick **Downloads** and tap **Save**. Wait for **Battle ZIP saved**. Export stops recording. Even if Battles stays at zero, you can save the readings to help diagnose a missed fight.
 4. Review and share just `Mistfall-battle-report.zip` privately. It contains `SUMMARY.txt`, `timeline.csv`, `report.json` and any game images. Character names can appear. Mistfall leaves out the disc, BIOS, save files, full memory, account details and device identifiers. Nothing uploads automatically.
 
-**Checking an idle portrait?** Start a **Data only** recording. Wait ten seconds on **Begin / Run** with one enemy at normal speed. Choose **Begin**, stay on a command for three seconds to check the saved loop, then finish the fight. Keep Party visible. The ZIP’s `SUMMARY.txt` shows live frames received, drawn and dropped, PGXP use across captures and the loop decision. For a saved loop, compare center and edge movement before and after framing. **Wrap** measures the jump back to the first pose. See the [measurement guide](COMPANION.md#portrait-lock-measurements).
+**Checking a live portrait?** Start a **Data only** recording and keep **Party** visible at normal speed. Fight one enemy and stay on **Begin / Run** for about 30 seconds. Tap **Mark** if the movement jumps. Choose **Begin**, wait on a command for three seconds, then back out to **Begin / Run** and check that the live view returns. Finish the fight and export the ZIP.
+
+In `SUMMARY.txt`, **Live pacing** reports draws per second and the longest gap during live motion. **Live drops** separates missed poses from queue clearing during transitions. **Packet timeouts** counts interruptions of at least 400 ms. The center and edge measurements describe the saved loop. See the [measurement guide](COMPANION.md#portrait-lock-measurements).
 
 **Before you close Mistfall**, export the recording. The last 2,400 readings, about ten minutes of active play, stay in memory. Quitting the game stops recording. You can find the report again in Settings until you clear it or close the app. Canceling the Android picker keeps the recording available for another attempt. Choose **Clear recording** to start a new one. Files you already saved stay on your device.
 

@@ -11,15 +11,15 @@
 3. To continue an existing save, use **Import card** before starting a new game. See [memory card setup](PLAY.md#first-launch).
 4. Tap **Play** for the original rules at 3× Balanced. To change the rules, choose **Patches → Back to Play → Play**, then review the selection. Mistfall applies enabled patches at launch. Your original CHD stays intact.
 
-**Updating from Alpha 10 through 14.6?** Back up your card and quit the game. From home, choose **Update → Download update → Install update**. From Alpha 9 or earlier, use the APK link above once because the repository moved. Install over the existing player to keep your saves and gallery.
+**Updating from Alpha 10 through 14.7?** Back up your card and quit the game. From home, choose **Update → Download update → Install update**. From Alpha 9 or earlier, use the APK link above once because the repository moved. Install over the existing player to keep your saves and gallery.
 
-## Alpha 14.7 · Live enemy portraits on the Thor
+## Alpha 14.8 · Smoother live portraits on the Thor
 
-Keep **Party** open against a lone enemy at normal speed. On **Begin / Run**, the portrait starts following the game after the camera settles. Tap the enemy and look for **Live model**. You can zoom in while it moves.
+Keep **Party** visible at normal speed against one enemy. On **Begin / Run**, tap the enemy and look for **Live model**. Mistfall now adjusts playback to the rate at which poses arrive, so small timing differences no longer build up into repeated skips.
 
-Mistfall also looks for a one-to-three-second loop to play when the camera leaves the enemy. It tries a close match if the first pass comes up empty. Playback always goes forward. If no cut is safe, the live view still works during the prompt and a still takes over afterward.
+When the camera moves away, the companion uses its saved forward loop or a still. Return to **Begin / Run** after the loop search finishes and the same enemy can switch back to live motion sooner.
 
-**Battle report → Data only** now shows live frame counts, PGXP and fractional positions across the full capture, and why the loop passed or failed. Check `SUMMARY.txt` in the ZIP. No screenshots are needed.
+If you see a jump, choose **Battle report → Data only** and tap **Mark** when it happens again. The ZIP’s `SUMMARY.txt` shows how often the companion drew the model, the longest gap and why it dropped any poses. No screenshots are needed.
 
 ### Combat controls
 

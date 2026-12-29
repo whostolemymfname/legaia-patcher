@@ -1760,9 +1760,9 @@ function refreshBattle(){
  $('recPhotos').setAttribute('aria-pressed',String(photos));
  const hint=has&&!s.running?'Export the ZIP or clear this recording to start a new one.':
    (live?'Record one fight and return to the field. ':'Press Play, fight once and return to the field. ')+
-   'Tap Mark on Party to flag a mismatch. '+(photos?
+   'Tap Mark on Party if you see a jump or mismatch. '+(photos?
     'Capture up to 16 game images during battle, on return to the field and at marks. Pause before Mark for a closer match.':
-    'The report compares game readings with the visible companion. No images are taken.');
+    'Includes game readings, companion values and live portrait timing. No images are taken.');
  $('recHint').textContent=hint;
  $('recStart').hidden=locked;
  $('recStop').hidden=!s.running;

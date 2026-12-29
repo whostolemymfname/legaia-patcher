@@ -488,6 +488,14 @@ public final class MainActivity extends Activity {
                     b.getInt("peak"),a.getInt("join"),b.getInt("join"));
         }
 
+        // Reject invalid optional counters without losing the rest of the summary.
+        private int count(JSONObject group,String key) {
+            Object value=group.opt(key);
+            if (!(value instanceof Integer || value instanceof Long)) return -1;
+            long count=((Number)value).longValue();
+            return count>=0 && count<=Integer.MAX_VALUE?(int)count:-1;
+        }
+
         @Override public BattleLog.PortraitStats shifts(String view) {
             try {
                 JSONObject capture=new JSONObject(view).getJSONObject("capture");
@@ -507,7 +515,13 @@ public final class MainActivity extends Activity {
                 if (selection!=null) stats.selection(selection.getString("result"),selection.getInt("candidates"),
                         selection.getInt("bytes"),selection.getInt("jump"),selection.getInt("scale"),selection.getInt("still"));
                 JSONObject live=capture.optJSONObject("live");
-                if (live!=null) stats.live(live.getInt("received"),live.getInt("drawn"),live.getInt("dropped"));
+                if (live!=null) {
+                    stats.live(count(live,"received"),count(live,"drawn"),count(live,"dropped"));
+                    JSONObject t=live.optJSONObject("timing");
+                    if (t!=null) stats.timing(count(t,"intervals"),count(t,"ms"),count(t,"maxGapMs"),
+                            count(t,"over50"),count(t,"over100"),count(t,"late"),count(t,"overflow"),
+                            count(t,"decode"),count(t,"cleared"),count(t,"timeouts"));
+                }
                 return stats;
             } catch (JSONException | RuntimeException ignored) { return null; }
         }
