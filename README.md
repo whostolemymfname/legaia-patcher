@@ -11,15 +11,17 @@
 3. To continue an existing save, use **Import card** before starting a new game. See [memory card setup](https://github.com/whostolemymfname/mistfall-legaia-patcher/blob/thor-native/PLAY.md#first-launch).
 4. Tap **Play** for the original rules at 3× Balanced. To change the rules, choose **Patches → Back to Play → Play**, then review the selection. Mistfall applies enabled patches at launch. Your original CHD stays intact.
 
-**Updating from Alpha 10 through 14.10?** Back up your card and quit the game. From home, choose **Update → Download update → Install update**. From Alpha 9 or earlier, use the APK link above once because the repository moved. Install over the existing player to keep your saves and gallery.
+**Updating from Alpha 10 through 14.11?** Back up your card and quit the game. From home, choose **Update → Download update → Install update**. From Alpha 9 or earlier, use the APK link above once because the repository moved. Install over the existing player to keep your saves and gallery.
 
-## Alpha 14.11 · Live portrait timing on the Thor
+## Alpha 15 · Combo Builder
 
-Keep **Party** visible at normal speed against one enemy. At **Begin / Run**, tap the enemy and look for **Live model**. When a single pose changes shape or size sharply and the next pose returns to normal, Mistfall can hold the previous image for one tick. The portrait keeps its two-frame buffer. Playback now tolerates small changes in packet timing and gives a late frame more time to catch up.
+Open **Settings → Preview battle → Combos** to try it without a save. In battle, choose **Party → Combos** on the lower screen with **Live Arts** enabled. Browse up to five suggestions for the current fighter. **Power** estimates attack strength, **Save AP** favors strength per AP, **Learn** looks for new Arts and **Longest** fits as many Arts as possible.
 
-When the camera moves away, the companion plays the saved forward loop or shows a still. Return to **Begin / Run** to resume live motion.
+Read the arrows once from left to right. Vahn can link **Hyper Elbow → Power Punch** with **← → ← ← ↓**. The third arrow counts for both moves. With standard costs that takes five inputs and 36 AP. Mint arrows show what you entered and a gold border marks the next direction. Tap **Singles** to return to the usual list.
 
-To check a jump, start **Battle report → Data only** before the fight. Tap **Mark** as soon as you see it, without pausing. Let the fight run for another second, then export the ZIP. The report records individual draw times, outline movement and holds around the tap. It saves no portrait images.
+### Live portraits
+
+Keep **Party** visible at normal speed against one enemy. At **Begin / Run**, tap the enemy to check for **Live model**. When the camera moves away, the companion plays the saved forward loop or shows a still. To check a jump, start **Battle report → Data only** before the fight and tap **Mark** as soon as you see it.
 
 ### Combat controls
 
