@@ -104,6 +104,26 @@ Open **Party → Battle report** or **Settings → Battle report**. [Record a ba
 
 Run `python3 tools/check-battle.py Mistfall-battle-report.zip` to list marks and compare available HP, MP and AP fields offline. The [checker](tools/check-battle.py) reports missing data separately from mismatches and leaves the ZIP intact. Review images manually for enemy names, target order, status and whose turn it is.
 
+### Live draw timing around a mark
+
+Alpha 14.11 adds `view.capture.live.trace` while recording live portraits. Run `python3 tools/check-battle.py --frames Mistfall-battle-report.zip` to see each available draw from 1,000 ms before a mark to 250 ms after. **Within recording** subtracts earlier counters between comparable samples. The cumulative summary can include activity before recording began.
+
+Each snapshot carries up to 12 recent draws from one uninterrupted stream. The checker removes duplicate draws from overlapping snapshots. It uses `tap` when available, otherwise the marked view’s `now`. Both use the same WebView clock as the draw times. A pause, camera cut or timeout ends the stream. A delayed sample or a view too large for the bridge can leave gaps.
+
+| Row field in order | Meaning |
+| --- | --- |
+| Draw | Sequence number in the live feed |
+| Tick | Emulator frame of the incoming pose |
+| Time | Completed draw on the WebView clock in ms |
+| Gap | Rounded ms since the previous draw in the trace |
+| Input | Outline shift before fitting, in hundredths of a tile pixel |
+| Output | Outline shift after fitting and filtering, in hundredths of a tile pixel |
+| Flags | Add 1 for held, 2 for waited, 4 for flagged |
+| Queue | Remaining poses, including any still decoding |
+| Work | Time spent drawing and measuring, in tenths of a millisecond |
+
+A null value indicates an unavailable measurement. A held pose can have a large input shift and zero output shift. The next input comparison is skipped because the rejected pose cannot serve as its reference. These times describe the companion’s work. The display can present the image later.
+
 ### Portrait lock measurements
 
 Open `SUMMARY.txt` in the ZIP for the latest reported lock state in each battle and the measurements in pixels when available. Both recording modes include it.

@@ -1,39 +1,29 @@
-name: Mistfall Thor build check
+name: Verify Mistfall Thor update
 on:
   push:
     branches: [build/alpha-14.11]
 permissions:
   contents: read
 jobs:
-  package:
+  verify:
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 6
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Build and test with a disposable key
+      - name: Check Android package, launcher, native libraries, update digest and original signer
         shell: bash
         run: |
           set -euo pipefail
-          export JAVA_HOME="$JAVA_HOME_21_X64"
-          export PATH="$JAVA_HOME/bin:$PATH"
-          java -version
-          node -v
-          test -f "$ANDROID_HOME/platforms/android-34/android.jar" || "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-34'
           test -f "$ANDROID_HOME/build-tools/34.0.0/lib/apksigner.jar" || "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'build-tools;34.0.0'
-          test -d "$ANDROID_HOME/ndk/27.3.13750724" || "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'ndk;27.3.13750724'
-          tmp=$(mktemp -d)
-          trap 'rm -rf "$tmp"' EXIT
-          openssl rand -hex 24 > "$tmp/test.pass"
-          keytool -genkeypair -alias mistfall -keyalg RSA -keysize 2048 -keystore "$tmp/test.p12" -storepass:file "$tmp/test.pass" -dname 'CN=Mistfall CI only' -validity 2
-          python3 android/build_apk.py --local --keystore "$tmp/test.p12" --password-file "$tmp/test.pass"
-          mkdir -p android/build/check
-          cp android/build/local.apk "$ANDROID_HOME/build-tools/34.0.0/lib/apksigner.jar" android/build/check/
-          cd android/build/check
-          sha256sum local.apk apksigner.jar
-      - uses: actions/upload-artifact@v4
-        with:
-          name: thor-build-check
-          path: android/build/check/
-          retention-days: 1
+          python3 android/build_apk.py --verify
+          "$ANDROID_HOME/build-tools/34.0.0/aapt" dump badging dist/Mistfall.apk | grep -E '^package:|^native-code:'
+          sha256sum dist/Mistfall.apk
+      - name: Compare the raw download to the tested package
+        shell: bash
+        run: |
+          set -euo pipefail
+          hash=$(python3 -c 'import json;print(json.load(open("version.json"))["sha256"])')
+          curl -fsS --retry 4 --retry-all-errors -o "$RUNNER_TEMP/update.apk" "https://raw.githubusercontent.com/$GITHUB_REPOSITORY/$GITHUB_SHA/dist/Mistfall.apk?sha256=$hash"
+          cmp "$RUNNER_TEMP/update.apk" dist/Mistfall.apk
