@@ -26,9 +26,14 @@ public final class BattleLogTest {
                 if (view.contains("\"result\":\"unsafe\"")) {
                     BattleLog.PortraitStats stats=new BattleLog.PortraitStats(null,0,0,0,null,null);
                     stats.source(225,211,154);
+                    if (view.contains("\"missing\"")) stats.misses(5,2);
                     stats.selection("unsafe",3721,200,3140,320,61);
                     stats.live(188,179,8);
                     if (view.contains("\"timing\"")) stats.timing(175,5872,117,5,2,4,1,2,1,1);
+                    if (view.contains("\"motion\"")) {
+                        stats.starved(4);
+                        stats.motion(175,241,822,608,3);
+                    }
                     return stats;
                 }
                 if (view.contains("\"result\":\"relaxed\"")) {
@@ -206,6 +211,7 @@ public final class BattleLogTest {
         check(summary.contains("Gaps over 50 ms    5    Over 100 ms    2"));
         check(summary.contains("Live drops    Late 4    Queue full 1    Decode 2    Cleared 1"));
         check(summary.contains("Packet timeouts    1") && summary.contains("Display FPS is unmeasured."));
+        check(!summary.contains("Live edge shift    ") && !summary.contains("Missed captures    "));
 
         BattleLog.PortraitStats first=new BattleLog.PortraitStats(null,0,0,0,null,null);
         first.live(3,1,2);
@@ -229,11 +235,49 @@ public final class BattleLogTest {
         check(report.indexOf("10 drawn")>=0 && report.indexOf("Live pacing")==-1);
     }
 
+    private static void liveMotion() throws IOException {
+        BattleLog log=new BattleLog();
+        log.start(false);
+        String view="{\"capture\":{\"selection\":{\"result\":\"unsafe\"},\"source\":{\"missing\":5,\"partial\":2},"+
+                "\"live\":{\"timing\":{\"starved\":4},\"motion\":{}}}}";
+        log.view(add(log,0,FIGHT,true),view);
+        String summary=text(unzip(log.snapshot(),"0.5.0-alpha.14.9"),"SUMMARY.txt");
+        check(summary.contains("Missed captures    5    Frames discarded from partial batches    2"));
+        check(summary.contains("Draws delayed waiting for a pose    4"));
+        check(summary.contains("Live edge shift    175 pairs    Mean 2.41 px    Peak 8.22 px    Last 6.08 px    Over 6 px    3"));
+        check(!summary.contains("  Saved loop\n"));
+
+        BattleLog.PortraitStats stats=new BattleLog.PortraitStats(null,0,0,0,null,null);
+        stats.source(8,8,8);
+        stats.misses(1,9);
+        stats.misses(-1,0);
+        stats.live(8,8,0);
+        stats.timing(5,167,34,0,0,0,0,0,0,0);
+        stats.starved(-1);
+        stats.starved(9);
+        stats.motion(6,40,500,0,0); // Cannot bridge bursts.
+        stats.motion(5,40,600,0,1); // Exactly 6 px is below the threshold.
+        stats.motion(5,40,601,0,0);
+        stats.motion(5,40,601,0,6);
+        stats.motion(5,40,601,602,1);
+        stats.motion(5,40,17962,0,1);
+        stats.motion(0,0,1,0,0);
+        StringBuilder report=new StringBuilder();
+        stats.append(report,1);
+        check(report.indexOf("Missed captures")==-1 && report.indexOf("Live edge")==-1 &&
+                report.indexOf("delayed")==-1 && report.indexOf("Live pacing")>=0);
+        stats.motion(5,120,600,0,0);
+        report.setLength(0);
+        stats.append(report,1);
+        check(report.indexOf("Peak 6.00 px")>=0);
+    }
+
     public static void main(String[] args) throws IOException {
         timeline();
         retention();
         diagnostics();
         liveTiming();
+        liveMotion();
         BattleLog log=new BattleLog();
         log.start(false);
         String lock="{\"capture\":{\"lock\":{\"state\":\"locked\"}}}";
@@ -249,6 +293,6 @@ public final class BattleLogTest {
         check(summary.split("Peak ").length==3);
         check(summary.contains("Battle 2    PGXP enabled on 0/60 steps") && summary.contains("Portrait lock pending."));
         check(summary.contains("Battle 3\n  Portrait lock failed.") && !summary.contains("0/0 steps"));
-        System.out.println("PASS battle ZIP, live pacing, drop reasons, portrait diagnostics, timelines, marks, retained views, late pictures, rolling bounds and write failure");
+        System.out.println("PASS battle ZIP, live pacing, capture misses, live edge shift, drop reasons, portrait diagnostics, timelines, marks, retained views, late pictures, rolling bounds and write failure");
     }
 }

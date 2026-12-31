@@ -203,7 +203,7 @@ final class BattleLog {
         final int steps,pgxpSteps,subpixelSteps;
         final Shift center,edges;
         private final StringBuilder diagnostics=new StringBuilder();
-        private int liveDrawn=-1,liveDropped;
+        private int sourceFrames=-1,liveDrawn=-1,liveDropped,liveIntervals=-1;
 
         PortraitStats(String state,int steps,int pgxpSteps,int subpixelSteps,Shift center,Shift edges) {
             this.state=state;
@@ -218,6 +218,7 @@ final class BattleLog {
         // playback step contributes to the loop totals only.
         void source(int frames,int pgxp,int subpixel) {
             if (subpixel<0 || subpixel>pgxp || pgxp>frames) return;
+            sourceFrames=frames;
             if (frames==0) {
                 diagnostics.append("  No idle frames captured.\n");
                 return;
@@ -225,6 +226,12 @@ final class BattleLog {
             diagnostics.append("  Idle captures    PGXP enabled on ").append(pgxp).append('/').append(frames)
                     .append(" frames    Subpixel coordinates used on ").append(subpixel)
                     .append('/').append(frames).append(" frames\n");
+        }
+
+        void misses(int missing,int partial) {
+            if (missing<0 || partial<0 || partial>sourceFrames) return;
+            diagnostics.append("  Missed captures    ").append(missing)
+                    .append("    Frames discarded from partial batches    ").append(partial).append('\n');
         }
 
         void selection(String result,int candidates,int bytes,int jump,int scale,int still) {
@@ -266,6 +273,7 @@ final class BattleLog {
                     (maxGapMs>50)!=(over50>0) || (maxGapMs>100)!=(over100>0) ||
                     late<0 || overflow<0 || decode<0 || cleared<0 || timeouts<0 ||
                     (long)late+overflow+decode+cleared!=liveDropped) return;
+            liveIntervals=intervals;
             if (ms>0 && intervals>0) {
                 diagnostics.append(String.format(Locale.US,
                         "  Live pacing    %.1f draws/s over %d ms    Longest gap %d ms\n",
@@ -280,6 +288,27 @@ final class BattleLog {
                     .append("\n  Packet timeouts    ").append(timeouts).append('\n');
         }
 
+        void starved(int count) {
+            if (liveIntervals>=0 && count>=0 && count<=liveDrawn)
+                diagnostics.append("  Draws delayed waiting for a pose    ").append(count).append('\n');
+        }
+
+        // The furthest two pixel centers on the live tile are 127 * sqrt(2) apart.
+        // A session break never forms a measured pair or a loop wrap.
+        void motion(int pairs,int mean,int peak,int last,int over6) {
+            int limit=liveIntervals>=0?liveIntervals:Math.max(0,liveDrawn-1);
+            if (liveDrawn<0 || pairs<0 || pairs>limit || mean<0 || last<0 ||
+                    Math.max(mean,last)>peak || peak>17961 || (pairs==0 && peak!=0) ||
+                    over6<0 || over6>pairs || (peak>600)!=(over6>0)) return;
+            if (pairs==0) {
+                diagnostics.append("  Live edge shift unmeasured. No pose pairs.\n");
+                return;
+            }
+            diagnostics.append(String.format(Locale.US,
+                    "  Live edge shift    %d pairs    Mean %.2f px    Peak %.2f px    Last %.2f px    Over 6 px    %d\n",
+                    pairs,mean/100.,peak/100.,last/100.,over6));
+        }
+
         void append(StringBuilder out,int battle) {
             out.append("Battle ").append(battle);
             if (steps>0) {
@@ -289,7 +318,7 @@ final class BattleLog {
             }
             out.append('\n').append(diagnostics);
             if (center!=null && edges!=null) {
-                out.append(center.line("Center")).append(edges.line("Edge"));
+                out.append("  Saved loop\n").append(center.line("Center")).append(edges.line("Edge"));
             } else if (state!=null) {
                 out.append("  Portrait lock ").append("pending".equals(state)?"pending":"failed")
                         .append(". No shift measurements.\n");
@@ -356,10 +385,13 @@ final class BattleLog {
                     "counts once under its first failed strict check, even if the relaxed search chose it.\n"+
                     "Live draws count WebView updates. Timing excludes breaks between live bursts.\n"+
                     "Gaps over 100 ms also count toward gaps over 50 ms. Display FPS is unmeasured.\n"+
-                    "Center and edge shifts compare the same poses before → after framing on a 128 px tile.\n"+
+                    "Missed captures and partial batches occur before delivery to the WebView.\n"+
+                    "Live edge shift compares consecutive drawn poses. A large shift can be natural motion.\n"+
+                    "Saved loop shifts compare the same poses before → after framing on a 128 px tile.\n"+
                     "Edge shift tracks the furthest silhouette change at each step, including natural motion.\n"+
                     "Wrap compares the last pose to the first. In report.json, view.capture.lock and its edges group\n"+
-                    "store mean, peak and wrap (join) in hundredths of a pixel. Divide scaleMilli by 1000 for zoom.\n"+
+                    "store mean, peak and wrap (join) in hundredths of a pixel. The same unit applies to\n"+
+                    "view.capture.live.motion mean, peak and last. Divide scaleMilli by 1000 for zoom.\n"+
                     "Times are milliseconds since the first sample. Frame is the emulator frame number.\n"+
                     "A null reading means the companion could not identify a valid party.\n"+
                     "Battle counts are estimates. A field reading or over 3 seconds of loading separates fights.\n"+

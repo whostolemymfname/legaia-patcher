@@ -206,6 +206,37 @@ public final class PortraitSessionTest implements PortraitSession.Renderer {
         check(!poses.due(Long.MAX_VALUE) && poses.owner()==0);
     }
 
+    private void missingSamples() {
+        start();
+        sample(null);
+        check(poses.drainLive()==null);
+        sample("one");
+        check(poses.drainLive()==null);
+        sample(null);
+        check(poses.drainLive().contains("\"frames\":[\"one\"],\"spans\":[60.5]"));
+        check(poses.drainLive()==null && poses.live());
+        // The saved loop search still holds the previous pose. The stream
+        // must not send it again or count a hold as a real source capture.
+        sample(null);
+        check(poses.drainLive()==null && poses.live());
+        sample("two");sample("three");
+        check(poses.drainLive()==null);
+        sample(new String(new char[100001]));
+        check(poses.drainLive().contains("\"frames\":[\"two\",\"three\"],\"spans\":[60.0,60.5]"));
+        check(poses.diagnostics().contains("\"empty\":4") && poses.diagnostics().contains("\"frames\":3,"));
+        check(poses.diagnostics().contains("\"missing\":4,\"partial\":0"));
+        sample("a");sample("b");
+        check(poll(true,true,true)==null && !poses.live() && poses.drainLive()==null);
+        check(poses.diagnostics().contains("\"missing\":4,\"partial\":2"));
+        resume();
+        sample("next");
+        check(poses.drainLive()==null);
+        start(); // Neither pending poses nor counters cross an actor change.
+        sample("fresh");sample(null);
+        check(poses.drainLive().contains("\"frames\":[\"fresh\"]"));
+        check(poses.diagnostics().contains("\"missing\":1,\"partial\":0"));
+    }
+
     private void streaming() {
         start();
         int id=poses.streamId();
@@ -225,11 +256,21 @@ public final class PortraitSessionTest implements PortraitSession.Renderer {
         }
         String good=poses.diagnostics();
         check(good.contains("\"attempts\":120") && good.contains("\"result\":\"strict\""));
-        check(good.contains("\"source\":{\"frames\":150,\"pgxp\":129,\"subpixel\":21}"));
+        check(good.contains("\"source\":{\"frames\":150,\"pgxp\":129,\"subpixel\":21,\"missing\":0,\"partial\":0}"));
+        // A miss after the search also flushes promptly, without changing
+        // the loop selection or counting against the search budget.
+        sample("first");sample("second");
+        check(poses.drainLive()==null);
+        sample(null);
+        check(poses.drainLive().contains("\"frames\":[\"first\",\"second\"]"));
+        check(poses.live() && poses.drainLive()==null);
+        check(poses.diagnostics().contains("\"attempts\":120,\"empty\":0"));
+        check(poses.diagnostics().contains("\"missing\":1,\"partial\":0"));
         // Stop before the attack, drop any incomplete packet, keep the loop.
         sample("late");
         poses.sample(frame+2,0,false);
         check(!poses.live() && watched==0 && poses.drainLive()==null);
+        check(poses.diagnostics().contains("\"missing\":1,\"partial\":1"));
         check(poll(true,false,false)==null && poses.diagnostics().contains("\"result\":\"strict\""));
         check(poll(true,false,true)==null && !poses.live());
         frame+=14;
@@ -255,10 +296,12 @@ public final class PortraitSessionTest implements PortraitSession.Renderer {
         check(rejected.contains("\"pgxp\":108,\"subpixel\":18"));
         check(poses.live() && poll(true,false,true)==null);
         sample(null);sample(null);sample(null);
-        check(!poses.live() && watched==0 && rejected.equals(poses.diagnostics()));
+        check(!poses.live() && watched==0 && poses.drainLive()==null);
+        check(rejected.replace("\"missing\":0", "\"missing\":3").equals(poses.diagnostics()));
         resume();
         sample("x");sample("y");
         check(poll(false,false,true)==null && watched==0 && !poses.live());
+        check(poses.diagnostics().contains("\"missing\":3,\"partial\":2"));
         start();
         sample("z");
         check(poses.drainLive()==null);
@@ -266,6 +309,7 @@ public final class PortraitSessionTest implements PortraitSession.Renderer {
         check(!poses.live() && poses.diagnostics().contains("\"result\":\"error\""));
         poses.clear();
         check(poses.diagnostics().contains("\"frames\":0") && poses.diagnostics().contains("\"result\":\"waiting\""));
+        check(poses.diagnostics().contains("\"missing\":0,\"partial\":0"));
     }
 
     public static void main(String[] args) {
@@ -293,6 +337,7 @@ public final class PortraitSessionTest implements PortraitSession.Renderer {
         boundaries();
         stability();
         new PortraitSessionTest().loops();
+        new PortraitSessionTest(true).missingSamples();
         new PortraitSessionTest(true).streaming();
         System.out.println("PASS live streaming with and without saved loops, raw PGXP, portrait stills, 1–3 s forward loops, fractional projected spans, PGXP coverage, holds, camera sweeps, payload limit with independent status polls, bounded retries, interrupted bursts, hidden companion and reset.");
     }
