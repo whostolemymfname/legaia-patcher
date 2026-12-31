@@ -20,10 +20,13 @@ jobs:
           python3 android/build_apk.py --verify
           "$ANDROID_HOME/build-tools/34.0.0/aapt" dump badging dist/Mistfall.apk | grep -E '^package:|^native-code:'
           sha256sum dist/Mistfall.apk
-      - name: Compare the raw download to the tested package
+      - name: Check both production updater URLs against the signed release
         shell: bash
         run: |
           set -euo pipefail
           hash=$(python3 -c 'import json;print(json.load(open("version.json"))["sha256"])')
-          curl -fsS --retry 4 --retry-all-errors -o "$RUNNER_TEMP/update.apk" "https://raw.githubusercontent.com/$GITHUB_REPOSITORY/$GITHUB_SHA/dist/Mistfall.apk?sha256=$hash"
+          base="https://raw.githubusercontent.com/$GITHUB_REPOSITORY/thor-native"
+          curl -fsS --retry 4 --retry-all-errors -A Mistfall-Android -H 'Accept-Encoding: identity' -o "$RUNNER_TEMP/version.json" "$base/version.json?check=$(date +%s%3N)"
+          cmp "$RUNNER_TEMP/version.json" version.json
+          curl -fsS --retry 4 --retry-all-errors -A Mistfall-Android -H 'Accept-Encoding: identity' -o "$RUNNER_TEMP/update.apk" "$base/dist/Mistfall.apk?sha256=$hash"
           cmp "$RUNNER_TEMP/update.apk" dist/Mistfall.apk
