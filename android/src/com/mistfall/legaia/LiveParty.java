@@ -345,6 +345,43 @@ final class LiveParty {
         return ram.get(heap(read(table+4*code,4),0)+0x74)&255;
     }
 
+    // The US action table is indexed by battle seat and action constant.
+    // Each entry points directly at a strike run (art record +0x24).
+    // Only aggregate multipliers cross the bridge. Bad or absent records
+    // fall back independently and must never interrupt the HP snapshot.
+    private static final int[] WEIGHT={12,18,20,22,28};
+    static byte[] artPower(ByteBuffer memory,int seat,int hero) {
+        if (!inBattle(memory) || seat<0 || seat>=3 || hero<0 || hero>=3) return null;
+        LiveParty live=new LiveParty(memory.duplicate());
+        int count=hero==1?24:hero==0?22:21;
+        byte[] slots;
+        try {
+            int table=heap(live.read(0x1c9360+4*seat,4),0);
+            slots=live.read(table+4*0x1b,4*count);
+        } catch (BadData bad) { return null; }
+        byte[] sums=new byte[count];
+        boolean any=false;
+        for (int i=0;i<count;i++) {
+            if (u32(slots,4*i)==0) continue;
+            int address;
+            try { address=heap(slots,4*i); }
+            catch (BadData bad) { continue; }
+            if (memory.get(address+0x74)!=0) continue;
+            int sum=0;
+            for (int hit=0;hit<4;hit++) {
+                int code=memory.get(address+hit)&255;
+                if (code==0) break;
+                if (code<0x0c || code>0x1f) { sum=0; break; }
+                sum+=WEIGHT[(code-0x0c)%5];
+            }
+            if (sum>0) {
+                sums[i]=(byte)sum;
+                any=true;
+            }
+        }
+        return any?sums:null;
+    }
+
     private static boolean validCosts(int l,int r,int u,int d,int id) {
         int arm=id==1?r:l;
         return u==30 && d==30 && (id==1?l:r)==30 && (arm==30 || arm==42 || arm==54);
@@ -396,6 +433,11 @@ final class LiveParty {
         }
         json.append(",\"costs\":{\"L\":").append(l).append(",\"R\":").append(r)
             .append(",\"U\":").append(u).append(",\"D\":").append(d).append('}');
+        byte[] powers=artPower(ram,seat,id);
+        if (powers!=null) {
+            json.append(",\"artPower\":");
+            numbers(json,powers,0,powers.length);
+        }
         if (!entering) return;
         int n=ram.get(context+0x19)&255;
         if (n==0 || n>9) return;

@@ -1,6 +1,6 @@
 'use strict';
 const assert=require('node:assert/strict');
-const {fighter,plan}=require('./combat.js');
+const {fighter,plan,chains,goals}=require('./combat.js');
 require('./guide-data.js');
 require('./dashboard.js');
 const costs={L:30,R:30,U:30,D:30};
@@ -61,6 +61,74 @@ for (const hero of Object.keys(Arts)) {
    assert(!names({...all,ap:m.price-1}).includes(m.name));
    assert(!names({...all,gauge:30*m.combo.length-1}).includes(m.name));
    assert(!names({...all,blocked:m.combo[0]}).includes(m.name));
+ }
+}
+// Combo Builder. Use the same directional weights and learned IDs as the live bridge.
+{
+ const search=(state={},goal)=>chains({...v,ap:100,gauge:150,...state},Arts,[],goal);
+ const find=(seq,state)=>search(state).choices.find(x=>x.combo===seq);
+ const elbow=find('LRLLD',{ap:36});
+ assert.deepEqual(elbow.moves,['Hyper Elbow','Power Punch']);
+ assert.deepEqual([elbow.used,elbow.price,elbow.shared],[150,36,1]);
+ assert(!find('LRLLD',{ap:35}));
+ assert(!find('LRLLD',{gauge:149}));
+ assert(!find('LRLLD',{blocked:'D'}));
+ assert(!find('LRLLD',{costs:{...costs,R:42}}));
+ assert.equal(find('LRLLD',{costs:{...costs,R:42},gauge:162}).used,162);
+ assert.equal(find('LRLLD',{ap:18,halfAP:true}).price,18);
+ assert.equal(find('UDUUL').shared,2);
+ assert.deepEqual(find('UDUUL').moves,['Somersault','PK Combo']);
+ assert.deepEqual(find('RRLRL',{hyper:1}).moves,['Tornado Flame','Hyper Elbow']);
+ assert(!find('RRLRL',{hyper:2}));
+ assert(!find('RRLRL',{hyper:1,ap:47}));
+ assert.deepEqual(find('UDUUDU',{gauge:180,learned:[]}).fresh,['Somersault']);
+ const tri={gauge:210,learned:[4,12],ap:60};
+ assert.equal(find('UDUUUDU',tri).finisher,'Tri-Somersault');
+ assert(!find('UDUUUDU',{...tri,ap:59}));
+ assert(!find('UDUUUDU',{...tri,learned:[12]}).finisher);
+ assert(!find('UDUUUDU',{...tri,learned:null}).finisher);
+ const entry={turn:'command',entry:'LR',remaining:90};
+ assert(find('LRLLD',entry));
+ assert(search(entry).choices.every(x=>x.combo.startsWith('LR')));
+ assert.match(search({...entry,remaining:89}).note,/refresh/);
+ assert.match(search({...entry,entry:'LRX'}).note,/input/);
+ assert.match(search({ap:16}).note,/2 more AP/);
+ assert.match(search({},'learn').note,/learned Arts/);
+ assert(!search({hp:0}).choices.length);
+ assert(!search({status:0x800}).choices.length);
+ assert(!search({costs:null}).choices.length);
+ const power=Array(22).fill(18);
+ power[14]=70;
+ assert.equal(search({gauge:90,artPower:power}).choices[0].combo,'LRL');
+ power[14]=0;
+ power[10]=64;
+ assert.equal(search({gauge:90,artPower:power}).choices[0].combo,'LLD');
+ for(const hero of Object.keys(Arts)){
+   const learned=Arts[hero].map(row=>row[4]).filter(id=>id!=null);
+   const full={hero,gauge:288,hyper:7,miracle:true,learned};
+   const all=search(full).choices;
+   assert.equal(new Set(all.map(x=>x.combo)).size,all.length);
+   assert(all.every(x=>x.price<=100&&x.combo.length<=9&&x.used===30*x.combo.length&&!x.fresh.length));
+   for(const [name,combo,cost,kind] of Arts[hero]){
+     const item=all.find(x=>x.combo===combo);
+     assert(item,name);
+     assert.equal(item.price,cost,name);
+     if(kind==='super')assert.equal(item.finisher,name);
+     else assert.deepEqual(item.moves,[name]);
+     if(kind==='miracle'){
+       assert(!find(combo,{...full,miracle:false}));
+       assert.equal(find(combo,{...full,halfAP:true,ap:45}).price,45);
+     }
+   }
+   assert(!search(full,'learn').choices.length);
+   for(const goal of goals){
+     const [first,...others]=search({...full,learned:[]},goal).choices;
+     assert(first);
+     if(goal==='power')assert(others.every(x=>x.power<=first.power));
+     if(goal==='value')assert(others.every(x=>x.power*first.price<=first.power*x.price));
+     if(goal==='learn')assert(others.every(x=>x.fresh.length>0&&x.fresh.length<=first.fresh.length));
+     if(goal==='longest')assert(others.every(x=>x.moves.length<=first.moves.length));
+   }
  }
 }
 const {setPortraits,portrait,portraitHTML}=MistDashboard;

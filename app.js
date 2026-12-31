@@ -405,6 +405,7 @@ function displayChain(){
  $('comboResult').hidden=!item;
  $('comboNote').hidden=!!item;
  $('comboNote').textContent=note;
+ delete turnInfo.chain;
  for(const mode of MistCombat.goals)$('goal-'+mode).setAttribute('aria-pressed',String(mode===goal));
  if(!item)return;
  const {combo,moves,fresh,finisher,price,shared}=item;
@@ -415,7 +416,6 @@ function displayChain(){
    '<strong>'+esc(name)+'</strong>':esc(name)).join(' <span>›</span> ');
  const ribbon=$('comboArrows');
  ribbon.innerHTML=digits(combo,prefix.length);
- ribbon.dataset.next=String(prefix.length+1);
  ribbon.setAttribute('aria-label',combo+' · '+prefix.length+' entered');
  $('comboHint').textContent=prefix.length===combo.length?'Ready to confirm':
    finisher?'Super · '+finisher:
@@ -432,7 +432,10 @@ function drawChains(m,prefix){
  // fighter's input budget. Avoid rerunning the search on those updates.
  const key=JSON.stringify([m.hero,m.ap,m.gauge,m.baseGauge,m.costs,m.blocked,m.halfAP,
     m.hyper,m.miracle,m.learned,m.artPower,m.turn,m.entry,m.remaining,goal,stars]);
- if(suggestions?.key===key)return;
+ if(suggestions?.key===key){
+   if(!turnInfo.chain&&suggestions.choices.length)displayChain();
+   return;
+ }
  const previous=suggestions?.hero===m.hero&&suggestions.goal===goal&&prefix&&
    prefix.startsWith(suggestions.prefix)?suggestions.choices[choice]:null;
  const plan=MistCombat.chains(m,Arts,stars,goal);
@@ -485,7 +488,7 @@ function drawTurn(data){
  $('turnArts').dataset.combos=String(showChains);
  if(showChains){
    $('turnList').hidden=$('turnNote').hidden=true;
-   $('artOwner').textContent=owner+' · '+m.ap+' AP';
+   $('artOwner').textContent=owner+(m.ap==null?'':' · '+m.ap+' AP');
    $('artSpace').textContent=[boosted?'Spirit':'',slots==null?'Checking bar':slots+' inputs'].filter(Boolean).join(' · ');
    drawChains(m,prefix);
    return;
@@ -637,8 +640,8 @@ const sampleGauge={costs:{L:30,U:30,D:30,R:30},baseGauge:108,gauge:108,hyper:0};
 const partyDemo={
  location:'Rim Elm',frames:2602800,gold:16470,party:[
  {...sampleGauge,gauge:159,hyper:1,hero:'Vahn',learned:[3,7,9,12,14],level:24,hp:1180,maxHp:1325,mp:58,maxMp:84,ap:64,turn:"command"},
- {...sampleGauge,gauge:128,baseGauge:128,hero:'Noa',learned:[12,15,16],level:23,hp:436,maxHp:1092,mp:92,maxMp:115,ap:38,status:1},
- {...sampleGauge,hero:'Gala',learned:[11,12],level:22,hp:1250,maxHp:1460,mp:68,maxMp:90,ap:80}],
+ {...sampleGauge,gauge:216,baseGauge:144,hero:'Noa',learned:[9,12,15,16],level:23,hp:436,maxHp:1092,mp:92,maxMp:115,ap:64,status:1},
+ {...sampleGauge,gauge:270,baseGauge:180,hero:'Gala',learned:[11,12,14],level:22,hp:1250,maxHp:1460,mp:68,maxMp:90,ap:80}],
  enemies:[{name:"Gimard",hp:622,maxHp:1350},{name:"Mist Wisp",hp:148,maxHp:940}],battle:true};
 const clock=frames=>[Math.floor(frames/216000),Math.floor(frames/3600)%60,Math.floor(frames/60)%60].map(n=>String(n).padStart(2,'0')).join(':');
 const fmt=n=>n.toLocaleString('en-US');
