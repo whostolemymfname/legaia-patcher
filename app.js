@@ -398,17 +398,77 @@ const tracker=Companion.create(),dashboard=MistDashboard.create($('partyGrid'),$
 let demoFrame=null,deltaTimer,inspected=null;
 let turnHero='',turnKey='',turnInfo=null;
 const learningText=known=>known==null?'':known?'✓ Learned':'Unlearned';
+let showChains=false,goal='power',suggestions=null,choice=0;
+function displayChain(){
+ const {choices,prefix,note,slots}=suggestions;
+ const item=choices[choice];
+ $('comboResult').hidden=!item;
+ $('comboNote').hidden=!!item;
+ $('comboNote').textContent=note;
+ for(const mode of MistCombat.goals)$('goal-'+mode).setAttribute('aria-pressed',String(mode===goal));
+ if(!item)return;
+ const {combo,moves,fresh,finisher,price,shared}=item;
+ const count=moves.length;
+ $('comboAP').textContent=price+' AP · '+(suggestions.ap-price)+' left';
+ $('comboSummary').textContent=count+' Art'+(count===1?'':'s')+' · '+combo.length+' inputs';
+ $('comboNames').innerHTML=moves.map(name=>fresh.includes(name)?
+   '<strong>'+esc(name)+'</strong>':esc(name)).join(' <span>›</span> ');
+ const ribbon=$('comboArrows');
+ ribbon.innerHTML=digits(combo,prefix.length);
+ ribbon.dataset.next=String(prefix.length+1);
+ ribbon.setAttribute('aria-label',combo+' · '+prefix.length+' entered');
+ $('comboHint').textContent=prefix.length===combo.length?'Ready to confirm':
+   finisher?'Super · '+finisher:
+   goal==='learn'?fresh.length+' new · highlighted in gold':
+   shared?shared+' shared '+(shared===1?'arrow':'arrows'):
+   count===1&&slots<5?'Try Spirit for more room':
+   goal==='value'?'Estimated power per AP':goal==='power'?'Estimated power':'Enter in order';
+ $('comboIndex').textContent=(choice+1)+' / '+choices.length;
+ $('comboPrev').disabled=$('comboNext').disabled=choices.length<2;
+ turnInfo.chain={goal,combo,price};
+}
+function drawChains(m,prefix){
+ // HP, portraits and the battle clock change much more often than this
+ // fighter's input budget. Avoid rerunning the search on those updates.
+ const key=JSON.stringify([m.hero,m.ap,m.gauge,m.baseGauge,m.costs,m.blocked,m.halfAP,
+    m.hyper,m.miracle,m.learned,m.artPower,m.turn,m.entry,m.remaining,goal,stars]);
+ if(suggestions?.key===key)return;
+ const previous=suggestions?.hero===m.hero&&suggestions.goal===goal&&prefix&&
+   prefix.startsWith(suggestions.prefix)?suggestions.choices[choice]:null;
+ const plan=MistCombat.chains(m,Arts,stars,goal);
+ const choices=plan.choices.slice(0,5);
+ // Keep a chosen route in view as the player types it. Diverging from
+ // its arrows immediately chooses the best legal continuation.
+ const keep=previous&&plan.choices.find(x=>x.combo===previous.combo);
+ if(keep&&!choices.includes(keep))choices[choices.length-1]=keep;
+ choice=keep?choices.indexOf(keep):0;
+ suggestions={...plan,choices,key,goal,hero:m.hero,ap:m.ap};
+ displayChain();
+}
+function changeChoice(delta){
+ const n=suggestions?.choices.length;
+ if(n){choice=(choice+delta+n)%n;displayChain()}
+}
+Object.assign(actions,{
+ turnCombos:()=>{showChains=!showChains;turnKey='';suggestions=null;drawTurn(activeParty())},
+ comboPrev:()=>changeChoice(-1),comboNext:()=>changeChoice(1),
+ comboHelp:()=>modal('Combo Builder',`<p>Pick a goal, then browse suggestions with ‹ and ›. Enter the arrows once from left to right in the game. Shared directions appear once. Mint arrows are already entered. Gold Art names are unlearned.</p>
+ <p><b>Power</b> estimates attack strength from strike power and typical hits. Enemy defense, misses and equipment can change the result.</p>
+ <p><b>Save AP</b> favors estimated power per AP. <b>Learn</b> seeks new Arts. <b>Longest</b> prioritizes the number of Arts, then the number of inputs.</p>
+ <p>AP left assumes you pay the listed costs. The planner ignores possible AP gains during the attack. Use Spirit for more room. A Super needs its component Arts learned and the right ending.</p>
+ <button class="gold wide" data-action="close">Done</button>`)
+});
 function drawTurn(data){
  const m=MistCombat.fighter(data,turnHero);
  turnHero=m?.hero||'';
  const show=!!m&&board.combat===0;
  document.body.dataset.tactics=String(show);
  $('turnArts').hidden=!show;
- if(!show){turnKey='';turnInfo=null;return}
+ if(!show){turnKey='';turnInfo=suggestions=null;return}
  const plan=MistCombat.plan(m,Arts,stars);
  const owner=m.name||m.hero;
  const key=JSON.stringify([m.hero,owner,m.ap,plan]);
- if(turnKey===key)return;
+ if(turnKey===key){if(showChains)drawChains(m,plan.prefix);return}
  const reset=turnInfo?.hero!==m.hero||turnInfo?.prefix!==plan.prefix;
  turnKey=key;
  const {moves,boosted,slots,prefix,note}=plan;
@@ -419,6 +479,17 @@ function drawTurn(data){
  $('artSpace').textContent=[m.ap==null?'':m.ap+' AP',boosted?'Spirit':'',
    slots==null?'':'Up to '+slots+(slots===1?' input':' inputs')].filter(Boolean).join(' · ');
  $('allMoves').dataset.artsFor=m.hero;
+ $('comboView').hidden=!showChains;
+ $('turnCombos').setAttribute('aria-pressed',String(showChains));
+ $('turnCombos').textContent=showChains?'Singles':'Combos';
+ $('turnArts').dataset.combos=String(showChains);
+ if(showChains){
+   $('turnList').hidden=$('turnNote').hidden=true;
+   $('artOwner').textContent=owner+' · '+m.ap+' AP';
+   $('artSpace').textContent=[boosted?'Spirit':'',slots==null?'Checking bar':slots+' inputs'].filter(Boolean).join(' · ');
+   drawChains(m,prefix);
+   return;
+ }
  $('turnNote').textContent=note;
  $('turnNote').hidden=!note;
  const list=$('turnList');
@@ -515,7 +586,7 @@ function boardSettings(){
  const rows=Object.entries(boardChoices).map(([key,[label,...list]])=>
   `<div class="liveRow"><strong>${label}</strong><div class="choice" role="group" aria-label="${label}">${list.map((name,i)=>`<button data-board="${key}" data-choice="${i}" aria-pressed="${board[key]===i}">${name}</button>`).join('')}</div></div>`).join('');
  modal('Companion layout',`<div class="sessionPanel boardOptions">${rows}
- <p class="quiet">Live Arts follows the fighter choosing a command. It checks AP and the full attack bar, including Spirit. Enemy HP keeps the classic layout. Party first puts your heroes on top. The full Arts guide stays open until you leave it.</p>
+ <p class="quiet">Live Arts follows the fighter choosing a command. It checks AP and the full attack bar, including Spirit. Tap Combos to link Arts for the current fighter. Enemy HP keeps the classic layout. Party first puts your heroes on top. The full Arts guide stays open until you leave it.</p>
  <p class="quiet">For a larger view, tap the enemy. Against one enemy, stay on Begin / Run at normal speed for live motion. Give it five seconds to find a forward loop for the rest of the fight. Groups and reduced motion use a still.</p>
  <p class="quiet">Automatic texture stats show the full row in the field and a short row during battle. Tap the arrow on the row to change it.</p>
  <div class="between flow">${live||example?'':'<button class="outline" data-action="tryParty">Preview battle</button>'}
@@ -2000,7 +2071,7 @@ window.mistfallHome=(message,newPack=false)=>{
  clearTimeout(noticeTimer);$('artNotice').hidden=true;pendingArts=[];
  tracker.reset();MistDashboard.streamState(0);MistDashboard.setPortraits(null);clearTimeout(deltaTimer);demoFrame=inspected=null;
  baseView=false;scanPending=null;scenePending=capturing=false;
- turnHero='';live=example=launchPending=stopped=split=boosted=false;frame=video=null;liveHeroes=[];gameSpeed=importing=0;
+ showChains=false;suggestions=null;turnKey='';turnHero='';live=example=launchPending=stopped=split=boosted=false;frame=video=null;liveHeroes=[];gameSpeed=importing=0;
  $('deviceBattery').hidden=true;
  gameInfo=JSON.parse(android.playerInfo());
  if($('modal').open)$('modal').close();
@@ -2290,6 +2361,9 @@ document.addEventListener('click',e=>{
  const d=b.dataset;
  try{
    if(d.action){actions[d.action]();return}
+   if(d.comboMode&&MistCombat.goals.includes(d.comboMode)&&showChains){
+     goal=d.comboMode;drawTurn(activeParty());return;
+   }
    if(d.inspect!==undefined){inspectUnit(d.inspect);return}
    if(d.board){
      const scroll=$('modal').scrollTop;

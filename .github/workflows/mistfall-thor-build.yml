@@ -1,0 +1,28 @@
+name: Mistfall Combo Builder display check
+on:
+  push:
+    branches: [build/alpha-15]
+permissions:
+  contents: read
+jobs:
+  ui:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check the bundled companion at Thor size
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 build.py
+          npm install --prefix "$RUNNER_TEMP/ui" --no-save --no-audit --no-fund --ignore-scripts playwright-core@1.51.1
+          export NODE_PATH="$RUNNER_TEMP/ui/node_modules" CHROME_BIN="$(command -v google-chrome)" REQUIRE_COMBOS=1
+          node android/build-combo-check.cjs android/build/ui/Mistfall.html android/build/qa
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: combo-view
+          path: android/build/qa/
+          retention-days: 1

@@ -179,3 +179,64 @@ body[data-tactics=true] #partyGrid:not([data-count="1"]) .ailment:before{display
 @media(orientation:landscape) and (max-width:680px){
  #opponents:is([data-count="4"],[data-count="5"]) .foeHead>b{display:none}
 }
+
+/* The tactics panel always keeps both HP sections visible on the Thor. */
+#turnCombos{margin-left:auto;min-height:34px;font-size:13px;padding:4px 10px;white-space:nowrap;
+ background:#183c44;border-color:#578881;color:#b1f3de}
+#turnCombos[aria-pressed=true]{background:#283e51;color:#d7e7f3;border-color:#537083}
+#allMoves{margin-left:0}
+#comboView{display:flex;flex:1;flex-direction:column;min-width:0;min-height:0;overflow-y:auto;overscroll-behavior:contain}
+.comboGoals{display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) auto;padding:6px 9px;gap:3px;
+ background:#0c1e2b8c;border-bottom:1px solid #4562776b}
+.comboGoals button,.comboRibbon button{min-width:0;padding:2px 3px;border:1px solid transparent;
+ min-height:34px;box-shadow:none;border-radius:7px;background:transparent;color:#acc8d6;font-size:14px}
+.comboGoals button[aria-pressed=true]{color:#b8ffe7;background:#1b4746;border-color:#48897e}
+.comboGoals button:last-child{border-color:#405a6b;width:34px}
+#comboResult{padding:10px 13px;display:flex;flex:1;flex-direction:column;justify-content:space-evenly;gap:6px;min-width:0}
+.comboStats,.comboRibbon,.comboFoot{display:flex;justify-content:space-between;align-items:center;gap:4px}
+.comboStats{font-size:calc(15px + var(--bump));color:#c3d7df;font-weight:550;flex-wrap:wrap}
+#comboAP{color:#f8d392}
+.comboRibbon button{width:38px;min-height:42px;flex:none;font:25px/1 system-ui;color:#cdeee7;border-color:#466577;background:#20394a}
+.comboRibbon button:disabled{opacity:.28}
+#comboArrows{justify-content:center;min-width:0;gap:4px}
+#comboArrows .arrow{width:clamp(26px,4.1vh,40px);height:clamp(29px,4.7vh,43px);min-width:0;
+ background:linear-gradient(#304f64,#193649);color:#e1f6ff;border-color:#4a7187;font-size:24px}
+#comboArrows .arrow.found{background:#87e5c8;color:#092731;border-color:#a3f5d9}
+#comboArrows .arrow:first-child:not(.found),#comboArrows .found + .arrow:not(.found){
+ color:#ffe3a8;background:#533f28;border-color:#ecb866;box-shadow:0 0 9px #efad3521}
+#comboArrows .arrow svg{max-width:95%}
+#comboNames{font:600 calc(16px + var(--bump))/1.28 system-ui;color:#e8f1f3;text-align:center;text-wrap:balance}
+#comboNames strong{color:#ffda86;font-weight:650}
+#comboNames span{color:#83b8c4}
+.comboFoot{font-size:13px;line-height:1.25;color:#9eddd5}
+#comboIndex{color:#b2c6da;font-variant-numeric:tabular-nums;white-space:nowrap}
+#comboNote{margin:auto;padding:12px;color:#bdd2de;font-size:15px;text-align:center}
+@media(max-width:940px),(max-height:605px){
+ .turnHeading{display:grid;grid-template-columns:minmax(0,1fr) auto auto;grid-template-rows:auto auto;
+  padding:4px 8px;gap:0 5px}
+ #artOwner{grid-area:1/1;font-size:calc(15px + var(--bump))}
+ #artSpace{grid-area:2/1;line-height:1.24;font-size:12px;white-space:normal}
+ #turnCombos,#allMoves{grid-row:1/3;margin:0;font-size:12px;min-height:32px;padding:3px 7px}
+ #turnCombos{grid-column:2}
+ #allMoves{grid-column:3}
+ .comboGoals{padding:3px 6px;gap:1px}
+ .comboGoals button,.comboRibbon button{font-size:12px;min-height:29px}
+ .comboGoals button:last-child{width:29px}
+ #comboResult{padding:4px 9px;gap:3px}
+ .comboStats{font-size:calc(12px + var(--bump));line-height:1.22}
+ #comboNames{font-size:calc(13px + var(--bump));line-height:1.2}
+ #comboArrows{gap:2px}
+ #comboArrows .arrow{width:27px;height:30px;font-size:21px;border-radius:6px}
+ .comboRibbon button{width:30px;min-height:33px;font-size:21px}
+ .comboFoot{font-size:12px}
+}
+@media(max-width:470px){
+ #turnCombos,#allMoves{padding:2px 4px;font-size:11px}
+ #allMoves span{display:none}
+ #artSpace{grid-column:1/-1}
+ #turnCombos,#allMoves{grid-row:1}
+ .comboGoals button{font-size:11px;padding-inline:1px}
+ .comboStats,.comboFoot{font-size:11px}
+ #comboResult{padding-inline:4px}
+ .comboRibbon button{width:25px}
+}

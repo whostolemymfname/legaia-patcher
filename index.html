@@ -154,7 +154,28 @@
    <div class="turnHeading">
     <h2 id="artOwner"></h2>
     <span id="artSpace"></span>
+    <button class="ghost" id="turnCombos" data-action="turnCombos" aria-controls="comboView" aria-pressed="false">Combos</button>
     <button class="ghost" id="allMoves">All Arts <span aria-hidden="true">›</span></button>
+   </div>
+   <div id="comboView" hidden>
+    <div class="comboGoals" role="group" aria-label="Combo goal">
+     <button id="goal-power" data-combo-mode="power">Power</button>
+     <button id="goal-value" data-combo-mode="value">Save AP</button>
+     <button id="goal-learn" data-combo-mode="learn">Learn</button>
+     <button id="goal-longest" data-combo-mode="longest">Longest</button>
+     <button data-action="comboHelp" aria-label="How to use the Combo Builder">?</button>
+    </div>
+    <div id="comboResult" aria-live="polite">
+     <div class="comboStats"><span id="comboSummary"></span><strong id="comboAP"></strong></div>
+     <div class="comboRibbon">
+      <button id="comboPrev" data-action="comboPrev" aria-label="Previous suggestion">‹</button>
+      <div id="comboArrows" class="turnArrows"></div>
+      <button id="comboNext" data-action="comboNext" aria-label="Next suggestion">›</button>
+     </div>
+     <div id="comboNames"></div>
+     <div class="comboFoot"><span id="comboHint"></span><span id="comboIndex"></span></div>
+    </div>
+    <p id="comboNote" hidden></p>
    </div>
    <div id="turnList" tabindex="0" aria-label="Matching moves"></div>
    <p id="turnNote" hidden></p>
