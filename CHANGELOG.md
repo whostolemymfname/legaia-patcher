@@ -1,5 +1,11 @@
 # Mistfall releases
 
+## 0.5.0-alpha.14.9 · Live portrait recovery
+
+- The Thor companion holds one extra pose in reserve. A failed capture releases any waiting poses early, and playback rebuilds the reserve gradually. PGXP and forward-loop selection are unchanged.
+- **Battle report → Data only** measures missed captures, partial batches discarded during transitions, draws that waited for a pose, and outline movement between live poses. Saved-loop readings stay separate.
+- The offline checker shows up to one second of activity leading into a **Mark** during live playback. Older reports still work.
+
 ## 0.5.0-alpha.14.8 · Live portrait timing
 
 - Live playback adjusts to incoming poses. A late batch can restart the draw clock without skipping fresh frames.

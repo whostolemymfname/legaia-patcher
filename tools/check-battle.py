@@ -140,8 +140,31 @@ def live_timing_summary(timing, drawn, dropped):
                 f"Longest gap {peak} ms. Gaps over 50 ms — {over50}, including {over100} over 100 ms.")
     else:
         pace = "Live pacing unmeasured. No timed draw pairs."
-    return (f"{pace}\n  Live drops — late {late}, queue full {overflow}, decode {decode}, "
-            f"cleared {cleared}. Packet timeouts — {timeouts}.")
+    result = (f"{pace}\n  Live drops — late {late}, queue full {overflow}, decode {decode}, "
+              f"cleared {cleared}. Packet timeouts — {timeouts}.")
+    if "starved" in timing:
+        delayed = timing["starved"]
+        if type(delayed) is not int or not 0 <= delayed <= drawn:
+            return None
+        result += f" Draws delayed waiting for a pose — {delayed}."
+    return result
+
+
+def live_motion_summary(motion, limit):
+    """Compare poses within live bursts only. Distances use hundredths of a tile pixel."""
+    if not isinstance(motion, dict):
+        return None
+    values = [motion.get(key) for key in ("pairs", "mean", "peak", "last", "over6")]
+    if not all(type(n) is int and 0 <= n < 2**31 for n in values):
+        return None
+    pairs, mean, peak, last, over = values
+    if (not over <= pairs <= limit or not max(mean, last) <= peak <= 17961
+            or (peak > 600) != bool(over) or (not pairs and peak)):
+        return None
+    if not pairs:
+        return "Live edge shift unmeasured. No pose pairs."
+    return (f"Live edge shift — {pairs} pairs, mean {mean / 100:.2f} px, peak {peak / 100:.2f} px, "
+            f"last {last / 100:.2f} px, {over} over 6 px. Includes natural motion.")
 
 
 def capture_summary(capture, issue):
@@ -166,6 +189,14 @@ def capture_summary(capture, issue):
                          f"Subpixel coordinates used on {subpixel}/{frames} frames.")
         else:
             lines.append("No idle frames captured.")
+        if "missing" in capture["source"] or "partial" in capture["source"]:
+            misses = counters("source", "missing", "partial")
+            if misses:
+                missing, partial = misses
+                if partial > frames or max(misses) >= 2**31:
+                    issue("Inconsistent source capture misses or partial batches")
+                else:
+                    lines.append(f"Missed captures — {missing}. Frames discarded from partial batches — {partial}.")
 
     result = None
     selection = counters("selection", "candidates", "bytes", "jump", "scale", "still")
@@ -195,13 +226,61 @@ def capture_summary(capture, issue):
             else:
                 lines.append(f"Live portrait frames — {received} received, {drawn} drawn, {dropped} dropped. "
                              "Display FPS is unmeasured.")
+                limit = max(0, drawn - 1)
                 if "timing" in capture["live"]:
                     timing = live_timing_summary(capture["live"]["timing"], drawn, dropped)
                     if timing is None:
                         issue("Invalid live portrait timing counters")
                     else:
                         lines.append(timing)
+                        limit = capture["live"]["timing"]["intervals"]
+                if "motion" in capture["live"]:
+                    motion = live_motion_summary(capture["live"]["motion"], limit)
+                    if motion is None:
+                        issue("Invalid live edge shift counters")
+                    else:
+                        lines.append(motion)
     return "\n  ".join(lines), result == "waiting"
+
+
+def mark_window(samples, index):
+    """Show up to one second of progress ending at the mark, without crossing live bursts."""
+    mark = samples[index]
+    first = last = None
+    duration = 0
+    for j in range(index, -1, -1):
+        row = samples[j]
+        elapsed = mark["ms"] - row["ms"]
+        if (not 0 <= elapsed <= 1000 or row["battle"] != mark["battle"]
+                or row.get("paused") or row.get("fast")):
+            break
+        capture = (row.get("view") or {}).get("capture") or {}
+        if not isinstance(capture, dict) or not isinstance(capture.get("live"), dict):
+            break
+        live = capture["live"]
+        timing = live.get("timing") or {}
+        source, motion = capture.get("source") or {}, live.get("motion") or {}
+        if not all(isinstance(g, dict) for g in (timing, source, motion)):
+            break
+        values = {"draws": live.get("drawn"), "gaps over 50 ms": timing.get("over50"),
+                  "drops": live.get("dropped"), "missed captures": source.get("missing"),
+                  "waiting for pose": timing.get("starved"), "shifts over 6 px": motion.get("over6")}
+        values = {k: n for k, n in values.items() if type(n) is int and 0 <= n < 2**31}
+        intervals = timing.get("intervals")
+        if type(intervals) is not int or not 0 <= intervals < values.get("draws", 0) or "gaps over 50 ms" not in values:
+            break
+        # Each new burst increments drawn without incrementing intervals.
+        bursts = values["draws"] - intervals
+        if last is None:
+            last, session = values, bursts
+        if (bursts != session or values.keys() != last.keys()
+                or (first and any(values[k] > first[k] for k in first))):
+            break
+        first, duration = values, elapsed
+    if not first or not duration or first["draws"] == last["draws"]:
+        return ""
+    delta = ", ".join(f"{label} {n - first[label]}" for label, n in last.items())
+    return f"\n  Live in preceding {duration} ms — {delta}."
 
 
 def review(report, files):
@@ -213,7 +292,7 @@ def review(report, files):
     # Alpha 14.3 keeps holds and can replay steps in reverse. Earlier
     # strips stored one step per unique image.
     captures = [(s.get("view") or {}).get("capture") or {} for s in report["samples"]]
-    diagnostics = version in ("0.5.0-alpha.14.7", "0.5.0-alpha.14.8") or any(
+    diagnostics = version in ("0.5.0-alpha.14.7", "0.5.0-alpha.14.8", "0.5.0-alpha.14.9") or any(
         "source" in c or "selection" in c for c in captures)
     forward_only = diagnostics or version == "0.5.0-alpha.14.6" or any(
         "pgxpSteps" in c or "subpixelSteps" in c for c in captures)
@@ -231,7 +310,7 @@ def review(report, files):
     loops, locks, summaries = set(), {}, {}
     best_capture = longest_probe = None
     previous = 0
-    for sample in report["samples"]:
+    for index, sample in enumerate(report["samples"]):
         sid, ms = number(sample["id"]), number(sample["ms"])
         require(sid > previous)
         previous = sid
@@ -258,6 +337,8 @@ def review(report, files):
                     counts["pictures"] += 1
                     line += f"  {name}  lag {number(sample['lagMs'])} ms"
             if len(moments) < 32 or sample.get("picture"):
+                if marked and battle:
+                    line += mark_window(report["samples"], index)
                 moments.append(line)
         if decoded is None:
             if view.get("board") == "victory" and isinstance(view.get("victory"), dict):

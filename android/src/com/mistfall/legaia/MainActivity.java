@@ -510,7 +510,10 @@ public final class MainActivity extends Activity {
                 BattleLog.PortraitStats stats=new BattleLog.PortraitStats(state,steps,pgxp,subpixel,
                         locked?pair(lock):null,locked?pair(lock.getJSONObject("edges")):null);
                 JSONObject source=capture.optJSONObject("source");
-                if (source!=null) stats.source(source.getInt("frames"),source.getInt("pgxp"),source.getInt("subpixel"));
+                if (source!=null) {
+                    stats.source(count(source,"frames"),count(source,"pgxp"),count(source,"subpixel"));
+                    stats.misses(count(source,"missing"),count(source,"partial"));
+                }
                 JSONObject selection=capture.optJSONObject("selection");
                 if (selection!=null) stats.selection(selection.getString("result"),selection.getInt("candidates"),
                         selection.getInt("bytes"),selection.getInt("jump"),selection.getInt("scale"),selection.getInt("still"));
@@ -518,9 +521,15 @@ public final class MainActivity extends Activity {
                 if (live!=null) {
                     stats.live(count(live,"received"),count(live,"drawn"),count(live,"dropped"));
                     JSONObject t=live.optJSONObject("timing");
-                    if (t!=null) stats.timing(count(t,"intervals"),count(t,"ms"),count(t,"maxGapMs"),
-                            count(t,"over50"),count(t,"over100"),count(t,"late"),count(t,"overflow"),
-                            count(t,"decode"),count(t,"cleared"),count(t,"timeouts"));
+                    if (t!=null) {
+                        stats.timing(count(t,"intervals"),count(t,"ms"),count(t,"maxGapMs"),
+                                count(t,"over50"),count(t,"over100"),count(t,"late"),count(t,"overflow"),
+                                count(t,"decode"),count(t,"cleared"),count(t,"timeouts"));
+                        stats.starved(count(t,"starved"));
+                    }
+                    JSONObject m=live.optJSONObject("motion");
+                    if (m!=null) stats.motion(count(m,"pairs"),count(m,"mean"),count(m,"peak"),
+                            count(m,"last"),count(m,"over6"));
                 }
                 return stats;
             } catch (JSONException | RuntimeException ignored) { return null; }

@@ -29,7 +29,7 @@ final class PortraitSession {
     private final IdleLoop.Decision decision=new IdleLoop.Decision();
     private final boolean stream;
     private final IdleLoop.Pose[] batch=new IdleLoop.Pose[3];
-    private int generation,queued,sourceFrames,sourcePgxp,sourceSubpixel;
+    private int generation,queued,sourceFrames,sourcePgxp,sourceSubpixel,sourceMissing,sourcePartial;
     private boolean failed;
 
     PortraitSession(Renderer renderer) { this(renderer,false); }
@@ -44,7 +44,9 @@ final class PortraitSession {
     // Only real, current samples go to the WebView. Never carry a partial
     // packet into a different camera shot, or queue a backlog for a slow UI.
     String drainLive() {
-        if (!live() || queued<batch.length) return null;
+        // A missed capture would otherwise delay the entire packet. Send
+        // the poses already in hand, never the search's synthetic holds.
+        if (!live() || queued==0 || (queued<batch.length && gap==0)) return null;
         StringBuilder out=new StringBuilder("{\"id\":").append(generation)
                 .append(",\"slot\":").append(solo).append(",\"actor\":").append(owner())
                 .append(",\"frames\":[");
@@ -73,7 +75,7 @@ final class PortraitSession {
         Arrays.fill(poses,null);
         generation=generation==Integer.MAX_VALUE?1:generation+1;
         discardBatch();
-        sourceFrames=sourcePgxp=sourceSubpixel=0;
+        sourceFrames=sourcePgxp=sourceSubpixel=sourceMissing=sourcePartial=0;
         decision.clear();
         failed=false;
         solo=-1;
@@ -94,6 +96,7 @@ final class PortraitSession {
         armed=false;
         readyAt=-1;
         gap=0;
+        sourcePartial+=queued;
         discardBatch();
     }
 
@@ -140,7 +143,10 @@ final class PortraitSession {
             if (pose.pgxp) ++sourcePgxp;
             if (pose.subpixel) ++sourceSubpixel;
             if (stream && queued<batch.length) batch[queued++]=pose;
-        } else if (!finished) ++empty;
+        } else {
+            ++sourceMissing;
+            if (!finished) ++empty;
+        }
         if (missing && (finished || poseCount>0) && ++gap>2) {
             endBurst(false,frame);
             return;
@@ -201,7 +207,8 @@ final class PortraitSession {
                 ",\"pgxpSteps\":"+(loop==null?0:loop.pgxpSteps)+
                 ",\"subpixelSteps\":"+(loop==null?0:loop.subpixelSteps)+
                 ",\"source\":{\"frames\":"+sourceFrames+",\"pgxp\":"+sourcePgxp+
-                ",\"subpixel\":"+sourceSubpixel+"},\"selection\":"+decision.json()+"}";
+                ",\"subpixel\":"+sourceSubpixel+",\"missing\":"+sourceMissing+
+                ",\"partial\":"+sourcePartial+"},\"selection\":"+decision.json()+"}";
     }
 
     // Each slot holds the owning actor's word index or zero. Read only from a

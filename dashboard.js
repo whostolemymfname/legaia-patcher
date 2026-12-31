@@ -115,7 +115,7 @@ globalThis.MistDashboard=(()=>{
  }
  // Keep the full outline, including narrow moving parts that leave the
  // centroid and bounding box unchanged. Use a rolling three-frame buffer.
- function edgeProbe(){
+ function edgeProbe(continuous=false){
    const area=side*side,empty=2*area;
    const first=new Uint16Array(area),a=new Uint16Array(area),b=new Uint16Array(area);
    const column=new Uint16Array(area),sites=new Uint8Array(side),starts=new Float64Array(side);
@@ -171,8 +171,10 @@ globalThis.MistDashboard=(()=>{
      add(data){
        const next=!prev?first:prev===a?b:a;
        distances(data,next);
-       if(prev)jumps.push(shift(prev,next));
+       const step=prev?shift(prev,next):null;
+       if(!continuous&&prev)jumps.push(step);
        prev=next;
+       return step;
      },
      finish(){
        jumps[0]=shift(prev,first);
@@ -189,10 +191,37 @@ globalThis.MistDashboard=(()=>{
  // stabilized tile. The strip can finish decoding underneath without taking
  // the portrait away from the current Begin / Run shot.
  let feed=null;
- const liveStep=1000/portraitFPS,liveLimit=9,liveTimeout=400;
+ const liveStep=1000/portraitFPS,liveLead=2*liveStep,liveLimit=9,liveTimeout=400;
+ // Only the battle recorder needs outline measurements. Keep two successive
+ // poses separate from the saved loop and never compare across camera cuts.
+ let measuring=false;
+ function recordMotion(enabled){
+   measuring=!!enabled;
+   if(!measuring&&feed){feed.probe=null;feed.motion=null}
+ }
+ function measureLive(f,ctx){
+   if(!measuring)return;
+   try{
+     f.probe??=edgeProbe(true);
+     const delta=f.probe.add(ctx.getImageData(0,0,side,side).data);
+     const m=f.motion??={pairs:0,total:0,peak:0,last:0,over6:0};
+     if(delta==null)return;
+     m.pairs++;
+     m.total+=delta;
+     m.last=Math.round(100*delta);
+     m.peak=Math.max(m.peak,m.last);
+     if(m.last>600)m.over6++;
+   }catch{
+     // A failed optional readback must not count as a lost draw.
+     f.probe=null;
+   }
+ }
  function liveStats(){
    if(!feed)return;
-   return {...feed.stats,timing:{...feed.timing,ms:Math.round(feed.timing.ms)}};
+   const m=feed.motion;
+   const motion=m?{pairs:m.pairs,mean:m.pairs?Math.round(100*m.total/m.pairs):0,
+     peak:m.peak,last:m.last,over6:m.over6}:undefined;
+   return {...feed.stats,timing:{...feed.timing,ms:Math.round(feed.timing.ms)},motion};
  }
  function dropLive(f,reason,n=1){
    f.stats.dropped+=n;
@@ -222,6 +251,8 @@ globalThis.MistDashboard=(()=>{
    clearTimeout(f.timer);
    if(f.raf)cancelAnimationFrame(f.raf);
    f.raf=f.next=0;
+   f.probe=null;
+   f.waiting=false;
    // Do not report time spent paused or replaying the loop as a slow draw.
    f.lastDraw=null;
    dropLive(f,'cleared',f.queue.length);
@@ -240,7 +271,7 @@ globalThis.MistDashboard=(()=>{
      feed={id,actor,slot,enabled:false,queue:[],next:0,extent:0,lastDraw:null,expires:0,
        stats:{received:0,drawn:0,dropped:0},
        timing:{intervals:0,ms:0,maxGapMs:0,over50:0,over100:0,
-         late:0,overflow:0,decode:0,cleared:0,timeouts:0}};
+         late:0,overflow:0,decode:0,cleared:0,timeouts:0,starved:0}};
    }
    if(enabled)feed.enabled=true;else stopLive();
  }
@@ -270,23 +301,24 @@ globalThis.MistDashboard=(()=>{
    f.extent=Math.max(f.extent,span,2*radius*span/fit);
    const k=span/f.extent;
    f.output??=tile();
-   const ctx=f.output.getContext('2d');
+   const ctx=f.output.getContext('2d',{willReadFrequently:measuring});
    ctx.clearRect(0,0,side,side);
    ctx.drawImage(image,side/2-p.x*k,side/2-p.y*k,side*k,side*k);
    f.visible=true;
    const shown=mountLive(document.getElementById('opponents'));
    if(document.getElementById('modal')?.open)mountLive(document.getElementById('unitStats'));
+   if(shown)measureLive(f,ctx);
    return shown;
  }
  // The console's actual frame rate and the WebView clock drift apart.
- // Aim to show the arriving batch one pose after delivery. Nudge the
- // current deadline by at most 2 ms per batch, so delivery jitter doesn't
- // become visible speed changes. Account for every pose still in the queue.
+ // Keep two frames in reserve to absorb a short capture or decode gap.
+ // Restore that lead a little faster than we spend it. Small adjustments
+ // spread the cost of a missing pose across several draws.
  function paceLive(f,now){
    if(!f.next||f.queue.length>3)return;
    const due=f.next+f.queue.length*liveStep;
-   const error=now+liveStep-due;
-   f.next+=Math.max(-2,Math.min(2,error*.15));
+   const error=now+liveLead-due;
+   f.next+=Math.max(-2,Math.min(4,error*.22));
  }
  function tickLive(now){
    const f=feed;
@@ -294,7 +326,8 @@ globalThis.MistDashboard=(()=>{
    f.raf=0;
    if(document.hidden){stopLive();return}
    if(f.expires&&performance.now()>=f.expires){flushLive(f,true);return}
-   if(!f.next)f.next=now+(f.queue.length>3?0:liveStep);
+   if(!f.next)f.next=now+(f.queue.length>3?0:liveLead);
+   if(now+1>=f.next&&!f.queue[0]?.ready)f.waiting=true;
    if(f.queue.length&&f.queue[0].ready&&now+1>=f.next){
      // Only catch up when older frames are actually backed up. A delayed
      // batch of three must not lose its first two poses to an old clock.
@@ -305,8 +338,12 @@ globalThis.MistDashboard=(()=>{
      let painted=false;
      const item=f.queue.shift();
      try{painted=paintLive(f,item)}catch{}
-     if(painted)countDraw(f);
+     if(painted){
+       if(f.waiting)f.timing.starved++;
+       countDraw(f);
+     }
      else dropLive(f,'decode');
+     f.waiting=false;
      f.next+=liveStep;
    }
    if(f.queue.length)f.raf=requestAnimationFrame(tickLive);
@@ -323,6 +360,9 @@ globalThis.MistDashboard=(()=>{
    clearTimeout(f.timer);
    f.expires=now+liveTimeout;
    f.timer=setTimeout(()=>{if(feed===f&&f.enabled)flushLive(f,true)},liveTimeout);
+   // We suspend animation callbacks on an empty queue. The next arrival
+   // tells us whether the deadline expired while no pose was available.
+   if(!f.queue.length&&f.next&&now>f.next+1)f.waiting=true;
    paceLive(f,now);
    f.stats.received+=frames.length;
    // Reserve slots in arrival order. Decoders can complete out of order.
@@ -473,5 +513,5 @@ globalThis.MistDashboard=(()=>{
    };
  }
  if(typeof module!=='undefined')module.exports={framing,movement,silhouette,edgeProbe};
- return Object.freeze({streamState,stopLive,liveStats,acceptLive,create,conditions,portrait,portraitHTML,setPortraits,preparePortrait,portraitFPS,portraitLock:()=>calibration?.report,poseCount:m=>faces[m.modelSlot]?.length||0});
+ return Object.freeze({streamState,stopLive,liveStats,acceptLive,recordMotion,create,conditions,portrait,portraitHTML,setPortraits,preparePortrait,portraitFPS,portraitLock:()=>calibration?.report,poseCount:m=>faces[m.modelSlot]?.length||0});
 })();
