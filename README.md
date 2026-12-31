@@ -11,15 +11,15 @@
 3. To continue an existing save, use **Import card** before starting a new game. See [memory card setup](https://github.com/whostolemymfname/mistfall-legaia-patcher/blob/thor-native/PLAY.md#first-launch).
 4. Tap **Play** for the original rules at 3× Balanced. To change the rules, choose **Patches → Back to Play → Play**, then review the selection. Mistfall applies enabled patches at launch. Your original CHD stays intact.
 
-**Updating from Alpha 10 through 14.9?** Back up your card and quit the game. From home, choose **Update → Download update → Install update**. From Alpha 9 or earlier, use the APK link above once because the repository moved. Install over the existing player to keep your saves and gallery.
+**Updating from Alpha 10 through 14.10?** Back up your card and quit the game. From home, choose **Update → Download update → Install update**. From Alpha 9 or earlier, use the APK link above once because the repository moved. Install over the existing player to keep your saves and gallery.
 
-## Alpha 14.10 · Steadier live portraits on the Thor
+## Alpha 14.11 · Live portrait timing on the Thor
 
-Keep **Party** visible at normal speed against one enemy. At **Begin / Run**, tap the enemy and look for **Live model**. When a single pose changes shape or size sharply and the next pose returns to normal, Mistfall can hold the previous image for one tick. The portrait uses the same two-frame buffer as 14.9.
+Keep **Party** visible at normal speed against one enemy. At **Begin / Run**, tap the enemy and look for **Live model**. When a single pose changes shape or size sharply and the next pose returns to normal, Mistfall can hold the previous image for one tick. The portrait keeps its two-frame buffer. Playback now tolerates small changes in packet timing and gives a late frame more time to catch up.
 
 When the camera moves away, the companion plays the saved forward loop or shows a still. Return to **Begin / Run** to resume live motion.
 
-To check a jump, start **Battle report → Data only** before the fight. Tap **Mark** as soon as you see it, without pausing. Look under **Live pose checks** in the exported summary for held poses, size changes and changes to the framing. The report saves no portrait images.
+To check a jump, start **Battle report → Data only** before the fight. Tap **Mark** as soon as you see it, without pausing. Let the fight run for another second, then export the ZIP. The report records individual draw times, outline movement and holds around the tap. It saves no portrait images.
 
 ### Combat controls
 
