@@ -113,14 +113,11 @@ globalThis.MistDashboard=(()=>{
      return Math.hypot(p.x-prev.x,p.y-prev.y);
    }));
  }
- // Keep the full outline, including narrow moving parts that leave the
- // centroid and bounding box unchanged. Use a rolling three-frame buffer.
- function edgeProbe(continuous=false){
+ // The saved loop, live recorder and pose check use the same silhouette
+ // distance. Only scratch space is shared; callers own their pose masks.
+ const outline=(()=>{
    const area=side*side,empty=2*area;
-   const first=new Uint16Array(area),a=new Uint16Array(area),b=new Uint16Array(area);
    const column=new Uint16Array(area),sites=new Uint8Array(side),starts=new Float64Array(side);
-   let prev=null;
-   const jumps=[0];
    // Exact squared distance to the nearest pixel with at least half opacity.
    // First find vertical distances. Then take the lower envelope of the
    // parabolas (x-site)^2 + verticalSquared[site] across each row.
@@ -167,6 +164,13 @@ globalThis.MistDashboard=(()=>{
      }
      return Math.sqrt(peak);
    }
+   return {distances,shift};
+ })();
+ function edgeProbe(continuous=false){
+   const {distances,shift}=outline,area=side*side;
+   const first=new Uint16Array(area),a=new Uint16Array(area),b=new Uint16Array(area);
+   let prev=null;
+   const jumps=[0];
    return {
      add(data){
        const next=!prev?first:prev===a?b:a;
@@ -192,8 +196,8 @@ globalThis.MistDashboard=(()=>{
  // the portrait away from the current Begin / Run shot.
  let feed=null;
  const liveStep=1000/portraitFPS,liveLead=2*liveStep,liveLimit=9,liveTimeout=400;
- // Only the battle recorder needs outline measurements. Keep two successive
- // poses separate from the saved loop and never compare across camera cuts.
+ // Only the battle recorder measures the final, centered output. The
+ // three-pose check below reads the incoming tiles before fitting them.
  let measuring=false;
  function recordMotion(enabled){
    measuring=!!enabled;
@@ -221,9 +225,10 @@ globalThis.MistDashboard=(()=>{
    const m=feed.motion;
    const motion=m?{pairs:m.pairs,mean:m.pairs?Math.round(100*m.total/m.pairs):0,
      peak:m.peak,last:m.last,over6:m.over6}:undefined;
-   return {...feed.stats,timing:{...feed.timing,ms:Math.round(feed.timing.ms)},motion};
+   return {...feed.stats,timing:{...feed.timing,ms:Math.round(feed.timing.ms)},motion,guard:{...feed.guard}};
  }
  function dropLive(f,reason,n=1){
+   f.previous=null;
    f.stats.dropped+=n;
    f.timing[reason]+=n;
  }
@@ -242,7 +247,6 @@ globalThis.MistDashboard=(()=>{
  function stopLive(){
    if(!feed?.enabled)return;
    feed.enabled=false;
-   feed.extent=0;
    flushLive(feed);
  }
  function flushLive(f,timedOut=false){
@@ -251,6 +255,7 @@ globalThis.MistDashboard=(()=>{
    clearTimeout(f.timer);
    if(f.raf)cancelAnimationFrame(f.raf);
    f.raf=f.next=0;
+   f.extent=0;
    f.probe=null;
    f.waiting=false;
    // Do not report time spent paused or replaying the loop as a slow draw.
@@ -270,6 +275,7 @@ globalThis.MistDashboard=(()=>{
      stopLive();
      feed={id,actor,slot,enabled:false,queue:[],next:0,extent:0,lastDraw:null,expires:0,
        stats:{received:0,drawn:0,dropped:0},
+       guard:{suspects:0,held:0,unconfirmed:0,scaleJumps:0,reframes:0,peakScale:0,peakFrame:0},
        timing:{intervals:0,ms:0,maxGapMs:0,over50:0,over100:0,
          late:0,overflow:0,decode:0,cleared:0,timeouts:0,starved:0}};
    }
@@ -289,25 +295,85 @@ globalThis.MistDashboard=(()=>{
    ctx.drawImage(feed.output,0,0);
    return true;
  }
- function paintLive(f,{image,span}){
-   if(!image||image.naturalWidth!==side||image.naturalHeight!==side)return false;
+ // Scan at most once per pose. A lookahead uses only the already decoded
+ // queue head. Keep three reusable distance maps, never a history of PNGs.
+ function inspectPose(f,item,reserved){
+   if(item.pose)return item.pose;
+   const {image,span,tick}=item;
+   if(!image||image.naturalWidth!==side||image.naturalHeight!==side)return null;
    f.scan??=tile().getContext('2d',{willReadFrequently:true});
    f.scan.clearRect(0,0,side,side);
    f.scan.drawImage(image,0,0);
-   const p=silhouette(f.scan.getImageData(0,0,side,side).data);
-   // Keep the centroid fixed. Expand the envelope only when a new pose
-   // would otherwise clip. Never refit every frame to its own bounds.
+   const data=f.scan.getImageData(0,0,side,side).data;
+   const p=silhouette(data);
    const radius=Math.max(p.x-p.l,p.r-p.x,p.y-p.t,p.b-p.y);
-   f.extent=Math.max(f.extent,span,2*radius*span/fit);
-   const k=span/f.extent;
-   f.output??=tile();
-   const ctx=f.output.getContext('2d',{willReadFrequently:measuring});
-   ctx.clearRect(0,0,side,side);
-   ctx.drawImage(image,side/2-p.x*k,side/2-p.y*k,side*k,side*k);
+   let mask=null;
+   if(tick!=null){
+     f.maps??=Array.from({length:3},()=>new Uint16Array(side*side));
+     const free=f.maps.find(m=>m!==f.previous?.mask&&m!==reserved);
+     try{outline.distances(data,free);mask=free}catch{} // translucent-only tile
+   }
+   return item.pose={x:p.x,y:p.y,tick,span,mask,extent:Math.max(span,2*radius*span/fit)};
+ }
+ function checkPose(f,b,stats){
+   const a=f.previous;
+   // The native sampler runs once per two emulated frames. Never infer
+   // a reversal from missing, late, unnumbered or unrelated samples.
+   if(!a||a.tick==null||b.tick!==a.tick+2)return false;
+   const scale=Math.abs(b.span-a.span)/a.span;
+   const jump=a.mask&&b.mask?outline.shift(a.mask,b.mask):0;
+   const growth=b.extent>=1.10*f.extent;
+   stats.peakScale=Math.max(stats.peakScale,Math.round(scale*1000));
+   if(scale>=.15)stats.scaleJumps++;
+   if(jump<12&&scale<.15&&!growth)return false;
+   stats.suspects++;
+   const next=f.queue[0];
+   let c=null;
+   if(next?.ready&&next.tick===b.tick+2){
+     try{c=inspectPose(f,next,b.mask)}catch{} // handle a bad decode on its own tick
+   }
+   if(!a.mask||!b.mask||!c?.mask){stats.unconfirmed++;return false}
+   // Both neighbors must agree, and B must stand apart from both in the
+   // same way. A sustained turn, a growing wing or a new zoom goes through.
+   if(Math.abs(a.span-c.span)>.05*a.span||Math.abs(a.extent-c.extent)>.06*a.extent||
+      outline.shift(a.mask,c.mask)>5)return false;
+   return (jump>=12&&outline.shift(b.mask,c.mask)>=12)||
+          (scale>=.15&&Math.abs(b.span-c.span)>=.15*c.span)||
+          (growth&&b.extent>=1.10*c.extent);
+ }
+ function paintLive(f,item){
+   const p=inspectPose(f,item);
+   if(!p)return false;
+   // Commit counters only when the card actually accepted the draw.
+   const stats={...f.guard},hold=checkPose(f,p,stats);
+   let ctx;
+   if(hold){
+     // Repaint the trusted tile at B's scheduled time. C keeps its normal
+     // slot. A rejected outlier must never shrink the rest of the shot.
+     ctx=f.output.getContext('2d');
+   }else{
+     const extent=Math.max(f.extent,p.extent);
+     const k=p.span/extent;
+     f.output??=tile();
+     ctx=f.output.getContext('2d',{willReadFrequently:measuring});
+     ctx.clearRect(0,0,side,side);
+     ctx.drawImage(item.image,side/2-p.x*k,side/2-p.y*k,side*k,side*k);
+     if(f.extent>0){
+       const expansion=(extent-f.extent)/f.extent;
+       stats.peakFrame=Math.max(stats.peakFrame,Math.round(expansion*1000));
+       if(expansion>=.10)stats.reframes++;
+     }
+   }
    f.visible=true;
    const shown=mountLive(document.getElementById('opponents'));
    if(document.getElementById('modal')?.open)mountLive(document.getElementById('unitStats'));
-   if(shown)measureLive(f,ctx);
+   if(shown){
+     f.previous=hold?null:p;
+     if(hold)stats.held++;
+     else f.extent=Math.max(f.extent,p.extent);
+     f.guard=stats;
+     measureLive(f,ctx);
+   }
    return shown;
  }
  // The console's actual frame rate and the WebView clock drift apart.
@@ -349,10 +415,12 @@ globalThis.MistDashboard=(()=>{
    if(f.queue.length)f.raf=requestAnimationFrame(tickLive);
  }
  function acceptLive(packet){
-   const f=feed,frames=packet?.frames,spans=packet?.spans;
+   const f=feed,frames=packet?.frames,spans=packet?.spans,ticks=packet?.ticks;
    if(!f?.enabled||packet?.id!==f.id||packet.actor!==f.actor||packet.slot!==f.slot||
       !Array.isArray(frames)||!frames.length||frames.length>3||!Array.isArray(spans)||
       spans.length!==frames.length||!spans.every(validSpan)||!frames.every(validPNG))return;
+   if(ticks!==undefined&&(!Array.isArray(ticks)||ticks.length!==frames.length||
+      !ticks.every((t,i)=>Number.isSafeInteger(t)&&t>=0&&(!i||t>ticks[i-1]))))return;
    // A blocked UI thread can receive the next packet before its overdue
    // timeout runs. Never play stale poses or span the interruption in timing.
    const now=performance.now();
@@ -368,7 +436,7 @@ globalThis.MistDashboard=(()=>{
    // Reserve slots in arrival order. Decoders can complete out of order.
    for(let i=0;i<frames.length;i++){
      if(f.queue.length>=liveLimit){f.queue.shift();dropLive(f,'overflow');f.next=0}
-     const item={span:spans[i],ready:false,image:new Image()};
+     const item={span:spans[i],tick:ticks?.[i],ready:false,image:new Image()};
      f.queue.push(item);
      item.image.src='data:image/png;base64,'+frames[i];
      item.image.decode().then(()=>item.ready=true,()=>{item.image=null;item.ready=true});

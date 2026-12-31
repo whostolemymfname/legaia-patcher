@@ -1,11 +1,11 @@
 'use strict';
 // Run the dashboard's public packet and draw paths on a deterministic clock.
-// A synthetic tile replaces PNG decoding. Only the pose order and time matter.
+// Synthetic alpha tiles let the test select a specific silhouette per pose.
 const assert=require('node:assert/strict');
 require('./dashboard.js');
 const {streamState,acceptLive,liveStats,stopLive,recordMotion}=MistDashboard;
 let clock=0,raf=null,timer=null,serial=0,canvas,fail=false;
-const shown=[],pixels=new Uint8ClampedArray(128*128*4);
+const shown=[],tiles=[],pixels=new Uint8ClampedArray(128*128*4);
 for(let y=40;y<88;y++)for(let x=46;x<82;x++)pixels[(y*128+x)*4+3]=255;
 const holder={
   querySelector:()=>canvas,append:c=>{canvas=c},
@@ -16,7 +16,7 @@ global.document={
   getElementById:id=>id==='opponents'?{querySelector:()=>holder}:null,
   createElement:()=>({
     getContext(){return {
-      clearRect(){},getImageData:()=>({data:pixels}),
+      clearRect(){},getImageData:()=>({data:tiles[this.index]||pixels}),
       drawImage:source=>{
         this.index=source.index;
         if(this===canvas)shown.push({index:this.index,clock});
@@ -46,12 +46,13 @@ function tick(now){
 }
 let id=0;
 function start(){
-  stopLive();id++;shown.length=serial=clock=0;
+  stopLive();id++;shown.length=serial=clock=tiles.length=0;
   streamState(id,true,80,2);
 }
 function batch(at,count=3){
   time(at);
-  acceptLive({id,actor:80,slot:2,frames:Array(count).fill('iVBORw0KGgoAAAA='),spans:Array(count).fill(45)});
+  acceptLive({id,actor:80,slot:2,frames:Array(count).fill('iVBORw0KGgoAAAA='),spans:Array(count).fill(45),
+    ticks:Array.from({length:count},(_,i)=>(serial+i+1)*2)});
 }
 function reconcile(){
   const {received,drawn,dropped,timing:t}=liveStats();
@@ -148,4 +149,42 @@ streamState(id,true,80,2);batch(300,1);tick(300);tick(367);
 assert.equal(liveStats().motion.pairs,2);
 recordMotion(false);
 assert.equal(liveStats().motion,undefined);
-console.log('PASS two-frame buffer, early partial packets, live edge movement, 60/120 Hz pacing, 1,593 ordered poses per run, stalls, restarts and drop accounting.');
+// Deliberately asymmetric silhouette. Neither the output nor the framing
+// envelope should change when this appears for just one tick.
+const spike=pixels.slice();
+for(let x=82;x<=115;x++)spike[(63*128+x)*4+3]=255;
+function poses(spans,ticks){
+  acceptLive({id,actor:80,slot:2,frames:spans.map(()=>'iVBORw0KGgoAAAA='),spans,ticks});
+}
+function three(expected,held){
+  tick(0);tick(34);tick(67);tick(100);tick(134);
+  assert.deepEqual(shown.map(p=>p.index),expected);
+  assert.deepEqual(shown.map(p=>p.clock),[67,100,134]);
+  const s=liveStats();
+  assert.equal(s.drawn,3);
+  assert.equal(s.dropped+s.timing.starved,0);
+  assert.equal(s.guard.held,held);
+  return s.guard;
+}
+start();tiles[2]=spike;poses([45,45,45],[2,4,6]);
+assert.equal(three([1,1,3],1).peakFrame,0);
+start();poses([45,70],[2,4]);poses([45],[6]);
+assert.deepEqual(three([1,1,3],1),{suspects:1,held:1,unconfirmed:0,scaleJumps:1,
+  reframes:0,peakScale:556,peakFrame:0});
+start();poses([45,70,70],[2,4,6]);
+assert.equal(three([1,2,3],0).reframes,1);
+start();tiles[2]=tiles[3]=spike;poses([45,45,45],[2,4,6]);
+three([1,2,3],0);
+start();poses([45,70,45],[2,4,8]);
+assert.equal(three([1,2,3],0).unconfirmed,1);
+start();poses([45,70,45],[2,6,8]);
+three([1,2,3],0);
+start();poses([45,70],[2,4]);tick(0);tick(67);tick(100);
+assert.equal(liveStats().guard.unconfirmed,1);
+assert.equal(shown[1].index,2);
+// Invalid tick lists cannot schedule frames or change the counters.
+start();
+for(const ticks of [[2],[2,2],[4,2],[-1,2],[1.5,3],[2,Infinity]])poses([45,45],ticks);
+assert.equal(liveStats().received,0);
+assert.equal(raf,null);
+console.log('PASS live pose checks, sustained motion, partial packets, 60/120 Hz pacing, 1,593 ordered poses per run, stalls, restarts and drop accounting.');

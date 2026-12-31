@@ -167,6 +167,39 @@ def live_motion_summary(motion, limit):
             f"last {last / 100:.2f} px, {over} over 6 px. Includes natural motion.")
 
 
+def guard_values(guard, drawn, limit):
+    """Read cumulative incoming changes separately from measurements of the drawn poses."""
+    if not isinstance(guard, dict):
+        return None
+    fields = ("suspects", "held", "unconfirmed", "scaleJumps", "reframes", "peakScale", "peakFrame")
+    values = tuple(guard.get(key) for key in fields)
+    if not all(type(n) is int and 0 <= n < 2**31 for n in values):
+        return None
+    suspects, held, unconfirmed, jumps, reframes, scale, frame = values
+    # Thresholds use raw changes. A peak rounded to 150 or 100 per mille
+    # can therefore be just below the corresponding threshold.
+    if (not held + unconfirmed <= suspects <= limit or jumps > suspects
+            or reframes > drawn - held or scale > 63000 or frame > 137000
+            or (not limit and scale) or (not drawn and frame)
+            or (scale < 150 if jumps else scale > 150)
+            or (frame < 100 if reframes else frame > 100)):
+        return None
+    return values
+
+
+def guard_summary(values, limit):
+    suspects, held, unconfirmed, jumps, reframes, scale, frame = values
+    if limit:
+        line = (f"Live pose checks — {suspects} flagged, {held} held, {unconfirmed} unconfirmed, "
+                f"{suspects - held - unconfirmed} shown as movement. Holds count as draws.\n"
+                f"  Incoming span changes ≥15% — {jumps}, peak {scale / 10:.1f}%.")
+    else:
+        line = "Live pose checks unmeasured. No consecutive draws."
+    if limit or frame:
+        line += f"\n  Frame expansions ≥10% — {reframes}, peak {frame / 10:.1f}%."
+    return line
+
+
 def capture_summary(capture, issue):
     """Report the latest cumulative counters, independent of any selected strip."""
     def counters(key, *fields):
@@ -240,6 +273,12 @@ def capture_summary(capture, issue):
                         issue("Invalid live edge shift counters")
                     else:
                         lines.append(motion)
+                if "guard" in capture["live"]:
+                    guard = guard_values(capture["live"]["guard"], drawn, limit)
+                    if guard is None:
+                        issue("Invalid live pose check counters")
+                    else:
+                        lines.append(guard_summary(guard, limit))
     return "\n  ".join(lines), result == "waiting"
 
 
@@ -269,17 +308,27 @@ def mark_window(samples, index):
         intervals = timing.get("intervals")
         if type(intervals) is not int or not 0 <= intervals < values.get("draws", 0) or "gaps over 50 ms" not in values:
             break
+        guard = guard_values(live.get("guard"), values["draws"], intervals)
+        if guard:
+            values.update(zip(("flagged", "held", "unconfirmed", "span changes ≥15%", "frame expansions ≥10%"),
+                              guard[:5]))
         # Each new burst increments drawn without incrementing intervals.
         bursts = values["draws"] - intervals
         if last is None:
-            last, session = values, bursts
+            last, session, end_guard = values, bursts, guard
         if (bursts != session or values.keys() != last.keys()
                 or (first and any(values[k] > first[k] for k in first))):
             break
-        first, duration = values, elapsed
+        first, duration, start_guard = values, elapsed, guard
     if not first or not duration or first["draws"] == last["draws"]:
         return ""
     delta = ", ".join(f"{label} {n - first[label]}" for label, n in last.items())
+    # Subtract event counts only. A cumulative maximum locates an event in
+    # this window only when it rose after the starting sample.
+    if start_guard and end_guard:
+        for label, before, after in zip(("span change", "frame expansion"), start_guard[5:], end_guard[5:]):
+            if after > before:
+                delta += f", new peak {label} {after / 10:.1f}%"
     return f"\n  Live in preceding {duration} ms — {delta}."
 
 
@@ -292,7 +341,7 @@ def review(report, files):
     # Alpha 14.3 keeps holds and can replay steps in reverse. Earlier
     # strips stored one step per unique image.
     captures = [(s.get("view") or {}).get("capture") or {} for s in report["samples"]]
-    diagnostics = version in ("0.5.0-alpha.14.7", "0.5.0-alpha.14.8", "0.5.0-alpha.14.9") or any(
+    diagnostics = version in ("0.5.0-alpha.14.7", "0.5.0-alpha.14.8", "0.5.0-alpha.14.9", "0.5.0-alpha.14.10") or any(
         "source" in c or "selection" in c for c in captures)
     forward_only = diagnostics or version == "0.5.0-alpha.14.6" or any(
         "pgxpSteps" in c or "subpixelSteps" in c for c in captures)

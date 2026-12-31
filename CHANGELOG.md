@@ -1,5 +1,11 @@
 # Mistfall releases
 
+## 0.5.0-alpha.14.10 · Isolated portrait jumps
+
+- The Thor companion checks a sudden shape or size change against its neighbors. When the neighbors agree, the previous image can stay up for one extra tick. This keeps a single outlier from shrinking the rest of the shot.
+- Playback keeps the existing two-frame buffer. A missing or undecoded neighbor lets the current pose play on schedule. The PGXP settings and saved loop are unchanged.
+- **Battle report → Data only** records flagged poses, holds, unavailable comparisons, projected size changes and framing changes. The offline checker shows the new counts around each mark.
+
 ## 0.5.0-alpha.14.9 · Live portrait recovery
 
 - The Thor companion holds one extra pose in reserve. A failed capture releases any waiting poses early, and playback rebuilds the reserve gradually. PGXP and forward-loop selection are unchanged.

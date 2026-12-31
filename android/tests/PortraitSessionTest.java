@@ -213,7 +213,7 @@ public final class PortraitSessionTest implements PortraitSession.Renderer {
         sample("one");
         check(poses.drainLive()==null);
         sample(null);
-        check(poses.drainLive().contains("\"frames\":[\"one\"],\"spans\":[60.5]"));
+        check(poses.drainLive().contains("\"frames\":[\"one\"],\"spans\":[60.5],\"ticks\":[49]"));
         check(poses.drainLive()==null && poses.live());
         // The saved loop search still holds the previous pose. The stream
         // must not send it again or count a hold as a real source capture.
@@ -222,7 +222,7 @@ public final class PortraitSessionTest implements PortraitSession.Renderer {
         sample("two");sample("three");
         check(poses.drainLive()==null);
         sample(new String(new char[100001]));
-        check(poses.drainLive().contains("\"frames\":[\"two\",\"three\"],\"spans\":[60.0,60.5]"));
+        check(poses.drainLive().contains("\"frames\":[\"two\",\"three\"],\"spans\":[60.0,60.5],\"ticks\":[55,57]"));
         check(poses.diagnostics().contains("\"empty\":4") && poses.diagnostics().contains("\"frames\":3,"));
         check(poses.diagnostics().contains("\"missing\":4,\"partial\":0"));
         sample("a");sample("b");
@@ -233,8 +233,17 @@ public final class PortraitSessionTest implements PortraitSession.Renderer {
         check(poses.drainLive()==null);
         start(); // Neither pending poses nor counters cross an actor change.
         sample("fresh");sample(null);
-        check(poses.drainLive().contains("\"frames\":[\"fresh\"]"));
+        String fresh=poses.drainLive();
+        check(fresh.contains("\"frames\":[\"fresh\"]") && fresh.contains("\"ticks\":[47]"));
         check(poses.diagnostics().contains("\"missing\":1,\"partial\":0"));
+        // A late sample is not a synthetic stride. Preserve even a 64-bit tick
+        // and retain distinct timestamps for repeated, genuinely sampled PNGs.
+        sample("same");
+        frame=4294967301L;
+        poses.sample(frame,999,true);
+        check(poses.drainLive()==null);
+        sample("same");
+        check(poses.drainLive().contains("\"ticks\":[51,4294967301,4294967303]"));
     }
 
     private void streaming() {
@@ -248,7 +257,7 @@ public final class PortraitSessionTest implements PortraitSession.Renderer {
             String batch=poses.drainLive();
             check((batch!=null)==(i%3==2));
             if (i==2) check(batch.equals("{\"id\":"+id+",\"slot\":2,\"actor\":"+single[2]+
-                    ",\"frames\":[\"a0\",\"b1\",\"c2\"],\"spans\":[60.0,60.5,60.0]}"));
+                    ",\"frames\":[\"a0\",\"b1\",\"c2\"],\"spans\":[60.0,60.5,60.0],\"ticks\":[47,49,51]}"));
             check(poses.drainLive()==null && poses.live());
             String output=poll(true,false,true);
             if (i==119) check(output.startsWith("{\"2\":[") && output.contains("\"spans\":"));
@@ -262,7 +271,8 @@ public final class PortraitSessionTest implements PortraitSession.Renderer {
         sample("first");sample("second");
         check(poses.drainLive()==null);
         sample(null);
-        check(poses.drainLive().contains("\"frames\":[\"first\",\"second\"]"));
+        String partial=poses.drainLive();
+        check(partial.contains("\"frames\":[\"first\",\"second\"]") && partial.contains("\"ticks\":[347,349]"));
         check(poses.live() && poses.drainLive()==null);
         check(poses.diagnostics().contains("\"attempts\":120,\"empty\":0"));
         check(poses.diagnostics().contains("\"missing\":1,\"partial\":0"));
@@ -278,7 +288,8 @@ public final class PortraitSessionTest implements PortraitSession.Renderer {
         ++frame;
         check(poll(true,false,true)==null && poses.live() && watched==4);
         sample("new1");sample("new2");sample("new3");
-        check(poses.drainLive().contains("\"new1\",\"new2\",\"new3\""));
+        String resumed=poses.drainLive();
+        check(resumed.contains("\"new1\",\"new2\",\"new3\"") && resumed.contains("\"ticks\":[370,372,374]"));
         check(poses.diagnostics().contains("\"attempts\":120"));
         check(poll(true,true,true)==null && watched==0 && !poses.live());
 
