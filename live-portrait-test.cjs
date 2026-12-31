@@ -3,7 +3,7 @@
 // Synthetic alpha tiles let the test select a specific silhouette per pose.
 const assert=require('node:assert/strict');
 require('./dashboard.js');
-const {streamState,acceptLive,liveStats,stopLive,recordMotion}=MistDashboard;
+const {streamState,acceptLive,liveStats,stopLive,recordMotion,markLive}=MistDashboard;
 let clock=0,raf=null,timer=null,serial=0,canvas,fail=false;
 const shown=[],tiles=[],pixels=new Uint8ClampedArray(128*128*4);
 for(let y=40;y<88;y++)for(let x=46;x<82;x++)pixels[(y*128+x)*4+3]=255;
@@ -98,6 +98,25 @@ for(const hz of [60,120])for(const partial of [1,2]){
   assert.equal(t.over50+t.starved,0);
   assert.equal(liveStats().motion,undefined);
 }
+// A packet arriving 7 ms off the expected cadence must not alternate
+// between a long and a short frame. Preserve the initial two-pose lead.
+for(const hz of [60,120]){
+  start();
+  const packets=[0,107,200,307,400,507];
+  for(let n=0;n<=hz*.7;n++){
+    const now=n*1000/hz;
+    while(packets.length&&packets[0]<=now)batch(packets.shift());
+    tick(now);
+  }
+  assert.equal(shown.length,18);
+  assert.deepEqual(shown.map(x=>Math.round(x.clock)),shown.map((_,i)=>Math.round((i+2)*1000/30)));
+  assert.equal(reconcile().starved,0);
+}
+// A single delayed callback at 135 ms can keep the next pose. A deeper
+// backlog is still allowed to discard older frames (tested below).
+start();batch(0);tick(0);tick(67);batch(100);tick(135);
+assert.deepEqual(shown.map(x=>x.index),[1,2]);
+assert.equal(liveStats().timing.late,0);
 // An interrupted feed must not skip a new batch or count the saved loop,
 // a pause, or a camera change as a huge live gap.
 start();batch(0);tick(0);tick(34);tick(68);tick(101);tick(135);
@@ -182,6 +201,37 @@ three([1,2,3],0);
 start();poses([45,70],[2,4]);tick(0);tick(67);tick(100);
 assert.equal(liveStats().guard.unconfirmed,1);
 assert.equal(shown[1].index,2);
+// A tap and its marked sample can straddle an unrelated sample and a
+// draw. The recorded input spike must remain visible even when held.
+start();recordMotion(true);tiles[2]=spike;
+poses([45,45,45],[2,4,6]);tick(0);tick(67);tick(100);
+time(112);markLive();
+const before=liveStats();
+assert.equal(before.trace.tap,undefined);
+tick(134);
+const marked=liveStats(true).trace;
+assert.equal(marked.tap,112);assert.equal(marked.now,134);
+assert.equal(before.trace.rows.length,2);
+assert.equal(liveStats(true).trace.tap,undefined);
+assert.deepEqual(marked.rows,[
+  [1,2,67,null,null,null,0,2,0],
+  [2,4,100,33,3400,0,5,1,0],
+  [3,6,134,34,null,0,0,0,0]
+]);
+for(let i=1;i<=5;i++){
+  batch(100*i+42);
+  for(let j=0;j<6;j++)tick(100*i+50+j*1000/60);
+}
+tick(650);tick(667);
+const rows=liveStats().trace.rows;
+assert.equal(rows.length,12);
+assert.equal(rows[0][0],7);assert.equal(rows.at(-1)[0],18);
+assert.equal(marked.rows.length,3);
+stopLive();assert.equal(liveStats().trace,undefined);
+streamState(id,true,80,2);batch(900,1);tick(900);tick(967);
+assert.notEqual(liveStats().trace.stream,marked.stream);
+assert.equal(liveStats().trace.rows[0][3],null);
+recordMotion(false);assert.equal(liveStats().trace,undefined);
 // Invalid tick lists cannot schedule frames or change the counters.
 start();
 for(const ticks of [[2],[2,2],[4,2],[-1,2],[1.5,3],[2,Infinity]])poses([45,45],ticks);

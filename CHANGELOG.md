@@ -1,5 +1,11 @@
 # Mistfall releases
 
+## 0.5.0-alpha.14.11 · Live portrait timing
+
+- The companion checks only changed outline pixels first. The filter keeps the same thresholds, two-frame buffer and saved forward loop.
+- Small variations in packet arrival no longer shift every deadline. A missed refresh has more time to recover before Mistfall skips a pose.
+- **Battle report → Data only** records individual live draws around **Mark**. The offline checker shows timing within the recording and accepts `--frames` for a closer look at each tap.
+
 ## 0.5.0-alpha.14.10 · Isolated portrait jumps
 
 - The Thor companion checks a sudden shape or size change against its neighbors. When the neighbors agree, the previous image can stay up for one extra tick. This keeps a single outlier from shrinking the rest of the shot.

@@ -2,11 +2,11 @@
 
 [Download Mistfall.apk](https://github.com/whostolemymfname/mistfall-legaia-patcher/raw/refs/heads/thor-native/dist/Mistfall.apk) · [Changes](CHANGELOG.md) · [Device checks](TESTING.md)
 
-This is **0.5.0-alpha.14.10** for ARM64 Android. The integrated player updates in place. Mistfall includes SwanStation, the PS1 emulator, and OpenBIOS. Supply your own US Legend of Legaia disc image. No separate emulator, network commands, folder link or cheat import is needed.
+This is **0.5.0-alpha.14.11** for ARM64 Android. The integrated player updates in place. Mistfall includes SwanStation, the PS1 emulator, and OpenBIOS. Supply your own US Legend of Legaia disc image. No separate emulator, network commands, folder link or cheat import is needed.
 
-**Updating from Alpha 10 through 14.9** — Back up your memory card, quit the game and tap **Update → Download update → Install update** on Play. Android handles the final install.
+**Updating from Alpha 10 through 14.10** — Back up your memory card, quit the game and tap **Update → Download update → Install update** on Play. Android handles the final install.
 
-**Updating from Alpha 9 or earlier** — Back up your card and quit the game. Your updater uses the previous repository name. Install the APK linked above over the built-in player so Android keeps your saves and gallery. Confirm **v0.5.0-alpha.14.10** on Play. Future checks use **Update → Download update → Install update** at the new repository.
+**Updating from Alpha 9 or earlier** — Back up your card and quit the game. Your updater uses the previous repository name. Install the APK linked above over the built-in player so Android keeps your saves and gallery. Confirm **v0.5.0-alpha.14.11** on Play. Future checks use **Update → Download update → Install update** at the new repository.
 
 ## First launch
 
@@ -62,7 +62,9 @@ The [recorder](docs/battle-report-compact.png) opens on request. Finishing a fig
 3. Return to the field. Tap **REC · Report → Export battle report**, pick **Downloads** and tap **Save**. Wait for **Battle ZIP saved**. Export stops recording. Even if Battles stays at zero, you can save the readings to help diagnose a missed fight.
 4. Review and share just `Mistfall-battle-report.zip` privately. It contains `SUMMARY.txt`, `timeline.csv`, `report.json` and any game images. Character names can appear. Mistfall leaves out the disc, BIOS, save files, full memory, account details and device identifiers. Nothing uploads automatically.
 
-**Checking a live portrait?** Start a **Data only** recording and keep **Party** visible at normal speed. Fight one enemy and stay on **Begin / Run** for about 40 seconds. If the movement jumps, tap **Mark** immediately while the game is still running. Choose **Begin**, wait on a command for three seconds, then back out to **Begin / Run** and check that the live view returns. Finish the fight and export the ZIP.
+**Checking a live portrait?** Start a **Data only** recording and keep **Party** visible at normal speed. Fight one enemy and stay on **Begin / Run** for about 40 seconds. If the movement jumps, tap **Mark** immediately while the game is still running. Give it another second after the last tap to record what happened next. Choose **Begin**, wait on a command for three seconds, then back out to **Begin / Run** and check that the live view returns. Finish the fight and export the ZIP.
+
+On a computer, run `python3 tools/check-battle.py --frames Mistfall-battle-report.zip` to inspect each live draw from one second before a tap to a quarter second after it. Check **Within recording** to exclude earlier gaps if you started recording during a fight.
 
 In `SUMMARY.txt`, **Live pose checks** shows how many abrupt changes Mistfall flagged, how often it held the previous image and how often it lacked a usable neighbor. **Frame expansions** counts increases of at least 10% in the space reserved for the enemy. A bigger frame can make the enemy look smaller.
 

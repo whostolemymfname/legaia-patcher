@@ -414,6 +414,12 @@ final class BattleLog {
                     "A hold repeats the previous pose for one draw without dropping it. Unconfirmed poses\n"+
                     "had no usable next pose. Frame expansions measure changes to the accepted framing.\n"+
                     "In view.capture.live.guard, divide peakScale and peakFrame by 10 for percentages.\n"+
+                    "For live timing near marks, run tools/check-battle.py --frames on this ZIP.\n"+
+                    "In live.trace each stream covers one burst. Rows overlap by draw number.\n"+
+                    "Rows contain draw, emulator tick, draw time (ms), gap (ms), input and output\n"+
+                    "edge shifts (0.01 px), flags (1 held, 2 waited, 4 flagged), queue depth and\n"+
+                    "draw work (0.1 ms). Null means unavailable. Trace times, including Mark taps,\n"+
+                    "use the WebView clock independent of the sample timeline.\n"+
                     "Saved loop shifts compare the same poses before → after framing on a 128 px tile.\n"+
                     "Edge shift tracks the furthest silhouette change at each step, including natural motion.\n"+
                     "Wrap compares the last pose to the first. In report.json, view.capture.lock and its edges group\n"+
