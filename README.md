@@ -11,15 +11,15 @@
 3. To continue an existing save, use **Import card** before starting a new game. See [memory card setup](PLAY.md#first-launch).
 4. Tap **Play** for the original rules at 3× Balanced. To change the rules, choose **Patches → Back to Play → Play**, then review the selection. Mistfall applies enabled patches at launch. Your original CHD stays intact.
 
-**Updating from Alpha 10 through 14.7?** Back up your card and quit the game. From home, choose **Update → Download update → Install update**. From Alpha 9 or earlier, use the APK link above once because the repository moved. Install over the existing player to keep your saves and gallery.
+**Updating from Alpha 10 through 14.8?** Back up your card and quit the game. From home, choose **Update → Download update → Install update**. From Alpha 9 or earlier, use the APK link above once because the repository moved. Install over the existing player to keep your saves and gallery.
 
-## Alpha 14.8 · Smoother live portraits on the Thor
+## Alpha 14.9 · Live portraits on the Thor
 
-Keep **Party** visible at normal speed against one enemy. On **Begin / Run**, tap the enemy and look for **Live model**. Mistfall now adjusts playback to the rate at which poses arrive, so small timing differences no longer build up into repeated skips.
+Keep **Party** visible at normal speed against one enemy. At **Begin / Run**, tap the enemy and look for **Live model**. The portrait waits one extra frame before playback so it can keep moving through a short delay. If a capture fails, Mistfall sends any poses already waiting.
 
-When the camera moves away, the companion uses its saved forward loop or a still. Return to **Begin / Run** after the loop search finishes and the same enemy can switch back to live motion sooner.
+When the camera moves away, the companion plays the saved forward loop or shows a still. Return to **Begin / Run** to resume live motion.
 
-If you see a jump, choose **Battle report → Data only** and tap **Mark** when it happens again. The ZIP’s `SUMMARY.txt` shows how often the companion drew the model, the longest gap and why it dropped any poses. No screenshots are needed.
+To check a jump, start **Battle report → Data only** before the fight. Tap **Mark** as soon as you see it, without pausing. The report now separates missed captures, delayed draws and changes in the live outline. It saves no portrait images.
 
 ### Combat controls
 
