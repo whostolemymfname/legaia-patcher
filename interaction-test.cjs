@@ -181,7 +181,7 @@ if(edition==='Thor'){
 action('showParty');assert(body.classList.contains('focus'));assert.equal(body.dataset.tab,'party');
 action('sampleParty');assert.match(get('saveLabel').textContent,/Simulated/);
 assert.match(get('opponents').innerHTML,/622/);assert.match(get('partyGrid').innerHTML,/Noa/);
-click({artsFor:'Noa'});assert.equal(body.dataset.tab,'arts');assert.match(get('budget').textContent,/38 AP/);
+click({artsFor:'Noa'});assert.equal(body.dataset.tab,'arts');assert.match(get('budget').textContent,/64 AP/);
 events.touchstart({touches:[{clientX:250,clientY:50}],target:{closest:()=>null}});
 events.touchend({changedTouches:[{clientX:70,clientY:40}]});
 assert.equal(body.dataset.tab,'visuals');
@@ -239,6 +239,18 @@ if(native){
  assert.match(get('turnList').innerHTML,/data-known="true">✓ Learned/);
  assert.match(get('turnList').innerHTML,/data-known="false">Unlearned/);
  assert.equal(get('allMoves').dataset.artsFor,'Vahn');
+ action('turnCombos');assert(!get('comboView').hidden);assert(get('turnList').hidden);
+ assert.equal(get('goal-power').attrs['aria-pressed'],'true');
+ assert.match(get('comboNames').innerHTML,/Somersault.*PK Combo/);
+ assert.equal(get('comboAP').textContent,'42 AP · 22 left');
+ assert.equal(get('comboHint').textContent,'2 shared arrows');
+ action('comboNext');assert.equal(get('comboIndex').textContent,'2 / 5');
+ action('comboPrev');assert.equal(get('comboIndex').textContent,'1 / 5');
+ click({comboMode:'learn'});assert.match(get('comboNames').innerHTML,/<strong>/);
+ assert.equal(get('goal-learn').attrs['aria-pressed'],'true');
+ action('comboHelp');assert.equal(get('modaltitle').textContent,'Combo Builder');action('close');
+ click({comboMode:'power'});action('turnCombos');
+ assert(get('comboView').hidden);assert(!get('turnList').hidden);
  action('demoWin');assert(!get('victory').hidden);assert.match(get('victory').innerHTML,/Pyro Pummel/);
  action('dismissWin');assert(get('victory').hidden);assert(!data.has('mistfall-bestiary-us-1'));
  assert.match(get('partyGrid').innerHTML,/Venom/);
@@ -658,6 +670,30 @@ if(native){
  assert(!get('lastWin').hidden);action('lastWin');assert.match(get('modalbody').innerHTML,/\+42/);action('close');
  const wins14=s=>JSON.parse(s).find(e=>e.name==='Gimard').wins;
  assert.equal(wins14(data.get('mistfall-bestiary-us-1')),wins14(before14)+1);
+ // Follow an alternate suggestion across dashboard refreshes and partial inputs.
+ platform.window.mistfallHome('');platform.window.mistfallMode(true,false,false);
+ action('boardSettings');click({board:'combat',choice:'0'});action('close');action('showParty');
+ const move15=(frames,entry='',ap=70)=>{
+   const x=duel(frames,99,[14]);
+   Object.assign(x.party[0],{turn:'command',ap,entry,gauge:180,remaining:180-30*entry.length,
+      costs:{L:30,R:30,U:30,D:30}});
+   send14(x);
+ };
+ move15(500);action('turnCombos');click({comboMode:'longest'});action('comboNext');
+ const selected=get('comboArrows').attrs['aria-label'].split(' ')[0];
+ assert.match(selected,/^[LRUD]{5,6}$/);
+ move15(520);assert.equal(get('comboIndex').textContent,'2 / 5');
+ for(let i=1;i<=selected.length;i++){
+   move15(520+10*i,selected.slice(0,i));
+   assert.equal(get('comboArrows').attrs['aria-label'],selected+' · '+i+' entered');
+   assert.equal(get('comboArrows').innerHTML.match(/arrow found/g).length,i);
+ }
+ assert.equal(get('comboHint').textContent,'Ready to confirm');
+ move15(610,'',1);assert(get('comboResult').hidden);assert.match(get('comboNote').textContent,/more AP/);
+ move15(650,'LR');assert(!get('comboResult').hidden);
+ assert.match(get('comboArrows').attrs['aria-label'],/^LR/);
+ action('turnCombos');assert(!get('turnList').hidden);
+
 
 }
 console.log('PASS',variant,'bundled UI logic with DOM doubles, downloads, focus filter, profiles, escaping and conflicts.');

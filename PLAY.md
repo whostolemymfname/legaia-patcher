@@ -2,11 +2,11 @@
 
 [Download Mistfall.apk](https://github.com/whostolemymfname/mistfall-legaia-patcher/raw/refs/heads/thor-native/dist/Mistfall.apk) · [Changes](CHANGELOG.md) · [Device checks](TESTING.md)
 
-This is **0.5.0-alpha.14.11** for ARM64 Android. The integrated player updates in place. Mistfall includes SwanStation, the PS1 emulator, and OpenBIOS. Supply your own US Legend of Legaia disc image. No separate emulator, network commands, folder link or cheat import is needed.
+This is **0.5.0-alpha.15** for ARM64 Android. The integrated player updates in place. Mistfall includes SwanStation, the PS1 emulator, and OpenBIOS. Supply your own US Legend of Legaia disc image. No separate emulator, network commands, folder link or cheat import is needed.
 
-**Updating from Alpha 10 through 14.10** — Back up your memory card, quit the game and tap **Update → Download update → Install update** on Play. Android handles the final install.
+**Updating from Alpha 10 through 14.11** — Back up your memory card, quit the game and tap **Update → Download update → Install update** on Play. Android handles the final install.
 
-**Updating from Alpha 9 or earlier** — Back up your card and quit the game. Your updater uses the previous repository name. Install the APK linked above over the built-in player so Android keeps your saves and gallery. Confirm **v0.5.0-alpha.14.11** on Play. Future checks use **Update → Download update → Install update** at the new repository.
+**Updating from Alpha 9 or earlier** — Back up your card and quit the game. Your updater uses the previous repository name. Install the APK linked above over the built-in player so Android keeps your saves and gallery. Confirm **v0.5.0-alpha.15** on Play. Future checks use **Update → Download update → Install update** at the new repository.
 
 ## First launch
 
@@ -52,6 +52,23 @@ On **Party**, the lower screen follows the fight. The top screen stays clear. On
 - **Settings → Companion layout → Combat opacity** changes panel backgrounds without dimming labels or portraits. Choose **85%**, **92%** (default) or **100%**.
 - **Settings → Companion layout** offers **Live Arts**, **Party first** or **Enemy HP**, **Detailed** or **Compact** cards, larger type, optional HP changes and texture display preferences. The same settings work inside the preview. Mistfall remembers them locally.
 - With **Texture stats → Auto**, the counters collapse during a battle. **Original / HD** stays accessible. Use the chevron to keep a full or compact row, or select **Auto** again in Companion layout.
+
+### Build a combo
+
+Tap **Combos** in **Party → Live Arts** while choosing an attack. For a dry run, use **Settings → Preview battle → Combos**. Tap **Damage** for Noa, **Heal** for Gala or the reset arrow for Vahn.
+
+| Goal | What comes first |
+| --- | --- |
+| Power | Highest estimated attack strength |
+| Save AP | Highest estimated strength per AP |
+| Learn | Most distinct unlearned Arts, then lowest AP cost |
+| Longest | Most Art activations, then most inputs |
+
+Use **‹** and **›** to compare suggestions. The row already combines shared arrows. Enter each direction once in the game. For Vahn, **Somersault → PK Combo** is **↑ ↓ ↑ ↑ ←**. The moves share **↓ ↑**, so five inputs fit both for a standard total of 42 AP. The preview starts with 64 AP, leaving 22 before any gains.
+
+Mint arrows are already entered. The gold border shows what comes next. Gold names are unlearned Arts. Changing your start in the game updates the suggestions. Use **Singles** to go back or **All Arts** to browse the full guide. If only one Art fits, try **Spirit** and check again on your next turn.
+
+Mistfall never enters a command for you. Treat power as a comparison between suggestions. Equipment, defense, hit timing and misses can change the actual damage.
 
 ## Export a battle report
 

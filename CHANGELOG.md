@@ -1,5 +1,12 @@
 # Mistfall releases
 
+## 0.5.0-alpha.15 · Combo Builder
+
+- Tap **Combos** in Live Arts to compare up to five suggestions by **Power**, **Save AP**, **Learn** or **Longest**. **Singles** restores the individual Art list.
+- Each suggestion shows a single row of inputs, the component Arts, AP cost and AP left. Mint arrows follow the game. A gold border marks the next input and gold names mark new Arts.
+- The planner checks the fighter, attack bar, weapon widths, blocked directions, special Art requirements and AP. It can flag a Super ending when its component Arts are learned. Power is an estimate.
+- **Settings → Preview battle** includes different bar sizes for all three fighters. Play, saves and the live portrait timing are unchanged.
+
 ## 0.5.0-alpha.14.11 · Live portrait timing
 
 - The companion checks only changed outline pixels first. The filter keeps the same thresholds, two-frame buffer and saved forward loop.

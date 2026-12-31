@@ -27,7 +27,17 @@ Choose **Settings → Companion layout** at home or in play. Adjust card size an
 
 The list follows command selection and recognized party actions. Between commands, it keeps the last available fighter or falls back to the first eligible party member. An extended bar gets a **Spirit** label. **Up to** assumes the cheapest available direction. An expensive weapon hand may leave less room. The list checks each direction separately, current AP, the Mettle Gem discount and directions blocked by Rot. A regular Art can appear before you have discovered it. Hyper Arts require their books and a bonded Ra-Seru. Miracle Arts also require the bond. Favorites move to the top.
 
-Enter a direction in the game to highlight matching starts. Mistfall uses the typed sequence only while the count and remaining bar agree. This is a guide to individual inputs, not a prediction of the entire action queue. It cannot promise that an Art will land, predict automatic actions or account for every modified rule. Missing bar data leaves HP available. Try choosing Attack or opening **All Arts**.
+In **Singles**, enter a direction to highlight matching starts. Mistfall uses the typed sequence while the count and remaining bar agree. Missing bar data leaves HP available. Try choosing Attack or opening **All Arts**.
+
+### Combo Builder
+
+Choose **Combos** on the Live Arts panel. Each row of arrows is one complete input sequence, including any arrows already entered. The planner keeps a selected suggestion while your inputs match. If you change direction, it looks for ways to finish the new start. Tap **?** for the four goals or see [Build a combo](PLAY.md#build-a-combo).
+
+For Vahn, **Hyper Elbow** (← → ←) and **Power Punch** (← ← ↓) share a Left. Enter **← → ← ← ↓**. Sharing saves bar space. Each activation still counts toward the AP budget. The AP left display assumes all listed costs are paid and excludes possible AP gains during the attack.
+
+The planner considers chains of complete Arts up to nine inputs. It checks the [action queue](https://andrewaltimit.github.io/legend-of-legaia-re/subsystems/battle-action-queue.html) from the end, accounts for Hyper Arts consuming their input and checks for a Super ending when the component Arts are known. **Learn** counts each distinct new Art once. Power uses [strike multipliers](https://andrewaltimit.github.io/legend-of-legaia-re/formats/art-data.html) when available, a standard weight for ordinary swings and [typical hit counts](https://shrines.rpgclassics.com/psx/legaia/arts.shtml) as a fallback. It cannot predict exact damage, hit timing, target height, automatic actions or modified rules.
+
+A battle report can include the selected goal, arrows and AP price in `view.arts.chain` while a suggestion is visible. The companion reads game state and leaves the controls to you.
 
 ## Enemy pictures
 
