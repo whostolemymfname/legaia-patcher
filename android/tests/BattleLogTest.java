@@ -279,7 +279,12 @@ public final class BattleLogTest {
         String view="{\"capture\":{\"selection\":{\"result\":\"unsafe\"},"+
                 "\"live\":{\"timing\":{},\"motion\":{},\"guard\":{}}}}";
         log.view(add(log,0,FIGHT,true),view);
-        String summary=text(unzip(log.snapshot(),"0.5.0-alpha.14.10"),"SUMMARY.txt");
+        String trace="{\"stream\":2,\"tap\":205,\"now\":211,\"rows\":[[179,690,200,33,1392,0,5,2,17]]}";
+        log.view(add(log,250,FIGHT,true),view.replace("\"guard\":{}", "\"guard\":{},\"trace\":"+trace));
+        Map<String,byte[]> zip=unzip(log.snapshot(),"0.5.0-alpha.14.11");
+        check(text(zip,"report.json").contains(trace));
+        String summary=text(zip,"SUMMARY.txt");
+        check(summary.contains("tools/check-battle.py --frames"));
         check(summary.contains("Live pose checks    Flagged 7    Held 3    Unconfirmed 2    Shown as movement 2"));
         check(summary.contains("Incoming span changes ≥15%    4    Peak 25.6%"));
         check(summary.contains("Frame expansions ≥10%    1    Peak 12.6%"));

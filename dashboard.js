@@ -114,18 +114,56 @@ globalThis.MistDashboard=(()=>{
    }));
  }
  // The saved loop, live recorder and pose check use the same silhouette
- // distance. Only scratch space is shared; callers own their pose masks.
+ // distance. Pack 32 alpha tests per word so unchanged pixels cost no search.
  const outline=(()=>{
    const area=side*side,empty=2*area;
    const column=new Uint16Array(area),sites=new Uint8Array(side),starts=new Float64Array(side);
+   function mask(){return {bits:new Uint32Array(area/32),field:null}}
+   function read(data,m){
+     m.ready=false;
+     m.budget=area;
+     let any=0;
+     for(let w=0,i=3;w<m.bits.length;w++){
+       let word=0;
+       for(let bit=0;bit<32;bit++,i+=4)word|=(data[i]>>>7)<<bit;
+       m.bits[w]=word;
+       any|=word;
+     }
+     if(!any)throw Error('Empty outline');
+   }
+   // Most consecutive poses differ by a few pixels. Visit neighbors in
+   // distance order so the first hit is exact. The radius limits work,
+   // never the reported shift. A distant point or a busy mask switches to
+   // a full distance field once, reused until this mask holds another pose.
+   const offsets=[],radius=12;
+   for(let dy=-radius;dy<=radius;dy++)for(let dx=-radius;dx<=radius;dx++){
+     const d=dx*dx+dy*dy;
+     if(d&&d<=radius*radius)offsets.push({d,dx,delta:dy*side+dx});
+   }
+   offsets.sort((a,b)=>a.d-b.d);
+   function nearest(m,i){
+     if(!m.ready){
+       const x=i%side,limit=Math.min(m.budget,offsets.length);
+       for(let k=0;k<limit;k++){
+         const {d,dx,delta}=offsets[k],j=i+delta;
+         if(x+dx>=0&&x+dx<side&&j>=0&&j<area&&(m.bits[j>>>5]&(1<<(j&31)))){
+           m.budget-=k+1;
+           return d;
+         }
+       }
+       complete(m);
+     }
+     return m.field[i];
+   }
    // Exact squared distance to the nearest pixel with at least half opacity.
    // First find vertical distances. Then take the lower envelope of the
    // parabolas (x-site)^2 + verticalSquared[site] across each row.
-   function distances(data,out){
+   function complete(m){
+     const out=m.field??=new Uint16Array(area);
      for(let x=0;x<side;x++){
        let nearest=-2*side;
        for(let i=x,y=0;i<area;i+=side,y++){
-         if(data[i*4+3]>=128)nearest=y;
+         if(m.bits[i>>>5]&(1<<(i&31)))nearest=y;
          column[i]=nearest<0?empty:(y-nearest)**2;
        }
        nearest=3*side;
@@ -154,27 +192,34 @@ globalThis.MistDashboard=(()=>{
          out[row+x]=column[row+q]+(x-q)**2;
        }
      }
+     m.ready=true;
    }
    function shift(left,right){
-     // Both directions count, so a wing folding in is measured like one opening.
+     // Each differing bit needs a lookup in the mask missing that pixel.
+     // This covers both directions, including newly exposed holes.
      let peak=0;
-     for(let i=0;i<area;i++){
-       if(!left[i])peak=Math.max(peak,right[i]);
-       else if(!right[i])peak=Math.max(peak,left[i]);
+     for(let w=0;w<left.bits.length;w++){
+       let changed=left.bits[w]^right.bits[w];
+       while(changed){
+         const bit=changed&-changed;
+         const i=w*32+31-Math.clz32(bit);
+         peak=Math.max(peak,nearest((left.bits[w]&bit)?right:left,i));
+         changed^=bit;
+       }
      }
      return Math.sqrt(peak);
    }
-   return {distances,shift};
+   return {mask,read,shift};
  })();
  function edgeProbe(continuous=false){
-   const {distances,shift}=outline,area=side*side;
-   const first=new Uint16Array(area),a=new Uint16Array(area),b=new Uint16Array(area);
+   const {mask,read,shift}=outline;
+   const first=mask(),a=mask(),b=mask();
    let prev=null;
    const jumps=[0];
    return {
      add(data){
        const next=!prev?first:prev===a?b:a;
-       distances(data,next);
+       read(data,next);
        const step=prev?shift(prev,next):null;
        if(!continuous&&prev)jumps.push(step);
        prev=next;
@@ -198,10 +243,14 @@ globalThis.MistDashboard=(()=>{
  const liveStep=1000/portraitFPS,liveLead=2*liveStep,liveLimit=9,liveTimeout=400;
  // Only the battle recorder measures the final, centered output. The
  // three-pose check below reads the incoming tiles before fitting them.
- let measuring=false;
+ let measuring=false,traceSerial=0;
  function recordMotion(enabled){
    measuring=!!enabled;
-   if(!measuring&&feed){feed.probe=null;feed.motion=null}
+   if(!measuring&&feed){feed.probe=null;feed.motion=null;feed.trace=null}
+ }
+ function markLive(){
+   // Use the draw clock here, before going through the emulator worker.
+   if(measuring&&feed?.trace)feed.trace.tap=Math.round(performance.now());
  }
  function measureLive(f,ctx){
    if(!measuring)return;
@@ -215,27 +264,36 @@ globalThis.MistDashboard=(()=>{
      m.last=Math.round(100*delta);
      m.peak=Math.max(m.peak,m.last);
      if(m.last>600)m.over6++;
+     return m.last;
    }catch{
      // A failed optional readback must not count as a lost draw.
      f.probe=null;
    }
  }
- function liveStats(){
+ function liveStats(mark=false){
    if(!feed)return;
    const m=feed.motion;
    const motion=m?{pairs:m.pairs,mean:m.pairs?Math.round(100*m.total/m.pairs):0,
      peak:m.peak,last:m.last,over6:m.over6}:undefined;
-   return {...feed.stats,timing:{...feed.timing,ms:Math.round(feed.timing.ms)},motion,guard:{...feed.guard}};
+   const stats={...feed.stats,timing:{...feed.timing,ms:Math.round(feed.timing.ms)},motion,guard:{...feed.guard}};
+   if(measuring&&feed.trace){
+     const {stream,rows,tap}=feed.trace;
+     stats.trace={stream,now:Math.round(performance.now()),rows:rows.slice()};
+     if(mark&&tap!=null){stats.trace.tap=tap;delete feed.trace.tap}
+   }
+   return stats;
  }
  function dropLive(f,reason,n=1){
    f.previous=null;
    f.stats.dropped+=n;
    f.timing[reason]+=n;
  }
- function countDraw(f){
+ function countDraw(f,item,started){
    const now=performance.now(),t=f.timing;
+   let gap=null;
    if(f.lastDraw!=null){
-     const elapsed=Math.max(0,now-f.lastDraw),gap=Math.round(elapsed);
+     const elapsed=Math.max(0,now-f.lastDraw);
+     gap=Math.round(elapsed);
      t.intervals++;t.ms+=elapsed;
      t.maxGapMs=Math.max(t.maxGapMs,gap);
      if(gap>50)t.over50++;
@@ -243,6 +301,15 @@ globalThis.MistDashboard=(()=>{
    }
    f.lastDraw=now;
    f.stats.drawn++;
+   if(measuring){
+     // About 400 ms at 30 Hz. Adjacent samples overlap to cover irregular
+     // callbacks. Draw IDs let the offline checker remove duplicates.
+     const trace=f.trace??={stream:++traceSerial,rows:[]};
+     if(trace.rows.length===12)trace.rows.shift();
+     trace.rows.push([f.stats.drawn,item.tick??null,Math.round(now),trace.rows.length?gap:null,
+       item.raw??null,item.output??null,item.flags|(f.waiting?2:0),f.queue.length,
+       Math.max(0,Math.round((now-started)*10))]);
+   }
  }
  function stopLive(){
    if(!feed?.enabled)return;
@@ -257,9 +324,10 @@ globalThis.MistDashboard=(()=>{
    f.raf=f.next=0;
    f.extent=0;
    f.probe=null;
+   f.trace=null;
    f.waiting=false;
    // Do not report time spent paused or replaying the loop as a slow draw.
-   f.lastDraw=null;
+   f.lastDraw=f.lastFrame=null;
    dropLive(f,'cleared',f.queue.length);
    f.queue.length=0;
    f.visible=false;
@@ -296,7 +364,7 @@ globalThis.MistDashboard=(()=>{
    return true;
  }
  // Scan at most once per pose. A lookahead uses only the already decoded
- // queue head. Keep three reusable distance maps, never a history of PNGs.
+ // queue head. Keep three reusable masks, never a history of PNGs.
  function inspectPose(f,item,reserved){
    if(item.pose)return item.pose;
    const {image,span,tick}=item;
@@ -309,9 +377,9 @@ globalThis.MistDashboard=(()=>{
    const radius=Math.max(p.x-p.l,p.r-p.x,p.y-p.t,p.b-p.y);
    let mask=null;
    if(tick!=null){
-     f.maps??=Array.from({length:3},()=>new Uint16Array(side*side));
+     f.maps??=Array.from({length:3},outline.mask);
      const free=f.maps.find(m=>m!==f.previous?.mask&&m!==reserved);
-     try{outline.distances(data,free);mask=free}catch{} // translucent-only tile
+     try{outline.read(data,free);mask=free}catch{} // translucent-only tile
    }
    return item.pose={x:p.x,y:p.y,tick,span,mask,extent:Math.max(span,2*radius*span/fit)};
  }
@@ -322,6 +390,7 @@ globalThis.MistDashboard=(()=>{
    if(!a||a.tick==null||b.tick!==a.tick+2)return false;
    const scale=Math.abs(b.span-a.span)/a.span;
    const jump=a.mask&&b.mask?outline.shift(a.mask,b.mask):0;
+   if(measuring&&a.mask&&b.mask)b.raw=Math.round(jump*100);
    const growth=b.extent>=1.10*f.extent;
    stats.peakScale=Math.max(stats.peakScale,Math.round(scale*1000));
    if(scale>=.15)stats.scaleJumps++;
@@ -371,20 +440,24 @@ globalThis.MistDashboard=(()=>{
      f.previous=hold?null:p;
      if(hold)stats.held++;
      else f.extent=Math.max(f.extent,p.extent);
+     if(measuring){
+       item.flags=(hold?1:0)|(stats.suspects>f.guard.suspects?4:0);
+       item.raw=p.raw;
+       item.output=measureLive(f,ctx);
+     }
      f.guard=stats;
-     measureLive(f,ctx);
    }
    return shown;
  }
  // The console's actual frame rate and the WebView clock drift apart.
  // Keep two frames in reserve to absorb a short capture or decode gap.
- // Restore that lead a little faster than we spend it. Small adjustments
- // spread the cost of a missing pose across several draws.
+ // Ignore up to ~one 120 Hz refresh of delivery jitter. Restore the lead
+ // gradually when input drifts or a capture is missed.
  function paceLive(f,now){
    if(!f.next||f.queue.length>3)return;
    const due=f.next+f.queue.length*liveStep;
    const error=now+liveLead-due;
-   f.next+=Math.max(-2,Math.min(4,error*.22));
+   if(Math.abs(error)>8)f.next+=Math.max(-2,Math.min(4,(error-Math.sign(error)*8)*.15));
  }
  function tickLive(now){
    const f=feed;
@@ -393,20 +466,25 @@ globalThis.MistDashboard=(()=>{
    if(document.hidden){stopLive();return}
    if(f.expires&&performance.now()>=f.expires){flushLive(f,true);return}
    if(!f.next)f.next=now+(f.queue.length>3?0:liveLead);
+   // A small phase difference shouldn't cost an entire refresh when a
+   // full pose interval has already elapsed. Preserve the startup lead.
+   const onBeat=f.lastFrame!=null&&now-f.lastFrame>=liveStep-1;
    if(now+1>=f.next&&!f.queue[0]?.ready)f.waiting=true;
-   if(f.queue.length&&f.queue[0].ready&&now+1>=f.next){
-     // Only catch up when older frames are actually backed up. A delayed
-     // batch of three must not lose its first two poses to an old clock.
-     while(f.queue.length>3&&f.queue[1].ready&&now>=f.next+liveStep){
+   if(f.queue[0]?.ready&&now+(onBeat?6:1)>=f.next){
+     // Give a missed refresh room to recover. Only shed poses with more
+     // than one batch in reserve and at least 1.5 steps of real backlog.
+     while(f.queue.length>3&&f.queue[1].ready&&now>=f.next+liveStep*1.5){
        f.queue.shift();dropLive(f,'late');f.next+=liveStep;
      }
-     if(now-f.next>=liveStep)f.next=now;
+     // Carry at most ~half a step of lateness into the next deadline.
+     f.next=Math.max(f.next,now-16);
+     f.lastFrame=now;
      let painted=false;
-     const item=f.queue.shift();
+     const item=f.queue.shift(),started=measuring?performance.now():0;
      try{painted=paintLive(f,item)}catch{}
      if(painted){
        if(f.waiting)f.timing.starved++;
-       countDraw(f);
+       countDraw(f,item,started);
      }
      else dropLive(f,'decode');
      f.waiting=false;
@@ -581,5 +659,5 @@ globalThis.MistDashboard=(()=>{
    };
  }
  if(typeof module!=='undefined')module.exports={framing,movement,silhouette,edgeProbe};
- return Object.freeze({streamState,stopLive,liveStats,acceptLive,recordMotion,create,conditions,portrait,portraitHTML,setPortraits,preparePortrait,portraitFPS,portraitLock:()=>calibration?.report,poseCount:m=>faces[m.modelSlot]?.length||0});
+ return Object.freeze({streamState,stopLive,liveStats,acceptLive,recordMotion,markLive,create,conditions,portrait,portraitHTML,setPortraits,preparePortrait,portraitFPS,portraitLock:()=>calibration?.report,poseCount:m=>faces[m.modelSlot]?.length||0});
 })();

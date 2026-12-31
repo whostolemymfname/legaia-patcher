@@ -1,6 +1,5 @@
 {
-  "version": "0.5.0-alpha.14.10",
-  "versionCode": 33,
-  "branch": "thor-native",
-  "sha256": "ed572b1009cfa646625bf2ad0d51331329cbccabcbe9bc17646c4070ca7778b2"
+  "version": "0.5.0-alpha.14.11",
+  "versionCode": 34,
+  "branch": "thor-native"
 }

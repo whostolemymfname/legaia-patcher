@@ -48,6 +48,7 @@ public final class PlayUpdateTest {
         check(new PlayUpdateFile("0.5.0-alpha.14.8",31,HASH).accepts(30,PACKAGE,"0.5.0-alpha.14.8",31,CERT));
         check(new PlayUpdateFile("0.5.0-alpha.14.9",32,HASH).accepts(31,PACKAGE,"0.5.0-alpha.14.9",32,CERT));
         check(new PlayUpdateFile("0.5.0-alpha.14.10",33,HASH).accepts(32,PACKAGE,"0.5.0-alpha.14.10",33,CERT));
+        check(new PlayUpdateFile("0.5.0-alpha.14.11",34,HASH).accepts(33,PACKAGE,"0.5.0-alpha.14.11",34,CERT));
         check(new PlayUpdateFile("0.5.0-alpha.13.1",22,HASH).accepts(21,PACKAGE,"0.5.0-alpha.13.1",22,CERT));
         check(new PlayUpdateFile("0.5.0-alpha.13",21,HASH).accepts(20,PACKAGE,"0.5.0-alpha.13",21,CERT));
         PlayUpdateFile update=new PlayUpdateFile(VERSION,13,HASH);

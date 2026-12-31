@@ -149,6 +149,26 @@ assert.deepEqual(edgeRun(x,x,y),{mean:333,peak:500,join:500});
 assert.deepEqual(edgeRun([[0,0]],[[127,127]]),{mean:17961,peak:17961,join:17961});
 assert.deepEqual(edgeRun([[2,2],[4,2,127]],[[2,2,128]]),{mean:0,peak:0,join:0});
 assert.throws(()=>edgeRun([]));
+// Check both directions independently across packed word boundaries, row
+// ends and the local search radius. The same masks are reused after jumps.
+{
+ const probe=edgeProbe(true);
+ const directed=(from,to)=>Math.max(...from.map(([x,y])=>
+   Math.min(...to.map(([u,v])=>(x-u)**2+(y-v)**2))));
+ let prev;
+ for(const points of [[[127,0]],[[0,1]],[[0,13]],[[0,26]],[[31,64],[63,65],[95,66],[127,67]],
+    [[32,64],[64,65],[96,66],[125,69]],[[31,63],[63,64],[95,65],[127,66]],[[0,127]],[[0,127]]]){
+   const data=new Uint8Array(128*128*4);
+   for(const [x,y] of points)data[(y*128+x)*4+3]=128;
+   assert.equal(probe.add(data),prev?Math.sqrt(Math.max(directed(prev,points),directed(points,prev))):null);
+   prev=points;
+ }
+ const full=Array.from({length:128*128},(_,i)=>[i%128,i>>7]);
+ const donut=full.filter(([x,y])=>Math.abs(x-64)>4||Math.abs(y-64)>4);
+ assert.equal(edgeRun(full,donut).peak,500);
+ const stripes=full.filter(([x])=>x%16<8),inverse=full.filter(([x])=>x%16>=8);
+ assert.deepEqual(edgeRun(stripes,inverse),{mean:800,peak:800,join:800});
+}
 setPortraits({0:Array(90).fill(pose),spans:Array(90).fill(64.25)});
 assert.equal(MistDashboard.poseCount(foe),90);
 assert.equal(MistDashboard.portraitLock().state,'pending');

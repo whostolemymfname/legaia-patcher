@@ -11,6 +11,7 @@ import zlib
 HEROES = ("Vahn", "Noa", "Gala")
 VITALS = {"hp": "current", "maxHp": "maximum", "mp": "magic", "maxMp": "cap", "ap": "ap"}
 LIMIT = 20 * 1024 * 1024
+TRACE_ROWS = 12
 MIN_PROBE_MS = 1000
 IDLE_FPS = 30
 SHIFT_KEYS = ("adjusted", "peakQ", "joinQ")
@@ -60,7 +61,9 @@ def load(path):
         require(info.file_size <= LIMIT and info.compress_type in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED))
         with archive.open(info) as stream:
             data = stream.read(LIMIT + 1)
-        require(len(data) == info.file_size and data.count(b"[") < 50000 and data.count(b"{") < 100000)
+        # Each of the 2,400 samples can include a trace array and 12 draw arrays.
+        require(len(data) == info.file_size and data.count(b"[") < 50000 + 2400 * (1 + TRACE_ROWS)
+                and data.count(b"{") < 100000)
         pictures = {i.filename for i in archive.infolist()
                     if i.filename.startswith("screens/") and i.filename.endswith(".jpg") and readable_picture(archive, i)}
     report = json.loads(data.decode("utf-8"))
@@ -282,6 +285,117 @@ def capture_summary(capture, issue):
     return "\n  ".join(lines), result == "waiting"
 
 
+def recorded_pacing(samples, captures, traces):
+    """Subtract consecutive snapshots. A live feed can predate the recording."""
+    totals = {}
+    previous = None
+    for sample, capture, trace in zip(samples, captures, traces):
+        before, previous = previous, None
+        live = capture.get("live")
+        if not isinstance(live, dict) or not sample["battle"] or sample.get("fast") or sample.get("paused"):
+            continue
+        drawn, dropped, timing = live.get("drawn"), live.get("dropped"), live.get("timing")
+        if (not all(type(n) is int and 0 <= n < 2**63 for n in (drawn, dropped))
+                or live_timing_summary(timing, drawn, dropped) is None):
+            continue
+        # The first draw in each burst adds no timed interval. Do not join
+        # separate shots or count a reset as a negative number of gaps.
+        key = sample["battle"], max(1, drawn - timing["intervals"])
+        point = timing["intervals"], timing["ms"], timing["over50"], timing["over100"]
+        stream = trace and trace["stream"]
+        previous = key, point, stream
+        if not before or before[0] != key or (stream and before[2] and stream != before[2]):
+            continue
+        pairs, ms, gaps, long_gaps = (a - b for a, b in zip(point, before[1]))
+        if ms > 0 and pairs > 0 and 0 <= long_gaps <= gaps <= pairs:
+            total = totals.setdefault(sample["battle"], Counter())
+            total.update(pairs=pairs, ms=ms, gaps=gaps, long_gaps=long_gaps)
+    return totals
+
+
+def draw_trace(capture):
+    """Validate the optional bounded snapshot independently of the game readings."""
+    live = capture.get("live")
+    if not isinstance(live, dict) or "trace" not in live:
+        return None
+    trace = live["trace"]
+    require(isinstance(trace, dict) and number(trace.get("stream")) > 0)
+    now, drawn = number(trace.get("now")), number(live.get("drawn"))
+    require(number(trace.get("tap", now)) <= now)
+    data = trace.get("rows")
+    require(isinstance(data, list) and len(data) <= TRACE_ROWS)
+    last_draw = last_time = 0
+    for row in data:
+        require(isinstance(row, list) and len(row) == 9)
+        draw, tick, at, gap, raw, output, flags, queue, cost = row
+        require(last_draw < number(draw) <= drawn and last_time <= number(at) <= now)
+        require(number(flags) <= 7 and (not (flags & 1) or flags & 4) and number(queue) <= 8)
+        number(cost)
+        for value in (tick, gap):
+            if value is not None:
+                number(value)
+        for value in (raw, output):
+            if value is not None:
+                require(number(value) <= 17961)
+        last_draw, last_time = draw, at
+    return trace
+
+
+def trace_window(samples, traces, index, frames=False):
+    """Join overlapping snapshots in the WebView clock, never across burst IDs."""
+    mark = traces[index]
+    if not mark or samples[index].get("paused") or samples[index].get("fast"):
+        return ""
+    anchor = mark.get("tap", mark["now"])
+    event = "tap" if "tap" in mark else "sample"
+    draws = {}
+    for direction in (-1, 1):
+        j = index
+        while 0 <= j < len(traces):
+            sample, trace = samples[j], traces[j]
+            if (not trace or trace["stream"] != mark["stream"] or sample["battle"] != samples[index]["battle"]
+                    or sample.get("paused") or sample.get("fast")):
+                break
+            for row in trace["rows"]:
+                if -1000 <= row[2] - anchor <= 250:
+                    if draws.setdefault(row[0], row) != row:
+                        return "\n  Conflicting live draw snapshots. Trace unavailable."
+            if ((direction < 0 and trace["now"] <= anchor - 1000)
+                    or (direction > 0 and trace["now"] >= anchor + 250)):
+                break
+            j += direction
+    if not draws:
+        return ""
+    data = [draws[n] for n in sorted(draws)]
+
+    def peak(group, col, scale, unit):
+        highest = max((row[col] for row in group if row[col] is not None), default=None)
+        return "n/a" if highest is None else f"{highest / scale:g} {unit}"
+
+    lines = []
+    missing = data[-1][0] - data[0][0] + 1 - len(data)
+    if missing:
+        lines.append(f"\n  Partial draw trace — {missing} missing rows inside the window.")
+    for name, group in (("Before", [r for r in data if r[2] <= anchor]),
+                        ("After", [r for r in data if r[2] > anchor])):
+        if not group:
+            continue
+        held = sum(bool(r[6] & 1) for r in group)
+        waits = sum(bool(r[6] & 2) for r in group)
+        lines.append(f"\n  {name} {event} ({group[0][2]-anchor:+d}…{group[-1][2]-anchor:+d} ms) — "
+                     f"{len(group)} draws, {held} held, {waits} waited. Peaks — gap {peak(group, 3, 1, 'ms')}, "
+                     f"draw work {peak(group, 8, 10, 'ms')}, input {peak(group, 4, 100, 'px')}, "
+                     f"output {peak(group, 5, 100, 'px')}.")
+    if frames:
+        lines.append(f"\n  ms from {event} | draw | tick | gap ms | input px | output px | queue | work ms | events")
+        for draw, tick, at, gap, raw, output, flags, queue, cost in data:
+            events = ", ".join(label for bit, label in ((4, "flagged"), (1, "held"), (2, "waited")) if flags & bit)
+            cells = (f"{at-anchor:+d}", draw, tick, gap, raw / 100 if raw is not None else None,
+                     output / 100 if output is not None else None, queue, cost / 10, events or "-")
+            lines.append("\n  " + " | ".join("-" if v is None else str(v) for v in cells))
+    return "".join(lines)
+
+
 def mark_window(samples, index):
     """Show up to one second of progress ending at the mark, without crossing live bursts."""
     mark = samples[index]
@@ -332,7 +446,7 @@ def mark_window(samples, index):
     return f"\n  Live in preceding {duration} ms — {delta}."
 
 
-def review(report, files):
+def review(report, files, frames=False):
     counts = Counter()
     examples, moments = [], []
     steps = set()
@@ -341,7 +455,14 @@ def review(report, files):
     # Alpha 14.3 keeps holds and can replay steps in reverse. Earlier
     # strips stored one step per unique image.
     captures = [(s.get("view") or {}).get("capture") or {} for s in report["samples"]]
-    diagnostics = version in ("0.5.0-alpha.14.7", "0.5.0-alpha.14.8", "0.5.0-alpha.14.9", "0.5.0-alpha.14.10") or any(
+    traces = []
+    for capture in captures:
+        try:
+            traces.append(draw_trace(capture))
+        except ValueError:
+            traces.append(False)
+    diagnostics = version in ("0.5.0-alpha.14.7", "0.5.0-alpha.14.8", "0.5.0-alpha.14.9",
+                              "0.5.0-alpha.14.10", "0.5.0-alpha.14.11") or any(
         "source" in c or "selection" in c for c in captures)
     forward_only = diagnostics or version == "0.5.0-alpha.14.6" or any(
         "pgxpSteps" in c or "subpixelSteps" in c for c in captures)
@@ -375,6 +496,8 @@ def review(report, files):
                 examples.append(f"{prefix}  {text}")
 
         marked = sample.get("mark") is True
+        if traces[index] is False:
+            issue("Invalid live draw trace")
         counts["marks"] += marked
         if marked or sample.get("picture"):
             line = prefix + ("  MARK" if marked else "")
@@ -388,6 +511,7 @@ def review(report, files):
             if len(moments) < 32 or sample.get("picture"):
                 if marked and battle:
                     line += mark_window(report["samples"], index)
+                    line += trace_window(report["samples"], traces, index, frames)
                 moments.append(line)
         if decoded is None:
             if view.get("board") == "victory" and isinstance(view.get("victory"), dict):
@@ -552,8 +676,13 @@ def review(report, files):
         best, target, stride, span = best_capture
         result = f"{best} distinct poses" if adaptive else f"{best}/{target} poses"
         print(f"Best burst reached {result} in {span} ms, sampling every {stride} emulated frames.")
+    recorded = recorded_pacing(report["samples"], captures, traces)
     for battle, summary in sorted(summaries.items())[:16]:
         print(f"Battle {battle} — {summary}")
+        if battle in recorded:
+            t = recorded[battle]
+            print(f"  Within recording — {t['pairs']} live intervals in {t['ms']} ms. "
+                  f"Gaps over 50 ms — {t['gaps']}, including {t['long_gaps']} over 100 ms.")
     for battle, length, duration, returning, holds, shifts in sorted(loops)[:16]:
         mode = "forward and back" if returning else "forward"
         print(f"Battle {battle} idle loop — {length} steps in {duration} ms, {mode}, {holds} held step{'s' if holds != 1 else ''}.")
@@ -603,7 +732,9 @@ def review(report, files):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("report", type=Path)
+    parser.add_argument("--frames", action="store_true", help="List individual live portrait draws around marks.")
+    args = parser.parse_args()
     try:
-        raise SystemExit(review(*load(parser.parse_args().report)))
+        raise SystemExit(review(*load(args.report), frames=args.frames))
     except (OSError, ValueError, KeyError, TypeError, AttributeError, RuntimeError, zipfile.BadZipFile, zlib.error):
         parser.error("Unreadable, unsupported or oversized Mistfall battle ZIP.")

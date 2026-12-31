@@ -1762,7 +1762,7 @@ function refreshBattle(){
    (live?'Record one fight and return to the field. ':'Press Play, fight once and return to the field. ')+
    'Tap Mark on Party if you see a jump or mismatch. '+(photos?
     'Capture up to 16 game images during battle, on return to the field and at marks. Pause before Mark for a closer match.':
-   'Includes game readings, pose checks, framing changes and live timing. No images are taken.');
+   'Includes game readings and live portrait timing. Tap Mark during a twitch to flag the surrounding frames. No images are taken.');
  $('recHint').textContent=hint;
  $('recStart').hidden=locked;
  $('recStop').hidden=!s.running;
@@ -1780,6 +1780,7 @@ function battleSend(command){
  const s=reportBattle;
  if((command==='start'||command==='photos')&&(s.running||s.size))return;
  if(command==='mark'&&(!s.running||!live)||command==='stop'&&!s.running)return;
+ if(command==='mark')MistDashboard.markLive();
  if(command==='clear'&&(s.running||!s.size||!confirm('Clear this recording from memory? Exported ZIP files will stay on your device.')))return;
  if(command==='export'){
    if(!s.size)return;
@@ -1887,12 +1888,20 @@ function recordView(id){
    if(page==='party')Object.assign(view,{arts:turnInfo,board:document.body.dataset.board,scene:$('scene').textContent,
      label:$('saveLabel').textContent,changes:!board.changes,
      stats:battleInfo.live,victory:onResults?battleInfo.victory:null,
-     capture:video?.portraitCapture?{...video.portraitCapture,live:MistDashboard.liveStats(),lock:MistDashboard.portraitLock()}:undefined,
+     capture:video?.portraitCapture?{...video.portraitCapture,live:MistDashboard.liveStats(video.portraitMark===true),lock:MistDashboard.portraitLock()}:undefined,
      poses:frame?.enemies?.map(MistDashboard.poseCount)||[],motion:document.body.dataset.motion==='true',
      gold:$('resources').hidden||$('wallet').hidden?null:$('wallet').textContent,
      party:Array.from($('partyGrid').children,row),enemies:Array.from($('opponents').children,row)});
    if(page==='arts')Object.assign(view,{hero,budget:$('budget').textContent});
-   android.battleView(id,JSON.stringify(view));
+   // Preserve the rest of the sample if a large party or label leaves
+   // little room for the optional trace in the 4096-byte native bridge.
+   let payload=JSON.stringify(view);
+   const trace=view.capture?.live?.trace;
+   if(trace&&new TextEncoder().encode(payload).length>4032){
+     delete view.capture.live.trace;
+     payload=JSON.stringify(view);
+   }
+   android.battleView(id,payload);
  }catch{} // Keep diagnostics independent of emulation and WebView rendering.
 }
 Object.assign(actions,{battlePanel,battleMark:()=>battleSend('mark'),battleStop:()=>battleSend('stop'),
