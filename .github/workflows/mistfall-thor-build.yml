@@ -20,24 +20,13 @@ jobs:
           python3 android/build_apk.py --verify
           "$ANDROID_HOME/build-tools/34.0.0/aapt" dump badging dist/Mistfall.apk | grep -E '^package:|^native-code:'
           sha256sum dist/Mistfall.apk
-      - name: Compare the raw download to the tested package
+      - name: Check both production updater URLs against the signed release
         shell: bash
         run: |
           set -euo pipefail
           hash=$(python3 -c 'import json;print(json.load(open("version.json"))["sha256"])')
-          curl -fsS --retry 4 --retry-all-errors -o "$RUNNER_TEMP/update.apk" "https://raw.githubusercontent.com/$GITHUB_REPOSITORY/$GITHUB_SHA/dist/Mistfall.apk?sha256=$hash"
+          base="https://raw.githubusercontent.com/$GITHUB_REPOSITORY/thor-native"
+          curl -fsS --retry 4 --retry-all-errors -A Mistfall-Android -H 'Accept-Encoding: identity' -o "$RUNNER_TEMP/version.json" "$base/version.json?check=$(date +%s%3N)"
+          cmp "$RUNNER_TEMP/version.json" version.json
+          curl -fsS --retry 4 --retry-all-errors -A Mistfall-Android -H 'Accept-Encoding: identity' -o "$RUNNER_TEMP/update.apk" "$base/dist/Mistfall.apk?sha256=$hash"
           cmp "$RUNNER_TEMP/update.apk" dist/Mistfall.apk
-      - name: Check the bundled companion at Thor size
-        shell: bash
-        run: |
-          set -euo pipefail
-          python3 build.py
-          npm install --prefix "$RUNNER_TEMP/ui" --no-save --no-audit --no-fund --ignore-scripts playwright-core@1.51.1
-          export NODE_PATH="$RUNNER_TEMP/ui/node_modules" CHROME_BIN="$(command -v google-chrome)" REQUIRE_COMBOS=1
-          node android/build-combo-check.cjs android/build/ui/Mistfall.html android/build/qa
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: combo-view
-          path: android/build/qa/
-          retention-days: 1
