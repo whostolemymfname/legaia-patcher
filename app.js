@@ -1762,7 +1762,7 @@ function refreshBattle(){
    (live?'Record one fight and return to the field. ':'Press Play, fight once and return to the field. ')+
    'Tap Mark on Party if you see a jump or mismatch. '+(photos?
     'Capture up to 16 game images during battle, on return to the field and at marks. Pause before Mark for a closer match.':
-   'Includes game readings, companion values, missed poses and live portrait movement and timing. No images are taken.');
+   'Includes game readings, pose checks, framing changes and live timing. No images are taken.');
  $('recHint').textContent=hint;
  $('recStart').hidden=locked;
  $('recStop').hidden=!s.running;

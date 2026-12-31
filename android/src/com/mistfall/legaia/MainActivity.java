@@ -530,6 +530,9 @@ public final class MainActivity extends Activity {
                     JSONObject m=live.optJSONObject("motion");
                     if (m!=null) stats.motion(count(m,"pairs"),count(m,"mean"),count(m,"peak"),
                             count(m,"last"),count(m,"over6"));
+                    JSONObject g=live.optJSONObject("guard");
+                    if (g!=null) stats.guard(count(g,"suspects"),count(g,"held"),count(g,"unconfirmed"),
+                            count(g,"scaleJumps"),count(g,"reframes"),count(g,"peakScale"),count(g,"peakFrame"));
                 }
                 return stats;
             } catch (JSONException | RuntimeException ignored) { return null; }

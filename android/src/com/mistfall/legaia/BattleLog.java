@@ -309,6 +309,30 @@ final class BattleLog {
                     pairs,mean/100.,peak/100.,last/100.,over6));
         }
 
+        // Spans are 6..384 px. The frame can also grow to fit an asymmetric
+        // silhouette with a radius of up to 128 px on a 119 px target.
+        void guard(int suspects,int held,int unconfirmed,int scaleJumps,int reframes,int peakScale,int peakFrame) {
+            int limit=liveIntervals>=0?liveIntervals:Math.max(0,liveDrawn-1);
+            if (liveDrawn<0 || suspects<0 || suspects>limit || held<0 || unconfirmed<0 ||
+                    (long)held+unconfirmed>suspects || scaleJumps<0 || scaleJumps>suspects ||
+                    reframes<0 || reframes>liveDrawn-held || peakScale<0 || peakScale>63000 ||
+                    peakFrame<0 || peakFrame>137000 || (limit==0 && peakScale>0) ||
+                    (liveDrawn==0 && peakFrame>0) || (scaleJumps>0?peakScale<150:peakScale>150) ||
+                    (reframes>0?peakFrame<100:peakFrame>100)) return;
+            if (limit==0) {
+                diagnostics.append("  Live pose checks unmeasured. No consecutive draws.\n");
+            } else {
+                diagnostics.append("  Live pose checks    Flagged ").append(suspects)
+                        .append("    Held ").append(held).append("    Unconfirmed ").append(unconfirmed)
+                        .append("    Shown as movement ").append(suspects-held-unconfirmed).append('\n');
+                diagnostics.append(String.format(Locale.US,
+                        "  Incoming span changes ≥15%%    %d    Peak %.1f%%\n",scaleJumps,peakScale/10.));
+            }
+            if (limit>0 || peakFrame>0)
+                diagnostics.append(String.format(Locale.US,
+                        "  Frame expansions ≥10%%    %d    Peak %.1f%%\n",reframes,peakFrame/10.));
+        }
+
         void append(StringBuilder out,int battle) {
             out.append("Battle ").append(battle);
             if (steps>0) {
@@ -387,6 +411,9 @@ final class BattleLog {
                     "Gaps over 100 ms also count toward gaps over 50 ms. Display FPS is unmeasured.\n"+
                     "Missed captures and partial batches occur before delivery to the WebView.\n"+
                     "Live edge shift compares consecutive drawn poses. A large shift can be natural motion.\n"+
+                    "A hold repeats the previous pose for one draw without dropping it. Unconfirmed poses\n"+
+                    "had no usable next pose. Frame expansions measure changes to the accepted framing.\n"+
+                    "In view.capture.live.guard, divide peakScale and peakFrame by 10 for percentages.\n"+
                     "Saved loop shifts compare the same poses before → after framing on a 128 px tile.\n"+
                     "Edge shift tracks the furthest silhouette change at each step, including natural motion.\n"+
                     "Wrap compares the last pose to the first. In report.json, view.capture.lock and its edges group\n"+

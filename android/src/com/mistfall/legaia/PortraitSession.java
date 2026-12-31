@@ -29,6 +29,7 @@ final class PortraitSession {
     private final IdleLoop.Decision decision=new IdleLoop.Decision();
     private final boolean stream;
     private final IdleLoop.Pose[] batch=new IdleLoop.Pose[3];
+    private final long[] ticks=new long[batch.length];
     private int generation,queued,sourceFrames,sourcePgxp,sourceSubpixel,sourceMissing,sourcePartial;
     private boolean failed;
 
@@ -58,6 +59,11 @@ final class PortraitSession {
         for (int i=0;i<queued;++i) {
             if (i>0) out.append(',');
             out.append(batch[i].spanQ8/256.0);
+        }
+        out.append("],\"ticks\":[");
+        for (int i=0;i<queued;++i) {
+            if (i>0) out.append(',');
+            out.append(ticks[i]);
         }
         discardBatch();
         return out.append("]}").toString();
@@ -142,7 +148,11 @@ final class PortraitSession {
             ++sourceFrames;
             if (pose.pgxp) ++sourcePgxp;
             if (pose.subpixel) ++sourceSubpixel;
-            if (stream && queued<batch.length) batch[queued++]=pose;
+            if (stream && queued<batch.length) {
+                // Preserve actual sample spacing across missed or delayed captures.
+                ticks[queued]=frame;
+                batch[queued++]=pose;
+            }
         } else {
             ++sourceMissing;
             if (!finished) ++empty;

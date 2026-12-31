@@ -34,6 +34,7 @@ public final class BattleLogTest {
                         stats.starved(4);
                         stats.motion(175,241,822,608,3);
                     }
+                    if (view.contains("\"guard\"")) stats.guard(7,3,2,4,1,256,126);
                     return stats;
                 }
                 if (view.contains("\"result\":\"relaxed\"")) {
@@ -245,7 +246,7 @@ public final class BattleLogTest {
         check(summary.contains("Missed captures    5    Frames discarded from partial batches    2"));
         check(summary.contains("Draws delayed waiting for a pose    4"));
         check(summary.contains("Live edge shift    175 pairs    Mean 2.41 px    Peak 8.22 px    Last 6.08 px    Over 6 px    3"));
-        check(!summary.contains("  Saved loop\n"));
+        check(!summary.contains("  Saved loop\n") && !summary.contains("Live pose checks"));
 
         BattleLog.PortraitStats stats=new BattleLog.PortraitStats(null,0,0,0,null,null);
         stats.source(8,8,8);
@@ -272,12 +273,61 @@ public final class BattleLogTest {
         check(report.indexOf("Peak 6.00 px")>=0);
     }
 
+    private static void liveGuard() throws IOException {
+        BattleLog log=new BattleLog();
+        log.start(false);
+        String view="{\"capture\":{\"selection\":{\"result\":\"unsafe\"},"+
+                "\"live\":{\"timing\":{},\"motion\":{},\"guard\":{}}}}";
+        log.view(add(log,0,FIGHT,true),view);
+        String summary=text(unzip(log.snapshot(),"0.5.0-alpha.14.10"),"SUMMARY.txt");
+        check(summary.contains("Live pose checks    Flagged 7    Held 3    Unconfirmed 2    Shown as movement 2"));
+        check(summary.contains("Incoming span changes ≥15%    4    Peak 25.6%"));
+        check(summary.contains("Frame expansions ≥10%    1    Peak 12.6%"));
+        check(summary.contains("188 received    179 drawn    8 dropped"));
+
+        BattleLog.PortraitStats stats=new BattleLog.PortraitStats(null,0,0,0,null,null);
+        stats.live(8,8,0);
+        stats.timing(5,167,34,0,0,0,0,0,0,0);
+        stats.guard(6,0,0,0,0,0,0); // More suspects than live intervals.
+        stats.guard(2,2,1,0,0,100,0);
+        stats.guard(1,0,0,2,0,151,0);
+        stats.guard(1,1,0,0,8,0,100);
+        stats.guard(1,0,0,0,0,151,0);
+        stats.guard(1,0,0,1,0,149,0);
+        stats.guard(1,0,0,0,1,0,99);
+        stats.guard(1,0,0,0,0,0,101);
+        stats.guard(1,0,0,1,0,63001,0);
+        stats.guard(1,0,0,0,1,100,137001);
+        stats.guard(1,0,-1,0,0,0,0);
+        stats.guard(1,Integer.MAX_VALUE,Integer.MAX_VALUE,0,0,0,0);
+        StringBuilder report=new StringBuilder();
+        stats.append(report,1);
+        check(report.indexOf("Live pose checks")==-1 && report.indexOf("Live pacing")>=0);
+
+        // A rounded 15.0% or 10.0% peak can fall on either side of the raw threshold.
+        stats.guard(0,0,0,0,0,150,100);
+        stats.guard(1,0,1,1,1,150,100);
+        stats.guard(0,0,0,0,1,0,330); // An expansion need not be a suspect.
+        report.setLength(0);
+        stats.append(report,1);
+        check(report.indexOf("≥15%    0    Peak 15.0%")>=0 && report.indexOf("≥15%    1    Peak 15.0%")>=0);
+        check(report.indexOf("≥10%    0    Peak 10.0%")>=0 && report.indexOf("≥10%    1    Peak 10.0%")>=0);
+        check(report.indexOf("≥10%    1    Peak 33.0%")>=0);
+        BattleLog.PortraitStats first=new BattleLog.PortraitStats(null,0,0,0,null,null);
+        first.live(1,1,0);
+        first.guard(0,0,0,0,0,0,0);
+        report.setLength(0);
+        first.append(report,1);
+        check(report.indexOf("Live pose checks unmeasured")>=0 && report.indexOf("Peak ")==-1);
+    }
+
     public static void main(String[] args) throws IOException {
         timeline();
         retention();
         diagnostics();
         liveTiming();
         liveMotion();
+        liveGuard();
         BattleLog log=new BattleLog();
         log.start(false);
         String lock="{\"capture\":{\"lock\":{\"state\":\"locked\"}}}";
@@ -293,6 +343,6 @@ public final class BattleLogTest {
         check(summary.split("Peak ").length==3);
         check(summary.contains("Battle 2    PGXP enabled on 0/60 steps") && summary.contains("Portrait lock pending."));
         check(summary.contains("Battle 3\n  Portrait lock failed.") && !summary.contains("0/0 steps"));
-        System.out.println("PASS battle ZIP, live pacing, capture misses, live edge shift, drop reasons, portrait diagnostics, timelines, marks, retained views, late pictures, rolling bounds and write failure");
+        System.out.println("PASS battle ZIP, live pacing, capture misses, live edge shift, pose checks, drop reasons, portrait diagnostics, timelines, marks, retained views, late pictures, rolling bounds and write failure");
     }
 }
